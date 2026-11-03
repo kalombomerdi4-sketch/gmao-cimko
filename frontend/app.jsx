@@ -646,20 +646,21 @@ function DeptBadge({ dept }) {
 }
 
 // =====================================================================
-// Module : Administration (avec choix du mot de passe initial)
+// Module : Administration (Gestion simplifiée, mots de passe clairs & suppression)
 // =====================================================================
 function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
-  const [q, setQ] = useState(""); const [deptF, setDeptF] = useState("all"); const [form, setForm] = useState(null);
-  const [toast, setToast] = useState(null);
+  const [q, setQ] = useState("");
+  const [deptF, setDeptF] = useState("all");
+  const [form, setForm] = useState(null);
+  const [createdSummary, setCreatedSummary] = useState(null); // Fenêtre permanente d'identifiants
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const showToast = (msg, kind="ok") => { setToast({ text: msg, kind }); setTimeout(()=>setToast(null), 3000); };
 
   useEffect(() => {
     let alive = true;
     Api.get("/api/users")
       .then(list => { if (alive) { setUsers(list); setLoading(false); } })
-      .catch(e => { if (alive) { showToast(e.message, "error"); setLoading(false); } });
+      .catch(e => { if (alive) { alert(e.message); setLoading(false); } });
     return () => { alive = false; };
   }, []);
 
@@ -671,166 +672,167 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
   }
 
   const filtered = useMemo(() => users.filter(u => {
-    const okQ = (u.nom + " " + u.matricule).toLowerCase().includes(q.toLowerCase());
+    const okQ = (u.nom + " " + u.matricule + " " + u.email).toLowerCase().includes(q.toLowerCase());
     const okD = deptF === "all" || u.dept === deptF || (deptF === "_global" && !u.dept);
     return okQ && okD;
   }), [users, q, deptF]);
 
   async function save() {
-    if (!form.nom || !form.matricule || !form.email) { showToast("Tous les champs requis", "error"); return; }
+    if (!form.nom || !form.matricule || !form.email) {
+      alert("Le nom, le matricule et l'email sont obligatoires.");
+      return;
+    }
+    const chosenPassword = form.password?.trim() || "Cimko123";
+
     try {
       if (form._new) {
-        const initialPwd = form.password?.trim() || "Cimko@2026";
         const u = await Api.post("/api/users", {
-          nom: form.nom,
-          matricule: form.matricule,
-          email: form.email,
+          nom: form.nom.trim(),
+          matricule: form.matricule.trim(),
+          email: form.email.trim(),
           role: form.role,
           dept: form.role === "gestionnaire" ? null : form.dept,
           actif: true,
-          password: initialPwd
+          password: chosenPassword
         });
-        setUsers([...users, u]);
-        showToast("Compte créé pour " + u.nom + " · Mot de passe : " + initialPwd);
+
+        const finalPassword = u.temporaryPassword || chosenPassword;
+        setUsers([...users, { ...u, actif: true }]);
+        setForm(null);
+
+        // Affiche la fenêtre permanente avec les accès
+        setCreatedSummary({
+          nom: form.nom,
+          matricule: form.matricule,
+          email: form.email,
+          password: finalPassword
+        });
       } else {
-        const u = await Api.put("/api/users/" + form.id, { ...form, dept: form.role === "gestionnaire" ? null : form.dept });
+        const u = await Api.put("/api/users/" + form.id, {
+          ...form,
+          dept: form.role === "gestionnaire" ? null : form.dept
+        });
         setUsers(users.map(x => x.id === u.id ? u : x));
-        showToast("Compte de " + u.nom + " mis à jour");
+        setForm(null);
       }
-      setForm(null);
-    } catch (e) { showToast(e.message, "error"); }
-  }
-  async function toggleActif(u) {
-    const next = { ...u, actif: !u.actif };
-    const updated = await Api.put("/api/users/"+u.id, next);
-    setUsers(users.map(x => x.id===u.id ? updated : x));
-  }
-  async function remove(u) {
-    if (!confirm("Supprimer le compte de "+u.nom+" ?")) return;
-    await Api.del("/api/users/"+u.id);
-    setUsers(users.filter(x => x.id !== u.id));
-    showToast(u.nom+" supprimé");
+    } catch (e) {
+      alert("Erreur : " + e.message);
+    }
   }
 
-  const byRole = useMemo(() => {
-    const out = {};
-    ROLE_META && Object.keys(ROLE_META).forEach(r => out[r] = users.filter(u => u.role===r && u.actif).length);
-    return out;
-  }, [users]);
+  async function toggleActif(u) {
+    const next = { ...u, actif: !u.actif };
+    const updated = await Api.put("/api/users/" + u.id, next);
+    setUsers(users.map(x => x.id === u.id ? updated : x));
+  }
+
+  async function removeUser(u) {
+    if (!confirm(`Êtes-vous sûr de vouloir supprimer définitivement le compte de ${u.nom} (${u.matricule}) ?`)) {
+      return;
+    }
+    try {
+      await Api.del("/api/users/" + u.id);
+      setUsers(users.filter(x => x.id !== u.id));
+    } catch (e) {
+      alert("Impossible de supprimer : " + e.message);
+    }
+  }
 
   return (
     <div className="module">
-      <ToastArea msg={toast} onClear={()=>setToast(null)} />
       <div className="module-header">
         <div className="module-title-block">
           <div className="title">{T[lang].m_admin}</div>
-          <div className="sub">{T[lang].appName} · {T[lang].company}</div>
+          <div className="sub">Gestion des comptes et des accès techniciens</div>
         </div>
         <div className="module-stats">
           <div className="stat"><div className="stat-num">{users.filter(u=>u.actif).length}</div><div className="stat-label">comptes actifs</div></div>
-          <div className="stat"><div className="stat-num ok">{Object.keys(ROLE_META).length}</div><div className="stat-label">niveaux</div></div>
           <div className="stat"><div className="stat-num warn">{users.filter(u=>!u.actif).length}</div><div className="stat-label">suspendus</div></div>
         </div>
-        <div style={{ display:"flex", gap:4, background:"rgba(255,255,255,0.12)", borderRadius:999, padding:3 }}>
-          <button onClick={()=>setLang("fr")} style={{ border:"none", background: lang==="fr"?"white":"transparent", color: lang==="fr"?COLORS.primaire:"#CFE6F3", padding:"5px 10px", borderRadius:999, fontSize:11, fontWeight:700, cursor:"pointer" }}>FR</button>
-          <button onClick={()=>setLang("en")} style={{ border:"none", background: lang==="en"?"white":"transparent", color: lang==="en"?COLORS.primaire:"#CFE6F3", padding:"5px 10px", borderRadius:999, fontSize:11, fontWeight:700, cursor:"pointer" }}>EN</button>
-        </div>
       </div>
 
-      <div className="layout-2">
-        <div className="side">
-          <div className="side-heading">Hiérarchie</div>
-          {Object.entries(ROLE_META).map(([key,m]) => (
-            <div key={key} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 4px", borderBottom:"1px solid #EEF2F4" }}>
-              <div style={{ width:28, height:28, borderRadius:6, background: m.color+"22", color: m.color, display:"flex", alignItems:"center", justifyContent:"center" }}>
-                <Icon name={key==="ingenieur"?"alert-triangle":key==="superviseur"?"eye":key==="technicien"?"wrench":key==="assistant"?"users":"shield-check"} size={14} />
-              </div>
-              <div style={{ flex:1 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 600 }}>{m[lang]}</div>
-                <div style={{ fontSize: 10.5, color: COLORS.subtle }}>{byRole[key] || 0} comptes</div>
-              </div>
-            </div>
-          ))}
-          <div className="side-sub">Permissions du rôle</div>
-          <div style={{ fontSize: 11, color: COLORS.muted, lineHeight: 1.5 }}>
-            {user.role === "gestionnaire" && "Accès complet, gestion globale des comptes."}
-            {user.role === "manager" && "Crée & modifie les comptes de votre département."}
-            {user.role === "deputy" && "Crée & modifie les comptes de votre département."}
-            {user.role === "superviseur" && "Lecture seule — votre rôle ne gère pas les comptes."}
-            {user.role === "assistant" && "Lecture seule."}
-            {user.role === "technicien" && "Lecture seule — focalisé sur l'exécution."}
-            {user.role === "ingenieur" && "Lecture seule — rôle support transversal."}
-          </div>
+      <div className="toolbar" style={{ marginTop: 16 }}>
+        <div className="search">
+          <Icon name="search" size={14} />
+          <input placeholder="Rechercher par nom, matricule ou email…" value={q} onChange={e=>setQ(e.target.value)} />
         </div>
-
-        <div className="main">
-          <div className="toolbar">
-            <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher un nom ou matricule…" value={q} onChange={e=>setQ(e.target.value)} /></div>
-            <div className="filter-pills">
-              <button className={`filter-pill ${deptF==="all"?"is-active":""}`} onClick={()=>setDeptF("all")}>Tous</button>
-              <button className={`filter-pill ${deptF==="electrique"?"is-active":""}`} onClick={()=>setDeptF("electrique")}>{DEPT_META.electrique[lang]}</button>
-              <button className={`filter-pill ${deptF==="mecanique"?"is-active":""}`} onClick={()=>setDeptF("mecanique")}>{DEPT_META.mecanique[lang]}</button>
-              <button className={`filter-pill ${deptF==="_global"?"is-active":""}`} onClick={()=>setDeptF("_global")}>Global</button>
-            </div>
-            {(user.role==="gestionnaire" || user.role==="manager" || user.role==="deputy") && (
-              <button className="btn primary" onClick={()=>setForm({ _new:true, nom:"", matricule:"", email:"", role:"technicien", dept: user.role==="gestionnaire"?"electrique":user.dept, actif:true, phone:"", zone:"", password:"Cimko@2026" })}><Icon name="plus" size={14} /> Nouveau compte</button>
-            )}
-          </div>
-
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Agent</th><th>Matricule</th><th>Rôle</th><th>Département</th><th>Statut</th><th>Actions</th></tr></thead>
-              <tbody>
-                {filtered.map(u => {
-                  const r = ROLE_META[u.role] || { fr: u.role, en: u.role };
-                  return (
-                    <tr key={u.id} onClick={()=> canManage(u) && setForm(u)}>
-                      <td>
-                        <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                          <div style={{ width:32, height:32, borderRadius:8, background:DEPT_META[u.dept]?.soft || "#E4F5FB", color:DEPT_META[u.dept]?.color || COLORS.primaire, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:700, fontSize:12, fontFamily:"Barlow" }}>
-                            {u.nom.split(" ").map(w=>w[0]).slice(0,2).join("")}
-                          </div>
-                          <div><div style={{ fontWeight: 600 }}>{u.nom}</div><div style={{ fontSize:11, color:COLORS.subtle }}>{u.email}</div></div>
-                        </div>
-                      </td>
-                      <td className="mono">{u.matricule}</td>
-                      <td><span className="badge" style={{ background: r.color+"22", color: r.color }}>{r[lang]}</span></td>
-                      <td>{u.dept ? <DeptBadge dept={u.dept} /> : <span className="badge muted">Global</span>}</td>
-                      <td>{u.actif ? <span className="badge ok">Actif</span> : <span className="badge danger">Suspendu</span>}</td>
-                      <td onClick={e=>e.stopPropagation()}>
-                        {canManage(u) && <button className="btn secondary tiny" onClick={()=>toggleActif(u)}>{u.actif?"Suspendre":"Activer"}</button>}
-                        {canManage(u) && <button className="btn ghost tiny" onClick={()=>remove(u)}><Icon name="trash-2" size={12} /></button>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        <div className="filter-pills">
+          <button className={`filter-pill ${deptF==="all"?"is-active":""}`} onClick={()=>setDeptF("all")}>Tous</button>
+          <button className={`filter-pill ${deptF==="electrique"?"is-active":""}`} onClick={()=>setDeptF("electrique")}>Électrique</button>
+          <button className={`filter-pill ${deptF==="mecanique"?"is-active":""}`} onClick={()=>setDeptF("mecanique")}>Mécanique</button>
         </div>
+        {isManagerOrGlobal() && (
+          <button className="btn primary" onClick={()=>setForm({ _new:true, nom:"", matricule:"", email:"", role:"technicien", dept: user.role==="gestionnaire"?"electrique":user.dept, actif:true, password:"Cimko123" })}>
+            <Icon name="user-plus" size={14} /> Nouveau compte
+          </button>
+        )}
       </div>
 
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Matricule</th>
+              <th>Rôle</th>
+              <th>Département</th>
+              <th>Statut</th>
+              <th style={{ textAlign: "right" }}>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map(u => (
+              <tr key={u.id}>
+                <td>
+                  <div style={{ fontWeight: 600 }}>{u.nom}</div>
+                  <div style={{ fontSize: 11, color: COLORS.subtle }}>{u.email}</div>
+                </td>
+                <td className="mono" style={{ fontWeight: 600 }}>{u.matricule}</td>
+                <td><span className="badge info">{ROLE_META[u.role]?.[lang] || u.role}</span></td>
+                <td>{u.dept ? <DeptBadge dept={u.dept} /> : <span className="badge muted">Global</span>}</td>
+                <td>{u.actif ? <span className="badge ok">Actif</span> : <span className="badge danger">Suspendu</span>}</td>
+                <td style={{ textAlign: "right" }}>
+                  {canManage(u) && (
+                    <div style={{ display: "inline-flex", gap: 6 }}>
+                      <button className="btn secondary tiny" onClick={()=>toggleActif(u)}>
+                        {u.actif ? "Suspendre" : "Activer"}
+                      </button>
+                      <button className="btn danger tiny" onClick={()=>removeUser(u)} title="Supprimer définitivement ce compte">
+                        <Icon name="trash-2" size={12} /> Supprimer
+                      </button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {filtered.length === 0 && <div className="empty">Aucun compte trouvé.</div>}
+      </div>
+
+      {/* Fenêtre Modale de Création / Modification */}
       {form && (
-        <Modal title={form._new ? "Nouveau compte" : "Modifier " + form.nom} onClose={()=>setForm(null)} footer={<>
+        <Modal title={form._new ? "Nouveau compte agent" : "Modifier " + form.nom} onClose={()=>setForm(null)} footer={<>
           <button className="btn secondary" onClick={()=>setForm(null)}>Annuler</button>
-          <button className="btn primary" onClick={save}>Enregistrer</button>
+          <button className="btn primary" onClick={save}>Enregistrer le compte</button>
         </>}>
-          <div className="field"><span>Nom complet</span><input value={form.nom} onChange={e=>setForm({...form, nom:e.target.value})} /></div>
+          <div className="field"><span>Nom complet</span><input value={form.nom} onChange={e=>setForm({...form, nom:e.target.value})} placeholder="Ex: Jean Kalonji" required /></div>
           <div className="field-row">
-            <div className="field"><span>Matricule</span><input value={form.matricule} onChange={e=>setForm({...form, matricule:e.target.value})} /></div>
-            <div className="field"><span>Email</span><input value={form.email} onChange={e=>setForm({...form, email:e.target.value})} /></div>
+            <div className="field"><span>Matricule</span><input value={form.matricule} onChange={e=>setForm({...form, matricule:e.target.value})} placeholder="EL-0320" required /></div>
+            <div className="field"><span>Email</span><input value={form.email} onChange={e=>setForm({...form, email:e.target.value})} placeholder="j.kalonji@cimko.cd" required /></div>
           </div>
           
           {form._new && (
             <div className="field">
-              <span>Mot de passe initial (au moins 10 caractères, 1 lettre, 1 chiffre, 1 symbole)</span>
+              <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Mot de passe initial pour cet employé :</span>
               <input 
                 type="text" 
                 value={form.password || ""} 
-                onChange={e => setForm({...form, password: e.target.value})} 
-                placeholder="ex. Cimko@2026" 
+                onChange={e=>setForm({...form, password: e.target.value})} 
+                placeholder="Ex: Cimko123" 
                 required 
               />
+              <span style={{ fontSize: 11, color: COLORS.muted }}>Vous pourrez lui transmettre ce mot de passe simple. Il pourra le changer lui-même ensuite.</span>
             </div>
           )}
 
@@ -843,12 +845,41 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
             {form.role !== "gestionnaire" && (
               <div className="field"><span>Département</span>
                 <select value={form.dept || "electrique"} onChange={e=>setForm({...form, dept:e.target.value})}>
-                  <option value="electrique">Electrique</option><option value="mecanique">Mécanique</option>
+                  <option value="electrique">Électrique</option>
+                  <option value="mecanique">Mécanique</option>
                 </select>
               </div>
             )}
           </div>
-          {form.role === "superviseur" && <div className="field"><span>Zone / équipements assignés</span><input value={form.zone||""} onChange={e=>setForm({...form, zone:e.target.value})} placeholder="ex. Broyage, ligne 2" /></div>}
+        </Modal>
+      )}
+
+      {/* Fenêtre permanente qui affiche les accès dès la création (ne disparaît JAMAIS seule) */}
+      {createdSummary && (
+        <Modal title="Compte créé avec succès !" onClose={()=>setCreatedSummary(null)} footer={
+          <button className="btn primary" onClick={()=>setCreatedSummary(null)}>J'ai bien noté les accès</button>
+        }>
+          <div style={{ background: "#E4F5EC", border: "1px solid #1E8E5A", borderRadius: 8, padding: 14 }}>
+            <div style={{ fontSize: 13, color: "#1B2A38", marginBottom: 8 }}>
+              Voici les identifiants de connexion à transmettre à l'employé :
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "100px 1fr", gap: 6, fontSize: 13 }}>
+              <b>Agent :</b> <div>{createdSummary.nom}</div>
+              <b>Matricule :</b> <div className="mono">{createdSummary.matricule}</div>
+              <b>Email :</b> <div>{createdSummary.email}</div>
+              <b>Mot de passe :</b> <div className="mono" style={{ fontSize: 16, fontWeight: 800, color: "#175582" }}>{createdSummary.password}</div>
+            </div>
+          </div>
+          <button 
+            type="button" 
+            className="btn secondary" 
+            style={{ width: "100%", justifyContent: "center", marginTop: 8 }}
+            onClick={() => {
+              navigator.clipboard.writeText(`Identifiants GMAO CIMKO:\nMatricule: ${createdSummary.matricule}\nEmail: ${createdSummary.email}\nMot de passe: ${createdSummary.password}`);
+              alert("Identifiants copiés dans votre presse-papier !");
+            }}>
+            <Icon name="copy" size={13} /> Copier les identifiants
+          </button>
         </Modal>
       )}
     </div>
