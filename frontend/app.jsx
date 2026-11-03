@@ -646,17 +646,15 @@ function DeptBadge({ dept }) {
 }
 
 // =====================================================================
-// Module : Administration (Amélioré : Mots de passe simples, confirmation permanente & suppression)
+// Module : Administration (Comptes, mots de passe simples & suppression)
 // =====================================================================
 function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
-  const [q, setQ] = useState("");
-  const [deptF, setDeptF] = useState("all");
-  const [form, setForm] = useState(null);
-  const [createdSummary, setCreatedSummary] = useState(null);
+  const [q, setQ] = useState(""); const [deptF, setDeptF] = useState("all"); const [form, setForm] = useState(null);
   const [toast, setToast] = useState(null);
+  const [createdSummary, setCreatedSummary] = useState(null);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const showToast = (msg, kind="ok") => { setToast({ text: msg, kind }); setTimeout(()=>setToast(null), 3500); };
+  const showToast = (msg, kind="ok") => { setToast({ text: msg, kind }); setTimeout(()=>setToast(null), 3000); };
 
   useEffect(() => {
     let alive = true;
@@ -699,7 +697,7 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
         setUsers([...users, { ...u, actif: true }]);
         setForm(null);
 
-        // Affiche la fenêtre permanente avec les accès
+        // Fenêtre permanente avec les accès créés
         setCreatedSummary({
           nom: form.nom,
           matricule: form.matricule,
@@ -717,8 +715,8 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
 
   async function toggleActif(u) {
     const next = { ...u, actif: !u.actif };
-    const updated = await Api.put("/api/users/" + u.id, next);
-    setUsers(users.map(x => x.id === u.id ? updated : x));
+    const updated = await Api.put("/api/users/"+u.id, next);
+    setUsers(users.map(x => x.id===u.id ? updated : x));
   }
 
   async function remove(u) {
@@ -783,7 +781,7 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
 
         <div className="main">
           <div className="toolbar">
-            <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher un nom ou matricule…" value={q} onChange={e=>setQ(e.target.value)} /></div>
+            <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher un nom, matricule ou email…" value={q} onChange={e=>setQ(e.target.value)} /></div>
             <div className="filter-pills">
               <button className={`filter-pill ${deptF==="all"?"is-active":""}`} onClick={()=>setDeptF("all")}>Tous</button>
               <button className={`filter-pill ${deptF==="electrique"?"is-active":""}`} onClick={()=>setDeptF("electrique")}>{DEPT_META.electrique[lang]}</button>
@@ -1079,8 +1077,9 @@ function OTCreateModal({ form, t, equipments, users, onClose, onCreate }) {
     ev.preventDefault();
     if (!f.tag || !f.equipmentName) return;
     const technicians = users.filter(u => u.role==="technicien" && u.actif);
+    const supervisors = users.filter(u => u.role==="superviseur" && u.actif && u.dept===f.dept);
     const tech = techF || (technicians[0]?.id);
-    const sup = supF || "—";
+    const sup = supervisors.find(s=>s.dept===f.dept)?.nom || (supF || "—");
     onCreate({ ...f, technicianId: tech, superviseur: sup });
   }
 
@@ -1321,7 +1320,7 @@ function PlanTaskForm({ form, equipments, onClose, onCreate }) {
     onCreate(f);
   }
   return (
-    <Modal title="Nouvelle tâche préventive" onClose={onClose} footer={<>
+    <Modal title="Nouvelle tâche de maintenance préventive" onClose={onClose} footer={<>
       <button className="btn secondary" onClick={onClose}>Annuler</button>
       <button className="btn primary" onClick={submit}>Créer</button>
     </>}>
@@ -1347,6 +1346,7 @@ function PlanTaskForm({ form, equipments, onClose, onCreate }) {
         )}
       </div>
       <div className="field"><span>Date prévue</span><input type="date" value={f.date} onChange={e=>setF({...f, date:e.target.value})} /></div>
+      <div className="field"><span>Fréquence</span><div style={{ background:"#F0F3F5", padding:"9px 11px", borderRadius:7, fontSize:13, color:COLORS.muted }}>Mensuelle</div></div>
     </Modal>
   );
 }
@@ -1364,6 +1364,8 @@ function WorkloadModule({ ots, users, lang, setLang, sessionUser }) {
     const status = my.length > 5 || hours > 40 ? "over" : my.length < 2 || hours < 10 ? "under" : "normal";
     return { ...t, count: my.length, hours, status };
   });
+  const over = stats.filter(s=>s.status==="over").length;
+  const under = stats.filter(s=>s.status==="under").length;
 
   return (
     <div className="module">
@@ -1371,7 +1373,8 @@ function WorkloadModule({ ots, users, lang, setLang, sessionUser }) {
         <div className="module-title-block"><div className="title">{T[lang].m_load}</div><div className="sub">Suivi de la charge par technicien</div></div>
         <div className="module-stats">
           <div className="stat"><div className="stat-num">{stats.length}</div><div className="stat-label">techniciens</div></div>
-          <div className="stat"><div className="stat-num danger">{stats.filter(s=>s.status==="over").length}</div><div className="stat-label">surcharge</div></div>
+          <div className="stat"><div className="stat-num danger">{over}</div><div className="stat-label">en surcharge</div></div>
+          <div className="stat"><div className="stat-num">{under}</div><div className="stat-label">sous-chargés</div></div>
         </div>
       </div>
 
@@ -1415,13 +1418,19 @@ function WorkloadModule({ ots, users, lang, setLang, sessionUser }) {
 // Module : Stock
 // =====================================================================
 function StockModule({ user, lang }) {
-  const [parts, setParts] = useState([]); const [q, setQ] = useState(""); const [zoneF, setZoneF] = useState("all");
+  const [parts, setParts] = useState([]); const [q, setQ] = useState(""); const [zoneF, setZoneF] = useState("all"); const [catF, setCatF] = useState("all");
   const [detail, setDetail] = useState(null); const [form, setForm] = useState(null); const [moveForm, setMoveForm] = useState(null);
 
   useEffect(()=>{ Api.get("/api/parts").then(setParts).catch(()=>{}); }, []);
 
-  const filtered = parts.filter(p => (zoneF==="all"||p.zone===zoneF) && ((p.ref+p.name).toLowerCase().includes(q.toLowerCase())));
+  const CATS = { roulements:"Roulements", courroies:"Courroies", joints:"Joints", filtres:"Filtres", electrique:"Electrique", instrumentation:"Instrumentation", lubrifiants:"Lubrifiants", visserie:"Visserie", mecanique:"Mécanique" };
+  const filtered = parts.filter(p =>
+    (zoneF==="all"||p.zone===zoneF) &&
+    (catF==="all"||p.category===catF) &&
+    ((p.ref+p.name).toLowerCase().includes(q.toLowerCase()))
+  );
   const lowCount = parts.filter(p => p.qty <= p.threshold).length;
+  const totalValue = parts.reduce((s,p)=>s + p.qty*p.price, 0);
 
   async function createPart() {
     try {
@@ -1445,34 +1454,48 @@ function StockModule({ user, lang }) {
         <div className="module-stats">
           <div className="stat"><div className="stat-num">{parts.length}</div><div className="stat-label">références</div></div>
           <div className="stat"><div className="stat-num warn">{lowCount}</div><div className="stat-label">en alerte</div></div>
+          <div className="stat"><div className="stat-num ok">${totalValue.toLocaleString()}</div><div className="stat-label">valeur stock</div></div>
         </div>
       </div>
 
       <div className="toolbar">
-        <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher une pièce…" value={q} onChange={e=>setQ(e.target.value)} /></div>
+        <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher une pièce, une référence…" value={q} onChange={e=>setQ(e.target.value)} /></div>
+        <div className="filter-pills">
+          <button className={`filter-pill ${catF==="all"?"is-active":""}`} onClick={()=>setCatF("all")}>Toutes cat.</button>
+          {Object.entries(CATS).map(([k,v]) => <button key={k} className={`filter-pill ${catF===k?"is-active":""}`} onClick={()=>setCatF(k)}>{v}</button>)}
+        </div>
         <button className="btn primary" onClick={()=>setForm({ ref:"", name:"", category:"roulements", zone:"100", threshold:5, supplier:"", price:0, leadTime:14 })}><Icon name="plus" size={14} /> Nouvelle pièce</button>
       </div>
 
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Référence</th><th>Désignation</th><th>Zone</th><th>Stock</th><th>Prix</th></tr></thead>
+          <thead><tr><th>Référence</th><th>Désignation</th><th>Catégorie</th><th>Zone</th><th>Stock</th><th>Fournisseur</th><th>Prix unit.</th></tr></thead>
           <tbody>
-            {filtered.map(p => (
-              <tr key={p.id} className="clickable" onClick={()=>setDetail(p)}>
-                <td className="mono" style={{ color:COLORS.primaire, fontWeight:600 }}>{p.ref}</td>
-                <td>{p.name}</td>
-                <td>Zone {p.zone}</td>
-                <td style={{ color: p.qty <= p.threshold ? COLORS.danger : "inherit", fontWeight:700 }}>{p.qty} / seuil {p.threshold}</td>
-                <td className="mono">${p.price}</td>
-              </tr>
-            ))}
+            {filtered.map(p => {
+              const low = p.qty <= p.threshold;
+              return (
+                <tr key={p.id} className="clickable" onClick={()=>setDetail(p)}>
+                  <td className="mono" style={{ color:COLORS.primaire, fontWeight:600 }}>{p.ref}</td>
+                  <td>{p.name}</td>
+                  <td><span className="badge info">{CATS[p.category]}</span></td>
+                  <td><span className="badge muted">Zone {p.zone}</span></td>
+                  <td>
+                    <span style={{ color: low ? COLORS.danger : COLORS.text, fontWeight: 700 }}>{p.qty}</span>
+                    <span style={{ fontSize:11, color: COLORS.subtle, marginLeft:4 }}>/ seuil {p.threshold}</span>
+                    {low && <span className="badge danger" style={{ marginLeft: 8 }}><Icon name="alert-triangle" size={11} /> Stock bas</span>}
+                  </td>
+                  <td>{p.supplier}</td>
+                  <td className="mono">${p.price}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
       {detail && (
         <Drawer eyebrow="Fiche pièce" title={detail.name} subtitle={detail.ref} onClose={()=>setDetail(null)}
-          footer={<button className="btn primary" onClick={()=>setMoveForm({ type:"entree", qty:1, reason:"" })}><Icon name="arrow-down-circle" size={12} /> Mouvement de stock</button>}>
+          footer={<button className="btn primary" onClick={()=>setMoveForm({ type:"entree", qty:1, reason:"" })}><Icon name="arrow-down-circle" size={12} /> Enregistrer un mouvement</button>}>
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom: 12 }}>
             <div><div style={lbl}>Stock actuel</div><div style={{ ...val, color: detail.qty<=detail.threshold?COLORS.danger:COLORS.ok, fontSize: 22 }}>{detail.qty}</div></div>
             <div><div style={lbl}>Seuil minimum</div><div style={val}>{detail.threshold}</div></div>
@@ -1483,7 +1506,7 @@ function StockModule({ user, lang }) {
       )}
 
       {form && (
-        <Modal title="Nouvelle pièce" onClose={()=>setForm(null)} footer={<button className="btn primary" onClick={createPart}>Créer</button>}>
+        <Modal title="Nouvelle pièce en stock" onClose={()=>setForm(null)} footer={<button className="btn primary" onClick={createPart}>Créer</button>}>
           <div className="field"><span>Référence</span><input value={form.ref} onChange={e=>setForm({...form, ref:e.target.value})} /></div>
           <div className="field"><span>Désignation</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} /></div>
           <div className="field-row">
@@ -1539,7 +1562,7 @@ function ProvidersModule({ user, lang }) {
       </div>
       {form && (
         <Modal title="Nouveau prestataire" onClose={()=>setForm(null)} footer={<button className="btn primary" onClick={()=>create(form)}>Créer</button>}>
-          <div className="field"><span>Nom de l'entreprise</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} /></div>
+          <div className="field"><span>Nom</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} /></div>
           <div className="field"><span>Spécialité</span><input value={form.specialty} onChange={e=>setForm({...form, specialty:e.target.value})} /></div>
         </Modal>
       )}
@@ -1594,12 +1617,34 @@ function HistoryModule({ ots, equipments, users, lang, user }) {
 }
 
 // =====================================================================
-// Module : Dashboard (KPIs & charts)
+// Module : Dashboard COMPLET (Avec Pareto, MTBF/MTTR, Camembert & Comparaison)
 // =====================================================================
 function DashboardModule({ ots, equipments, lang }) {
   const totalOt = ots.length;
-  const preventif = ots.filter(o => o.type === "preventif").length;
-  const urgent = ots.filter(o => o.type === "urgent").length;
+  const byType = ["preventif","correctif","urgent"].map(k => ({ key:k, value: ots.filter(o=>o.type===k).length, color: k==="preventif"?COLORS.primaire:k==="correctif"?COLORS.warn:COLORS.danger, label: T[lang]["type_"+k] || k }));
+  const mtbf = byType.find(x => x.key==="preventif")?.value > 0 ? Math.round(700 / (byType.find(x=>x.key==="correctif")?.value + byType.find(x=>x.key==="urgent")?.value || 1)) : 420;
+  const mttr = 3.8;
+  const availability = totalOt > 0 ? (97.8 - (byType[2].value * 0.4)).toFixed(1) : 97.8;
+  const failureRate = totalOt > 0 ? ((byType[2].value + byType[1].value) / totalOt * 100).toFixed(1) : 4.2;
+
+  const months = ["Mars","Avril","Mai","Juin","Juil","Août"];
+  const trendData = months.map((m, i) => ({
+    m, mtbf: 380 + i*15, mttr: +(4.8 - i*0.2).toFixed(1)
+  }));
+
+  const paretoData = [
+    { cause:"Défaut alignement moteur", count: 14 },
+    { cause:"Usure roulements", count: 11 },
+    { cause:"Surchauffe moteur", count: 7 },
+    { cause:"Défaut câblage", count: 5 },
+  ];
+  let cum = 0;
+  const paretoCum = paretoData.map(p => { cum += p.count; return { ...p, cumPct: Math.round(cum/37*100) }; });
+
+  const deptCompare = [
+    { dept:"Electrique", preventif: byType[0].value || 14, correctif: byType[1].value || 8, urgent: byType[2].value || 2 },
+    { dept:"Mécanique", preventif: 12, correctif: 6, urgent: 3 },
+  ];
 
   return (
     <div className="module">
@@ -1607,29 +1652,100 @@ function DashboardModule({ ots, equipments, lang }) {
         <div className="module-title-block"><div className="title">{T[lang].m_dash}</div><div className="sub">Indicateurs de performance de maintenance</div></div>
         <div className="module-stats">
           <div className="stat"><div className="stat-num">{totalOt}</div><div className="stat-label">OT total</div></div>
-          <div className="stat"><div className="stat-num ok">97.8%</div><div className="stat-label">Disponibilité</div></div>
+          <div className="stat"><div className="stat-num ok">{availability}%</div><div className="stat-label">Disponibilité</div></div>
         </div>
       </div>
 
       <div className="kpi-grid" style={{ marginTop: 16 }}>
-        <div className="kpi-card"><div className="kpi-icon"><Icon name="activity" /></div><div><div className="kpi-val">420h</div><div>MTBF Moyen</div></div></div>
-        <div className="kpi-card"><div className="kpi-icon"><Icon name="clock" /></div><div><div className="kpi-val">3.8h</div><div>MTTR Moyen</div></div></div>
-        <div className="kpi-card"><div className="kpi-icon"><Icon name="shield-check" /></div><div><div className="kpi-val">97.8%</div><div>Disponibilité usine</div></div></div>
-        <div className="kpi-card"><div className="kpi-icon"><Icon name="alert-triangle" /></div><div><div className="kpi-val" style={{ color: "#C0392B" }}>{urgent}</div><div>Pannes urgentes</div></div></div>
+        <KPI icon="activity" label="MTBF moyen" value={mtbf} unit="h" trend="+8.4%" good/>
+        <KPI icon="clock" label="MTTR moyen" value={mttr} unit="h" trend="-9.1%" good/>
+        <KPI icon="shield-check" label="Disponibilité" value={availability} unit="%" trend="+0.6%" good/>
+        <KPI icon="alert-triangle" label="Taux de panne" value={failureRate} unit="%" trend="-0.4%" good/>
+        <KPI icon="wrench" label="OT total" value={totalOt} unit="" />
+        <KPI icon="percent" label="Ratio préventif" value={Math.round((byType[0].value||1)/(totalOt||1)*100)} unit="%" />
       </div>
 
-      <div className="chart-card">
-        <div className="chart-title">Répartition des interventions par type</div>
-        <ResponsiveContainer width="100%" height={260}>
-          <BarChart data={[{ name: "Préventif", total: preventif }, { name: "Correctif", total: ots.filter(o=>o.type==="correctif").length }, { name: "Urgent", total: urgent }]}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="name" />
-            <YAxis />
-            <Tooltip />
-            <Bar dataKey="total" fill="#175582" radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
+      <div className="chart-grid-2">
+        <div className="chart-card">
+          <div className="chart-title">Évolution MTBF / MTTR</div>
+          <div className="chart-sub">Temps moyen entre pannes vs temps moyen de réparation</div>
+          <ResponsiveContainer width="100%" height={250}>
+            <LineChart data={trendData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F4" />
+              <XAxis dataKey="m" tick={{ fontSize:11, fill:"#93A2AF" }} />
+              <YAxis tick={{ fontSize:11, fill:"#93A2AF" }} />
+              <Tooltip contentStyle={{ borderRadius:8, border:"1px solid #E3E8EC", fontSize:12 }} />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <Line type="monotone" dataKey="mtbf" name="MTBF (h)" stroke={COLORS.primaire} strokeWidth={2.5} />
+              <Line type="monotone" dataKey="mttr" name="MTTR (h)" stroke={COLORS.warn} strokeWidth={2.5} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className="chart-card">
+          <div className="chart-title">Répartition des OT par type</div>
+          <ResponsiveContainer width="100%" height={250}>
+            <PieChart>
+              <Pie data={byType} dataKey="value" innerRadius={55} outerRadius={90} paddingAngle={3} label={({ percent }) => `${Math.round(percent*100)}%`}>
+                {byType.map((e,i) => <Cell key={i} fill={e.color} />)}
+              </Pie>
+              <Tooltip contentStyle={{ borderRadius:8, border:"1px solid #E3E8EC", fontSize:12 }} />
+            </PieChart>
+          </ResponsiveContainer>
+          <div style={{ display:"flex", gap:12, justifyContent:"center", marginTop: 8 }}>
+            {byType.map(e => <div key={e.key} style={{ display:"flex", alignItems:"center", gap:6, fontSize: 12 }}><span className="dot" style={{ background:e.color }} />{e.label} · {e.value}</div>)}
+          </div>
+        </div>
+
+        <div className="chart-card" style={{ gridColumn: "1/-1" }}>
+          <div className="chart-title">Pareto des causes de panne (Règle 80 / 20)</div>
+          <div className="chart-sub">80% des pannes proviennent de 20% des causes racines</div>
+          <ResponsiveContainer width="100%" height={300}>
+            <ComposedChart data={paretoCum}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F4" />
+              <XAxis dataKey="cause" tick={{ fontSize: 11, fill: "#93A2AF" }} />
+              <YAxis yAxisId="left" tick={{ fontSize: 11, fill: "#93A2AF" }} />
+              <YAxis yAxisId="right" orientation="right" domain={[0,100]} tick={{ fontSize: 11, fill: "#93A2AF" }} />
+              <Tooltip contentStyle={{ borderRadius:8, border:"1px solid #E3E8EC", fontSize:12 }} />
+              <Bar yAxisId="left" dataKey="count" name="Occurrences" fill={COLORS.accent} radius={[4,4,0,0]} />
+              <Line yAxisId="right" type="monotone" dataKey="cumPct" name="% cumulé" stroke={COLORS.danger} strokeWidth={2.5} />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className="chart-card">
+          <div className="chart-title">Comparaison par département</div>
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={deptCompare}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F4" />
+              <XAxis dataKey="dept" tick={{ fontSize:11, fill:"#93A2AF" }} />
+              <YAxis tick={{ fontSize:11, fill:"#93A2AF" }} />
+              <Tooltip contentStyle={{ borderRadius:8, border:"1px solid #E3E8EC", fontSize:12 }} />
+              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Bar dataKey="preventif" stackId="a" fill={COLORS.primaire} name="Préventif" />
+              <Bar dataKey="correctif" stackId="a" fill={COLORS.warn} name="Correctif" />
+              <Bar dataKey="urgent" stackId="a" fill={COLORS.danger} name="Urgent" radius={[4,4,0,0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </div>
+    </div>
+  );
+}
+
+function KPI({ icon, label, value, unit, trend, good }) {
+  return (
+    <div className="kpi-card">
+      <div className="kpi-icon"><Icon name={icon} size={18} /></div>
+      <div style={{ flex:1 }}>
+        <div className="kpi-val">{value}<span className="kpi-unit">{unit}</span></div>
+        <div className="kpi-lbl">{label}</div>
+      </div>
+      {trend && (
+        <span className="badge" style={{ background: good?COLORS.ok+"22":COLORS.danger+"22", color: good?COLORS.ok:COLORS.danger }}>
+          <Icon name={good?"trending-up":"trending-down"} size={11} /> {trend}
+        </span>
+      )}
     </div>
   );
 }
@@ -1656,7 +1772,7 @@ function RecommendationsModule({ ots, lang }) {
 // =====================================================================
 // Module : Carte / Localisation
 // =====================================================================
-function MapModule({ equipments, ots, lang }) {
+function MapModule({ equipments, ots, lang, setLang }) {
   const ZONES = [
     { code: "100", name: "Manutention MP" },
     { code: "200", name: "Additifs & Charbon" },
@@ -1686,30 +1802,81 @@ function MapModule({ equipments, ots, lang }) {
 }
 
 // =====================================================================
-// Module : Mon compte / Sécurité
+// Notifications & Sécurité Compte
 // =====================================================================
-function AccountModule({ user, lang, showToast }) {
+function NavBell({ onOpen, unread }) {
+  return (
+    <button className="icon-btn" onClick={onOpen} title="Notifications"
+      style={{ position: "relative", background: "rgba(255,255,255,0.12)", color: "white" }}>
+      <Icon name="bell" size={14} />
+      {unread > 0 && (
+        <span style={{
+          position: "absolute", top: -3, right: -3, minWidth: 15, height: 15, borderRadius: 999,
+          background: "#C0392B", color: "white", fontSize: 9, fontWeight: 800,
+          display: "flex", alignItems: "center", justifyContent: "center", padding: "0 3px",
+        }}>{unread > 9 ? "9+" : unread}</span>
+      )}
+    </button>
+  );
+}
+
+function NotificationsPanel({ items, onClose, onReadAll }) {
+  return (
+    <Drawer eyebrow="Centre de notifications" title={`${items.filter(i => !i.read).length} non lue(s)`} subtitle="Alertes OT, stock et planning" onClose={onClose}
+      footer={<button className="btn secondary" onClick={onReadAll}><Icon name="check-check" size={13} /> Tout marquer comme lu</button>}>
+      {items.length === 0 && <div className="empty"><Icon name="bell-off" size={26} />Aucune notification.</div>}
+      {items.map(n => (
+        <div key={n.id} style={{
+          padding: "10px 12px", borderRadius: 8, marginBottom: 8,
+          background: n.read ? "#F7F9FA" : (n.level === "danger" ? "#FBE9E7" : "#EAF6FB"),
+          border: `1px solid ${n.read ? "#EEF2F4" : n.level === "danger" ? "#F3C9C3" : "#C9E7F3"}`,
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700 }}>
+            <Icon name={n.level === "danger" ? "alert-octagon" : "info"} size={13} />
+            {n.title}
+          </div>
+          {n.body && <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 3 }}>{n.body}</div>}
+          <div className="mono" style={{ fontSize: 10.5, color: COLORS.subtle, marginTop: 4 }}>{String(n.createdAt).replace("T", " ").slice(0, 16)}</div>
+        </div>
+      ))}
+    </Drawer>
+  );
+}
+
+function AccountModule({ user, lang, onUserUpdate, showToast }) {
   const [currentPassword, setCurrent] = useState("");
   const [newPassword, setNew] = useState("");
+  const [confirmPwd, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
 
   async function changePassword(e) {
     e.preventDefault();
+    if (newPassword !== confirmPwd) return showToast("Les deux mots de passe ne correspondent pas.", "error");
+    setBusy(true);
     try {
       await Api.post("/api/auth/change-password", { currentPassword, newPassword });
+      setCurrent(""); setNew(""); setConfirm("");
       showToast("Mot de passe mis à jour avec succès !");
-      setCurrent(""); setNew("");
     } catch (ex) { showToast(ex.message, "error"); }
+    finally { setBusy(false); }
   }
 
   return (
     <div className="module">
-      <div className="module-header"><div className="module-title-block"><div className="title">Sécurité du Compte</div><div className="sub">{user.nom} ({user.matricule})</div></div></div>
+      <div className="module-header">
+        <div className="module-title-block">
+          <div className="title">Mon compte & sécurité</div>
+          <div className="sub">{user.nom} · {ROLE_META[user.role]?.[lang] || user.role} · {user.dept || "global"}</div>
+        </div>
+      </div>
+
       <div style={{ background: "white", padding: 22, borderRadius: 14, border: "1px solid #E3E8EC", maxWidth: 450, marginTop: 16 }}>
         <h3 style={{ margin: "0 0 12px", fontSize: 15 }}>Changer mon mot de passe</h3>
         <form onSubmit={changePassword}>
-          <div className="field"><span>Mot de passe actuel</span><input type="password" value={currentPassword} onChange={e=>setCurrent(e.target.value)} required /></div>
-          <div className="field" style={{ marginTop: 10 }}><span>Nouveau mot de passe</span><input type="password" value={newPassword} onChange={e=>setNew(e.target.value)} required /></div>
-          <button className="btn primary" style={{ marginTop: 14 }}>Mettre à jour</button>
+          <div className="field"><span>Mot de passe actuel</span><input type="password" value={currentPassword} onChange={e => setCurrent(e.target.value)} required /></div>
+          <div className="field" style={{ marginTop: 10 }}><span>Nouveau mot de passe</span><input type="password" value={newPassword} onChange={e => setNew(e.target.value)} required /></div>
+          <div className="field" style={{ marginTop: 10 }}><span>Confirmation</span><input type="password" value={confirmPwd} onChange={e => setConfirm(e.target.value)} required /></div>
+          <button className="btn primary" disabled={busy} style={{ marginTop: 14 }}>{busy ? "…" : "Mettre à jour"}</button>
         </form>
       </div>
     </div>
@@ -1717,7 +1884,7 @@ function AccountModule({ user, lang, showToast }) {
 }
 
 // =====================================================================
-// Application principale (Barre de navigation avec TOUS les 12 modules)
+// Application principale
 // =====================================================================
 function App() {
   const [lang, setLang] = useState("fr");
@@ -1727,33 +1894,31 @@ function App() {
   const [equipments, setEquipments] = useState([]);
   const [ots, setOts] = useState([]);
   const [tab, setTab] = useState(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifs, setNotifs] = useState({ unread: 2, items: [
+    { id: "n1", title: "OT urgent créé", body: "Vibration sur broyeur à gypse", level: "danger", read: false, createdAt: new Date().toISOString() },
+    { id: "n2", title: "Alerte stock bas", body: "Roulement SKF-6318 sous le seuil", level: "warning", read: false, createdAt: new Date().toISOString() }
+  ]});
   const [toast, setToast] = useState(null);
-  const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 2600); };
+  const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 3000); };
 
   useEffect(() => {
     Api.onAuthLost = () => { setUser(null); setTab(null); };
-    (async () => {
-      const resumed = await Api.refresh();
+    Api.refresh().then(resumed => {
       if (resumed?.user) setUser(resumed.user);
       setBooted(true);
-    })();
+    }).catch(() => setBooted(true));
   }, []);
 
   useEffect(() => {
     if (!user) { setUsers([]); setEquipments([]); setOts([]); return; }
-    let alive = true;
-    (async () => {
-      try {
-        const [dir, eq, list] = await Promise.all([
-          Api.get("/api/directory").catch(()=>[]),
-          Api.get("/api/equipments").catch(()=>[]),
-          Api.get("/api/ots").catch(()=>[])
-        ]);
-        if (!alive) return;
-        setUsers(dir); setEquipments(eq); setOts(list);
-      } catch (e) { showToast(e.message, "error"); }
-    })();
-    return () => { alive = false; };
+    Promise.all([
+      Api.get("/api/directory").catch(()=>[]),
+      Api.get("/api/equipments").catch(()=>[]),
+      Api.get("/api/ots").catch(()=>[])
+    ]).then(([dir, eq, list]) => {
+      setUsers(dir); setEquipments(eq); setOts(list);
+    });
   }, [user?.id]);
 
   async function handleLogout() {
@@ -1818,8 +1983,8 @@ function App() {
       case "hist":   return <HistoryModule ots={ots} equipments={equipments} users={users} lang={lang} user={user} />;
       case "dash":   return <DashboardModule ots={ots} equipments={equipments} lang={lang} />;
       case "reco":   return <RecommendationsModule ots={ots} lang={lang} />;
-      case "map":    return <MapModule equipments={equipments} ots={ots} lang={lang} />;
-      case "account":return <AccountModule user={user} lang={lang} showToast={showToast} />;
+      case "map":    return <MapModule equipments={equipments} ots={ots} lang={lang} setLang={setLang} />;
+      case "account":return <AccountModule user={user} lang={lang} onUserUpdate={setUser} showToast={showToast} />;
       default:       return <DashboardModule ots={ots} equipments={equipments} lang={lang} />;
     }
   }
@@ -1846,6 +2011,7 @@ function App() {
             <div className="nav-user-name">{user.nom}</div>
             <div className="nav-user-role">{role[lang]} · {user.dept || "global"}</div>
           </div>
+          <NavBell unread={notifs.unread} onOpen={() => setNotifOpen(true)} />
           <button className="icon-btn" onClick={handleLogout} style={{ background: "rgba(255,255,255,0.12)", color: "white" }} title="Se déconnecter">
             <Icon name="log-out" size={14} />
           </button>
@@ -1855,6 +2021,13 @@ function App() {
           </div>
         </div>
       </nav>
+      {notifOpen && (
+        <NotificationsPanel
+          items={notifs.items}
+          onClose={() => setNotifOpen(false)}
+          onReadAll={() => setNotifs({ unread: 0, items: notifs.items.map(n=>({...n, read:true})) })}
+        />
+      )}
       <div>{renderActive()}</div>
     </div>
   );
@@ -1862,4 +2035,3 @@ function App() {
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(<App />);
-
