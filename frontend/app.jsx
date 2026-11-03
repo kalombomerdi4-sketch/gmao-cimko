@@ -408,10 +408,6 @@ const DEPT_META = {
 // =====================================================================
 // 1) Page d'authentification
 // =====================================================================
-// =====================================================================
-// Écran d'authentification : connexion, mot de passe oublié,
-// réinitialisation par jeton, création de compte (si activée).
-// =====================================================================
 function AuthScreen({ lang, setLang, onLogin }) {
   const t = T[lang];
   const [mode, setMode] = useState("login");
@@ -650,7 +646,7 @@ function DeptBadge({ dept }) {
 }
 
 // =====================================================================
-// Module : Administration
+// Module : Administration (avec choix du mot de passe initial)
 // =====================================================================
 function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
   const [q, setQ] = useState(""); const [deptF, setDeptF] = useState("all"); const [form, setForm] = useState(null);
@@ -684,12 +680,22 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
     if (!form.nom || !form.matricule || !form.email) { showToast("Tous les champs requis", "error"); return; }
     try {
       if (form._new) {
-        const u = await Api.post("/api/users", { nom: form.nom, matricule: form.matricule, email: form.email, role: form.role, dept: form.role==="gestionnaire"?null:form.dept, actif:true });
+        const initialPwd = form.password?.trim() || "Cimko@2026";
+        const u = await Api.post("/api/users", {
+          nom: form.nom,
+          matricule: form.matricule,
+          email: form.email,
+          role: form.role,
+          dept: form.role === "gestionnaire" ? null : form.dept,
+          actif: true,
+          password: initialPwd
+        });
         setUsers([...users, u]);
-        showToast("Compte créé pour "+u.nom+(u.temporaryPassword ? " · mot de passe temporaire : "+u.temporaryPassword : ""));
+        showToast("Compte créé pour " + u.nom + " · Mot de passe : " + initialPwd);
       } else {
-        const u = await Api.put("/api/users/"+form.id, { ...form, dept: form.role==="gestionnaire"?null:form.dept });
-        setUsers(users.map(x => x.id===u.id ? u : x)); showToast("Compte de "+u.nom+" mis à jour");
+        const u = await Api.put("/api/users/" + form.id, { ...form, dept: form.role === "gestionnaire" ? null : form.dept });
+        setUsers(users.map(x => x.id === u.id ? u : x));
+        showToast("Compte de " + u.nom + " mis à jour");
       }
       setForm(null);
     } catch (e) { showToast(e.message, "error"); }
@@ -767,7 +773,7 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
               <button className={`filter-pill ${deptF==="_global"?"is-active":""}`} onClick={()=>setDeptF("_global")}>Global</button>
             </div>
             {(user.role==="gestionnaire" || user.role==="manager" || user.role==="deputy") && (
-              <button className="btn primary" onClick={()=>setForm({ _new:true, nom:"", matricule:"", email:"", role:"technicien", dept: user.role==="gestionnaire"?"electrique":user.dept, actif:true, phone:"", zone:"" })}><Icon name="plus" size={14} /> Nouveau compte</button>
+              <button className="btn primary" onClick={()=>setForm({ _new:true, nom:"", matricule:"", email:"", role:"technicien", dept: user.role==="gestionnaire"?"electrique":user.dept, actif:true, phone:"", zone:"", password:"Cimko@2026" })}><Icon name="plus" size={14} /> Nouveau compte</button>
             )}
           </div>
 
@@ -814,6 +820,20 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
             <div className="field"><span>Matricule</span><input value={form.matricule} onChange={e=>setForm({...form, matricule:e.target.value})} /></div>
             <div className="field"><span>Email</span><input value={form.email} onChange={e=>setForm({...form, email:e.target.value})} /></div>
           </div>
+          
+          {form._new && (
+            <div className="field">
+              <span>Mot de passe initial (au moins 10 caractères, 1 lettre, 1 chiffre, 1 symbole)</span>
+              <input 
+                type="text" 
+                value={form.password || ""} 
+                onChange={e => setForm({...form, password: e.target.value})} 
+                placeholder="ex. Cimko@2026" 
+                required 
+              />
+            </div>
+          )}
+
           <div className="field-row">
             <div className="field"><span>Rôle</span>
               <select value={form.role} onChange={e=>setForm({...form, role:e.target.value})}>
@@ -1509,7 +1529,7 @@ function StockModule({ user, lang }) {
 // Module : Prestataires
 // =====================================================================
 function ProvidersModule({ user, lang }) {
-  const [providers, setProviders] = useState([]); const [q, setQ] = useState(""); const [specF, setSpecF] = useState("all"); const [detail, setDetail] = useState(null); const [form, setForm] = useState(null);
+  const [providers, setProviders] = useState([]); const [q, setQ] = useState(""); const [specF, setSpecF] = useState("all"); const [detail, setDetail] = useState(null); const [form, setForm] = useState(null); const [formError, setFormError] = useState("");
   useEffect(()=>{ Api.get("/api/providers").then(setProviders); }, []);
 
   const SPECS = { electrique:"Electrique", mecanique:"Mécanique", instrumentation:"Instrumentation", levage:"Levage / Ascenseurs", generateurs:"Générateurs", genie_civil:"Génie civil" };
@@ -1522,10 +1542,23 @@ function ProvidersModule({ user, lang }) {
   const canManage = user && (user.role==="gestionnaire"||user.role==="deputy"||user.role==="manager");
 
   async function create(p) {
+    setFormError("");
     try {
-      const np = await Api.post("/api/providers", p);
+      const payload = {
+        name: p.name?.trim(),
+        specialty: p.specialty,
+        phone: p.phone?.trim() || undefined,
+        email: p.email?.trim() || undefined,
+        contractStart: p.contractStart || undefined,
+        contractEnd: p.contractEnd || undefined,
+        contractStatus: p.contractStatus || "actif",
+        contractAmount: p.contractAmount?.trim() || undefined,
+      };
+      const np = await Api.post("/api/providers", payload);
       setProviders([...providers, np]); setForm(null);
-    } catch(e){}
+    } catch(e){
+      setFormError(e.message || "Erreur lors de la création du prestataire");
+    }
   }
   async function linkOt(otNumber) {
     try {
@@ -1551,7 +1584,7 @@ function ProvidersModule({ user, lang }) {
           <button className={`filter-pill ${specF==="all"?"is-active":""}`} onClick={()=>setSpecF("all")}>Toutes spécialités</button>
           {Object.entries(SPECS).map(([k,v]) => <button key={k} className={`filter-pill ${specF===k?"is-active":""}`} onClick={()=>setSpecF(k)}>{v}</button>)}
         </div>
-        {canManage && <button className="btn primary" onClick={()=>setForm({ name:"", specialty:"electrique", phone:"", email:"", contractStart:"", contractEnd:"", contractStatus:"actif", contractAmount:"" })}><Icon name="plus" size={14} /> Nouveau prestataire</button>}
+        {canManage && <button className="btn primary" onClick={()=>{ setFormError(""); setForm({ name:"", specialty:"electrique", phone:"", email:"", contractStart:"", contractEnd:"", contractStatus:"actif", contractAmount:"" }); }}><Icon name="plus" size={14} /> Nouveau prestataire</button>}
       </div>
 
       <div className="card-list">
@@ -1610,7 +1643,12 @@ function ProvidersModule({ user, lang }) {
           <button className="btn secondary" onClick={()=>setForm(null)}>Annuler</button>
           <button className="btn primary" onClick={()=>create(form)}>Créer</button>
         </>}>
-          <div className="field"><span>Nom de l'entreprise</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} /></div>
+          {formError && (
+            <div style={{ background: "#FBE9E7", color: "#C0392B", padding: "8px 12px", borderRadius: 6, fontSize: 12, display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+              <Icon name="alert-triangle" size={14} /> {formError}
+            </div>
+          )}
+          <div className="field"><span>Nom de l'entreprise</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} required /></div>
           <div className="field"><span>Spécialité</span>
             <select value={form.specialty} onChange={e=>setForm({...form, specialty:e.target.value})}>
               {Object.entries(SPECS).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
@@ -2208,10 +2246,6 @@ function MapModule({ equipments, ots, lang, setLang }) {
 // =====================================================================
 // Application principale
 // =====================================================================
-// =====================================================================
-// Application racine — bootstrap de session, navigation par rôle,
-// notifications, menu compte/sécurité, déconnexion propre.
-// =====================================================================
 function NavBell({ onOpen, unread }) {
   return (
     <button className="icon-btn" onClick={onOpen} title="Notifications"
@@ -2520,7 +2554,6 @@ function App() {
     </div>
   );
 }
-
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(<App />);
