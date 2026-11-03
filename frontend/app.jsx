@@ -976,38 +976,72 @@ const lbl = { fontSize: 10, color: COLORS.subtle, textTransform: "uppercase", le
 const val = { fontSize: 13.5, fontWeight: 600 };
 
 // =====================================================================
-// Module : Interventions (OTs)
+// Module : Interventions (OTs) — Création corrigée et intuitive
 // =====================================================================
 function OTModule({ ots, setOts, equipments, users, user, lang, setLang }) {
-  const [q, setQ] = useState(""); const [statusF, setStatusF] = useState("all"); const [typeF, setTypeF] = useState("all"); const [detail, setDetail] = useState(null); const [form, setForm] = useState(null); const [toast, setToast] = useState(null);
-  const showToast = (text, kind="ok") => { setToast({ text, kind }); setTimeout(()=>setToast(null), 2200); };
+  const [q, setQ] = useState(""); 
+  const [statusF, setStatusF] = useState("all"); 
+  const [typeF, setTypeF] = useState("all"); 
+  const [detail, setDetail] = useState(null); 
+  const [form, setForm] = useState(null); 
+  const [toast, setToast] = useState(null);
+  const showToast = (text, kind="ok") => { setToast({ text, kind }); setTimeout(()=>setToast(null), 3000); };
 
   const filtered = useMemo(() => ots.filter(o => {
-    const okQ = (o.number + " " + o.equipmentTag + " " + o.equipmentName).toLowerCase().includes(q.toLowerCase());
+    const okQ = (o.number + " " + (o.equipmentTag||"") + " " + (o.equipmentName||"")).toLowerCase().includes(q.toLowerCase());
     const okS = statusF === "all" || o.status === statusF;
     const okT = typeF === "all" || o.type === typeF;
     return okQ && okS && okT;
   }), [ots, q, statusF, typeF]);
 
-  function nextStatus(s) { return { cree:"planifie", planifie:"en_cours", en_cours:"attente_pieces", attente_pieces:"termine", termine:"cloture" }[s] || s; }
+  function nextStatus(s) { 
+    return { cree:"planifie", planifie:"en_cours", en_cours:"attente_pieces", attente_pieces:"termine", termine:"cloture" }[s] || s; 
+  }
+
   async function advance(ot) {
     const ns = nextStatus(ot.status);
-    const updated = await Api.put("/api/ots/"+ot.id, {...ot, status: ns});
-    setOts(ots.map(o => o.id===ot.id ? updated : o));
-    setDetail(updated);
-    showToast("Statut avancé : "+T[lang]["st_"+ns]);
+    try {
+      const updated = await Api.put("/api/ots/" + ot.id, { ...ot, status: ns });
+      setOts(ots.map(o => o.id === ot.id ? updated : o));
+      setDetail(updated);
+      showToast("Statut avancé : " + (T[lang]["st_" + ns] || ns));
+    } catch (e) {
+      showToast("Erreur : " + e.message, "error");
+    }
   }
+
   async function saveRca(ot, rca) {
-    const updated = await Api.put("/api/ots/"+ot.id, {...ot, rca, status: "termine"});
-    setOts(ots.map(o => o.id===ot.id ? updated : o));
-    setDetail(updated);
-    showToast("Rapport d'intervention enregistré");
+    try {
+      const updated = await Api.put("/api/ots/" + ot.id, { ...ot, rca, status: "termine" });
+      setOts(ots.map(o => o.id === ot.id ? updated : o));
+      setDetail(updated);
+      showToast("Rapport d'intervention enregistré");
+    } catch (e) {
+      showToast("Erreur : " + e.message, "error");
+    }
   }
+
   async function createOt(data) {
     try {
-      const o = await Api.post("/api/ots", { ...data, createdOn: new Date().toISOString().slice(0,10), tasks:[], partsUsed:[], rca:null });
-      setOts([o, ...ots]); showToast("OT créé : "+o.number); setForm(null);
-    } catch (e) { showToast(e.message, "error"); }
+      const payload = {
+        ...data,
+        tag: data.tag,
+        equipmentTag: data.tag,
+        equipmentName: data.equipmentName,
+        zoneCode: data.zoneCode || "100",
+        dept: data.dept || "electrique",
+        createdOn: new Date().toISOString().slice(0, 10),
+        tasks: [],
+        partsUsed: [],
+        rca: null
+      };
+      const o = await Api.post("/api/ots", payload);
+      setOts([o, ...ots]); 
+      showToast("OT créé avec succès : " + o.number); 
+      setForm(null);
+    } catch (e) { 
+      alert("Erreur lors de la création de l'OT : " + e.message);
+    }
   }
 
   return (
@@ -1016,11 +1050,11 @@ function OTModule({ ots, setOts, equipments, users, user, lang, setLang }) {
       <div className="module-header">
         <div className="module-title-block">
           <div className="title">{T[lang].m_ot}</div>
-          <div className="sub">{ots.length} ordres de travail · workflow 5 étapes</div>
+          <div className="sub">{ots.length} ordres de travail · Workflow d'exécution</div>
         </div>
         <div className="module-stats">
           <div className="stat"><div className="stat-num">{ots.length}</div><div className="stat-label">total</div></div>
-          <div className="stat"><div className="stat-num warn">{ots.filter(o => o.status==="cree"||o.status==="planifie").length}</div><div className="stat-label">à planifier</div></div>
+          <div className="stat"><div className="stat-num warn">{ots.filter(o => o.status==="cree"||o.status==="planifie").length}</div><div className="stat-label">à traiter</div></div>
           <div className="stat"><div className="stat-num ok">{ots.filter(o => o.status==="cloture").length}</div><div className="stat-label">clôturés</div></div>
         </div>
       </div>
@@ -1033,7 +1067,7 @@ function OTModule({ ots, setOts, equipments, users, user, lang, setLang }) {
           <button className={`filter-pill ${typeF==="correctif"?"is-active":""}`} onClick={()=>setTypeF("correctif")}>{T[lang].type_correctif}</button>
           <button className={`filter-pill ${typeF==="urgent"?"is-active":""} danger`} onClick={()=>setTypeF("urgent")}>{T[lang].type_urgent}</button>
         </div>
-        <button className="btn primary" onClick={()=>setForm({ type:"preventif", status:"cree", priority:"normale", equipment:"", equipmentName:"", tag:"", zoneCode:"100", dept:"electrique" })}>
+        <button className="btn primary" onClick={()=>setForm({ type:"preventif", status:"cree", priority:"normale", description:"" })}>
           <Icon name="plus" size={14} /> Nouvel OT
         </button>
       </div>
@@ -1054,7 +1088,7 @@ function OTModule({ ots, setOts, equipments, users, user, lang, setLang }) {
             ))}
           </tbody>
         </table>
-        {filtered.length === 0 && <div className="empty"><Icon name="clipboard-list" size={32} />Aucun OT.</div>}
+        {filtered.length === 0 && <div className="empty"><Icon name="clipboard-list" size={32} />Aucun OT trouvé.</div>}
       </div>
 
       {detail && <OTDrawer ot={detail} users={users} t={T[lang]} onClose={()=>setDetail(null)} onAdvance={()=>advance(detail)} onSaveRca={rca => saveRca(detail, rca)} />}
@@ -1065,133 +1099,109 @@ function OTModule({ ots, setOts, equipments, users, user, lang, setLang }) {
 
 function OTCreateModal({ form, t, equipments, users, onClose, onCreate }) {
   const [f, setF] = useState(form);
-  const [eqQ, setEqQ] = useState("");
+  const [selectedTag, setSelectedTag] = useState("");
   const [techF, setTechF] = useState("");
   const [supF, setSupF] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
-  function selectEquipment(e) {
-    setF(prev => ({ ...prev, tag: e.tag, equipmentName: e.name, equipment: e.tag, zoneCode: e.zoneId.replace("z",""), dept: e.subdept }));
-    setEqQ("");
+  function onSelectEquipment(tag) {
+    setSelectedTag(tag);
+    const eq = equipments.find(e => e.tag === tag);
+    if (eq) {
+      setF(prev => ({
+        ...prev,
+        tag: eq.tag,
+        equipment: eq.tag,
+        equipmentName: eq.name,
+        zoneCode: String(eq.zoneId || "100").replace("z", ""),
+        dept: eq.subdept || "electrique"
+      }));
+    }
   }
+
   function submit(ev) {
-    ev.preventDefault();
-    if (!f.tag || !f.equipmentName) return;
-    const technicians = users.filter(u => u.role==="technicien" && u.actif);
-    const tech = techF || (technicians[0]?.id);
-    const sup = supF || "—";
+    if (ev) ev.preventDefault();
+    if (!selectedTag || !f.equipmentName) {
+      setErrorMsg("Veuillez obligatoirement sélectionner un équipement dans la liste.");
+      return;
+    }
+    const technicians = users.filter(u => u.role === "technicien" && u.actif);
+    const tech = techF || technicians[0]?.id;
+    const sup = supF || "K. Muya";
     onCreate({ ...f, technicianId: tech, superviseur: sup });
   }
 
-  const eqResults = eqQ ? equipments.filter(e => (e.tag+" "+e.name).toLowerCase().includes(eqQ.toLowerCase())).slice(0,5) : [];
-
   return (
-    <Modal title={`Nouvel OT — ${t.type_preventif}`} onClose={onClose} footer={<>
+    <Modal title="Créer un Ordre de Travail (OT)" onClose={onClose} footer={<>
       <button className="btn secondary" onClick={onClose}>Annuler</button>
-      <button className="btn primary" onClick={submit}>Créer</button>
+      <button className="btn primary" onClick={submit}>Créer l'OT</button>
     </>}>
-      <form onSubmit={submit}>
-        <div className="field-row">
-          <div className="field"><span>Type</span>
-            <select value={f.type} onChange={e=>setF({...f, type:e.target.value})}>
-              <option value="preventif">Préventif</option><option value="correctif">Correctif</option><option value="urgent">Urgent</option>
-            </select>
-          </div>
-          <div className="field"><span>Priorité</span>
-            <select value={f.priority} onChange={e=>setF({...f, priority:e.target.value})}>
-              <option value="normale">Normale</option><option value="haute">Haute</option><option value="critique">Critique</option>
-            </select>
-          </div>
+      {errorMsg && (
+        <div style={{ background: "#FBE9E7", color: "#C0392B", padding: "8px 12px", borderRadius: 6, fontSize: 12.5, fontWeight: 600 }}>
+          ⚠️ {errorMsg}
         </div>
-        <div className="field"><span>Équipement</span>
-          {f.tag ? (
-            <div style={{ display:"flex", alignItems:"center", gap:6, background:"#E4F5FB", border:"1px solid #00A5D555", borderRadius:7, padding:"9px 11px", fontSize:13, color:COLORS.primaire, cursor:"pointer" }}
-              onClick={()=>setF({...f, tag:"", equipmentName:""})}>
-              <span className="mono">{f.tag}</span> — {f.equipmentName} <Icon name="x" size={12} />
-            </div>
-          ) : (
-            <>
-              <input value={eqQ} onChange={e=>setEqQ(e.target.value)} placeholder="Rechercher un tag ou nom…" />
-              {eqResults.length>0 && <div style={{ background:"white", border:"1px solid #E3E8EC", borderRadius:8, marginTop:4, maxHeight:180, overflowY:"auto" }}>
-                {eqResults.map(e => <div key={e.id} style={{ padding:"9px 12px", cursor:"pointer", borderBottom:"1px solid #F0F3F5", fontSize:12.5 }} className="clickable" onClick={()=>selectEquipment(e)}><span className="mono">{e.tag}</span> — {e.name}</div>)}
-              </div>}
-            </>
-          )}
+      )}
+
+      <div className="field-row">
+        <div className="field"><span>Type d'intervention</span>
+          <select value={f.type} onChange={e=>setF({...f, type:e.target.value})}>
+            <option value="preventif">Préventif (Ronde / Graissage)</option>
+            <option value="correctif">Correctif (Panne simple)</option>
+            <option value="urgent">Urgent (Arrêt de production)</option>
+          </select>
         </div>
-        <div className="field"><span>Description</span><textarea value={f.description||""} rows={2} onChange={e=>setF({...f, description:e.target.value})} /></div>
-        <div className="field-row">
-          <div className="field"><span>Technicien</span>
-            <select value={techF} onChange={e=>setTechF(e.target.value)}>
-              <option value="">Auto (département)</option>
-              {users.filter(u=>u.role==="technicien"&&u.actif&&(f.dept?u.dept===f.dept:true)).map(u => <option key={u.id} value={u.id}>{u.nom}</option>)}
-            </select>
-          </div>
-          <div className="field"><span>Superviseur</span>
-            <select value={supF} onChange={e=>setSupF(e.target.value)}>
-              <option value="">Auto</option>
-              {users.filter(u=>u.role==="superviseur"&&u.actif).map(u => <option key={u.id} value={u.nom}>{u.nom}</option>)}
-            </select>
-          </div>
+        <div className="field"><span>Priorité</span>
+          <select value={f.priority} onChange={e=>setF({...f, priority:e.target.value})}>
+            <option value="normale">Normale</option>
+            <option value="haute">Haute</option>
+            <option value="critique">Critique</option>
+          </select>
         </div>
-        {f.type === "urgent" && <div style={{ background:"#FBE9E7", color:"#C0392B", padding:"9px 12px", borderRadius:8, fontSize:12.5, fontWeight:500, display:"flex", alignItems:"center", gap:8 }}><Icon name="alert-triangle" size={14} />Cet OT urgent déclenchera automatiquement une notification au superviseur.</div>}
-      </form>
+      </div>
+
+      <div className="field">
+        <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Sélectionnez l'équipement concerné :</span>
+        <select value={selectedTag} onChange={e=>onSelectEquipment(e.target.value)} required>
+          <option value="">-- Choisissez une machine dans la liste ({equipments.length} disponibles) --</option>
+          {equipments.map(e => (
+            <option key={e.id} value={e.tag}>
+              [{e.tag}] {e.name} (Zone {String(e.zoneId).replace("z","")})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="field">
+        <span>Description des travaux à réaliser</span>
+        <textarea 
+          value={f.description||""} 
+          rows={3} 
+          onChange={e=>setF({...f, description:e.target.value})} 
+          placeholder="Ex: Remplacement du roulement côté commande suite à vibrations anormales..."
+        />
+      </div>
+
+      <div className="field-row">
+        <div className="field"><span>Technicien assigné</span>
+          <select value={techF} onChange={e=>setTechF(e.target.value)}>
+            <option value="">Auto (Premier technicien disponible)</option>
+            {users.filter(u=>u.role==="technicien" && u.actif).map(u => (
+              <option key={u.id} value={u.id}>{u.nom} ({u.matricule})</option>
+            ))}
+          </select>
+        </div>
+        <div className="field"><span>Superviseur</span>
+          <select value={supF} onChange={e=>setSupF(e.target.value)}>
+            <option value="">Auto (Superviseur de zone)</option>
+            {users.filter(u=>u.role==="superviseur" && u.actif).map(u => (
+              <option key={u.id} value={u.nom}>{u.nom}</option>
+            ))}
+          </select>
+        </div>
+      </div>
     </Modal>
   );
 }
-
-function OTDrawer({ ot, users, t, onClose, onAdvance, onSaveRca }) {
-  const [rcaSymptom, setRcaSymptom] = useState(ot.rca?.symptom||"");
-  const [rcaCause, setRcaCause] = useState(ot.rca?.cause||"");
-  const [rcaRemedy, setRcaRemedy] = useState(ot.rca?.remedy||"");
-  const STEPS = [
-    { key:"cree", label:"Créé" },
-    { key:"planifie", label:"Planifié" },
-    { key:"en_cours", label:"En cours" },
-    { key:"attente_pieces", label:"Attente pièces" },
-    { key:"termine", label:"Terminé" },
-    { key:"cloture", label:"Clôturé" },
-  ];
-  const idx = STEPS.findIndex(s => s.key === ot.status);
-  const tech = users.find(u => u.id === ot.technicianId);
-
-  return (
-    <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · créé le ${ot.createdOn}`} onClose={onClose}
-      footer={<>
-        {ot.status !== "cloture" && <button className="btn primary" onClick={onAdvance}>Passer à l'étape suivante <Icon name="arrow-right" size={12} /></button>}
-      </>}>
-      <div style={{ display:"flex", gap:8, marginBottom:10, flexWrap:"wrap" }}>
-        <TypeBadge type={ot.type} lang={"fr"} />
-        <PriorityBadge priority={ot.priority} lang={"fr"} />
-        <StatusBadge status={ot.status} lang={"fr"} />
-      </div>
-      {ot.description && <p style={{ fontSize: 13, color: COLORS.text, lineHeight: 1.55, margin: "10px 0 4px" }}>{ot.description}</p>}
-
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginTop:14 }}>
-        <div><div style={lbl}>Technicien</div><div style={val}>{tech?.nom || "—"}</div></div>
-        <div><div style={lbl}>Superviseur</div><div style={val}>{ot.superviseur || "—"}</div></div>
-        <div><div style={lbl}>Département</div><div style={val}>{ot.dept}</div></div>
-        <div><div style={lbl}>Zone</div><div style={val}>{ot.zoneCode}</div></div>
-      </div>
-
-      <div className="stepper">
-        {STEPS.map((s, i) => (
-          <div key={s.key} className={`step ${i<idx?"done":""} ${i===idx?"current":""}`}>
-            <div className="step-dot">{i<idx?<Icon name="check" size={12}/>:i+1}</div>
-            <div className="step-label">{s.label}</div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ paddingTop:14, borderTop:"1px solid #EEF2F4" }}>
-        <div style={lbl}>Rapport d'intervention</div>
-        <div className="field"><span>Symptôme observé</span><textarea value={rcaSymptom} rows={2} onChange={e=>setRcaSymptom(e.target.value)} /></div>
-        <div className="field"><span>Cause identifiée</span><textarea value={rcaCause} rows={2} onChange={e=>setRcaCause(e.target.value)} /></div>
-        <div className="field"><span>Remède appliqué</span><textarea value={rcaRemedy} rows={2} onChange={e=>setRcaRemedy(e.target.value)} /></div>
-        <button className="btn primary" style={{ marginTop: 6 }} onClick={()=>onSaveRca({ symptom:rcaSymptom, cause:rcaCause, remedy:rcaRemedy })}><Icon name="save" size={12} /> Enregistrer le rapport et terminer</button>
-      </div>
-    </Drawer>
-  );
-}
-
 // =====================================================================
 // Module : Planning
 // =====================================================================
