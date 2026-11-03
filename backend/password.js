@@ -12,12 +12,14 @@ const WEAK = new Set([
 
 /** Hache un mot de passe (bloquant — réservé au seed / migrations). */
 export function hashPassword(plain) {
-  return bcrypt.hashSync(String(plain), config.bcryptRounds);
+  const rounds = Number(config?.bcryptRounds) || 12;
+  return bcrypt.hashSync(String(plain), rounds);
 }
 
 /** Hache un mot de passe (non bloquant — utilisé par les routes). */
 export function hashPasswordAsync(plain) {
-  return bcrypt.hash(String(plain), config.bcryptRounds);
+  const rounds = Number(config?.bcryptRounds) || 12;
+  return bcrypt.hash(String(plain), rounds);
 }
 
 /** Compare un mot de passe en clair à un hash bcrypt. Ne lève jamais. */
@@ -38,7 +40,7 @@ export function verifyPassword(plain, hash) {
 export function passwordIssues(plain, context = {}) {
   const pwd = String(plain ?? "");
   const issues = [];
-  const min = config.minPasswordLength;
+  const min = Number(config?.minPasswordLength) || 10;
 
   if (pwd.length < min) issues.push(`au moins ${min} caractères`);
   if (!/[A-Za-z]/.test(pwd)) issues.push("au moins une lettre");
