@@ -13,6 +13,8 @@ services:
         value: production
       - key: COOKIE_SECURE
         value: "true"
+      - key: CORS_ORIGINS
+        value: https://gmao-cimko.onrender.com
       - key: DATA_DIR
         value: ./backend/data
       - key: SEED_DEMO
