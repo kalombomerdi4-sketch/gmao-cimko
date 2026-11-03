@@ -654,7 +654,7 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
   const [createdSummary, setCreatedSummary] = useState(null);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const showToast = (msg, kind="ok") => { setToast({ text: msg, kind }); setTimeout(()=>setToast(null), 3000); };
+  const showToast = (msg, kind="ok") => { setToast({ text: msg, kind }); setTimeout(()=>setToast(null), 3500); };
 
   useEffect(() => {
     let alive = true;
@@ -697,7 +697,7 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
         setUsers([...users, { ...u, actif: true }]);
         setForm(null);
 
-        // Fenêtre permanente avec les accès créés
+        // Fenêtre permanente avec les accès créés (ne disparaît jamais seule)
         setCreatedSummary({
           nom: form.nom,
           matricule: form.matricule,
@@ -715,8 +715,8 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
 
   async function toggleActif(u) {
     const next = { ...u, actif: !u.actif };
-    const updated = await Api.put("/api/users/"+u.id, next);
-    setUsers(users.map(x => x.id===u.id ? updated : x));
+    const updated = await Api.put("/api/users/" + u.id, next);
+    setUsers(users.map(x => x.id === u.id ? updated : x));
   }
 
   async function remove(u) {
@@ -781,7 +781,7 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
 
         <div className="main">
           <div className="toolbar">
-            <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher un nom, matricule ou email…" value={q} onChange={e=>setQ(e.target.value)} /></div>
+            <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher un nom ou matricule…" value={q} onChange={e=>setQ(e.target.value)} /></div>
             <div className="filter-pills">
               <button className={`filter-pill ${deptF==="all"?"is-active":""}`} onClick={()=>setDeptF("all")}>Tous</button>
               <button className={`filter-pill ${deptF==="electrique"?"is-active":""}`} onClick={()=>setDeptF("electrique")}>{DEPT_META.electrique[lang]}</button>
@@ -1077,9 +1077,8 @@ function OTCreateModal({ form, t, equipments, users, onClose, onCreate }) {
     ev.preventDefault();
     if (!f.tag || !f.equipmentName) return;
     const technicians = users.filter(u => u.role==="technicien" && u.actif);
-    const supervisors = users.filter(u => u.role==="superviseur" && u.actif && u.dept===f.dept);
     const tech = techF || (technicians[0]?.id);
-    const sup = supervisors.find(s=>s.dept===f.dept)?.nom || (supF || "—");
+    const sup = supF || "—";
     onCreate({ ...f, technicianId: tech, superviseur: sup });
   }
 
@@ -1320,7 +1319,7 @@ function PlanTaskForm({ form, equipments, onClose, onCreate }) {
     onCreate(f);
   }
   return (
-    <Modal title="Nouvelle tâche de maintenance préventive" onClose={onClose} footer={<>
+    <Modal title="Nouvelle tâche préventive" onClose={onClose} footer={<>
       <button className="btn secondary" onClick={onClose}>Annuler</button>
       <button className="btn primary" onClick={submit}>Créer</button>
     </>}>
@@ -1346,7 +1345,6 @@ function PlanTaskForm({ form, equipments, onClose, onCreate }) {
         )}
       </div>
       <div className="field"><span>Date prévue</span><input type="date" value={f.date} onChange={e=>setF({...f, date:e.target.value})} /></div>
-      <div className="field"><span>Fréquence</span><div style={{ background:"#F0F3F5", padding:"9px 11px", borderRadius:7, fontSize:13, color:COLORS.muted }}>Mensuelle</div></div>
     </Modal>
   );
 }
@@ -1562,7 +1560,7 @@ function ProvidersModule({ user, lang }) {
       </div>
       {form && (
         <Modal title="Nouveau prestataire" onClose={()=>setForm(null)} footer={<button className="btn primary" onClick={()=>create(form)}>Créer</button>}>
-          <div className="field"><span>Nom</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} /></div>
+          <div className="field"><span>Nom de l'entreprise</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} /></div>
           <div className="field"><span>Spécialité</span><input value={form.specialty} onChange={e=>setForm({...form, specialty:e.target.value})} /></div>
         </Modal>
       )}
@@ -1617,7 +1615,7 @@ function HistoryModule({ ots, equipments, users, lang, user }) {
 }
 
 // =====================================================================
-// Module : Dashboard COMPLET (Avec Pareto, MTBF/MTTR, Camembert & Comparaison)
+// Module : Dashboard COMPLET (Pareto 80/20, MTBF/MTTR, Camembert & Dept)
 // =====================================================================
 function DashboardModule({ ots, equipments, lang }) {
   const totalOt = ots.length;
@@ -1848,17 +1846,38 @@ function AccountModule({ user, lang, onUserUpdate, showToast }) {
   const [newPassword, setNew] = useState("");
   const [confirmPwd, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sessions, setSessions] = useState([]);
+  const [audit, setAudit] = useState(null);
+
+  useEffect(() => {
+    Api.get("/api/auth/sessions").then(setSessions).catch(() => setSessions([]));
+    if (user.role === "gestionnaire") {
+      Api.get("/api/stats/audit?limit=40").then(setAudit).catch(() => setAudit(null));
+    }
+  }, []);
 
   async function changePassword(e) {
     e.preventDefault();
     if (newPassword !== confirmPwd) return showToast("Les deux mots de passe ne correspondent pas.", "error");
     setBusy(true);
     try {
-      await Api.post("/api/auth/change-password", { currentPassword, oldPassword: currentPassword, newPassword });
+      await Api.post("/api/auth/change-password", {
+        currentPassword,
+        oldPassword: currentPassword,
+        newPassword
+      });
       setCurrent(""); setNew(""); setConfirm("");
       showToast("Mot de passe mis à jour avec succès !");
     } catch (ex) { showToast(ex.message, "error"); }
     finally { setBusy(false); }
+  }
+
+  async function closeSession(id) {
+    try {
+      await Api.del("/api/auth/sessions/" + id);
+      setSessions(sessions.filter(s => s.id !== id));
+      showToast("Session révoquée.");
+    } catch (ex) { showToast(ex.message, "error"); }
   }
 
   return (
@@ -1870,24 +1889,77 @@ function AccountModule({ user, lang, onUserUpdate, showToast }) {
         </div>
       </div>
 
-      <div style={{ background: "white", padding: 22, borderRadius: 14, border: "1px solid #E3E8EC", maxWidth: 450, marginTop: 16 }}>
-        <h3 style={{ margin: "0 0 12px", fontSize: 15 }}>Changer mon mot de passe</h3>
-        <form onSubmit={changePassword}>
-          <div className="field"><span>Mot de passe actuel</span><input type="password" value={currentPassword} onChange={e => setCurrent(e.target.value)} required /></div>
-          <div className="field" style={{ marginTop: 10 }}><span>Nouveau mot de passe</span><input type="password" value={newPassword} onChange={e => setNew(e.target.value)} required /></div>
-          <div className="field" style={{ marginTop: 10 }}><span>Confirmation</span><input type="password" value={confirmPwd} onChange={e => setConfirm(e.target.value)} required /></div>
-          <button className="btn primary" disabled={busy} style={{ marginTop: 14 }}>{busy ? "…" : "Mettre à jour"}</button>
-        </form>
+      <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+        <div className="card" style={{ padding: 18 }}>
+          <h3 style={{ margin: "0 0 4px", fontSize: 14 }}>Changer le mot de passe</h3>
+          <p style={{ fontSize: 12, color: COLORS.muted, margin: "0 0 12px" }}>
+            Au moins 4 caractères simples.
+          </p>
+          <form onSubmit={changePassword}>
+            <div className="field"><span>Mot de passe actuel</span>
+              <input type="password" value={currentPassword} onChange={e => setCurrent(e.target.value)} required />
+            </div>
+            <div className="field"><span>Nouveau mot de passe</span>
+              <input type="password" value={newPassword} onChange={e => setNew(e.target.value)} required />
+            </div>
+            <div className="field"><span>Confirmation</span>
+              <input type="password" value={confirmPwd} onChange={e => setConfirm(e.target.value)} required />
+            </div>
+            <button className="btn primary" disabled={busy} style={{ marginTop: 10 }}>{busy ? "…" : "Mettre à jour"}</button>
+          </form>
+        </div>
+
+        <div className="card" style={{ padding: 18 }}>
+          <h3 style={{ margin: "0 0 4px", fontSize: 14 }}>Sessions actives</h3>
+          <p style={{ fontSize: 12, color: COLORS.muted, margin: "0 0 12px" }}>Appareils connectés à votre compte.</p>
+          {sessions.length === 0 && <div style={{ fontSize: 12.5, color: COLORS.subtle }}>Aucune session listée.</div>}
+          {sessions.map(s => (
+            <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderBottom: "1px solid " + COLORS.borderLight }}>
+              <Icon name="monitor" size={14} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {String(s.userAgent || "Client API").slice(0, 46)}
+                </div>
+                <div className="mono" style={{ fontSize: 10.5, color: COLORS.subtle }}>
+                  {s.ip || "—"} · expire {String(s.expiresAt).slice(0, 10)}
+                </div>
+              </div>
+              <button className="icon-btn" title="Révoquer" onClick={() => closeSession(s.id)}><Icon name="x" size={13} /></button>
+            </div>
+          ))}
+        </div>
       </div>
+
+      {audit && (
+        <div className="card" style={{ padding: 18, marginTop: 16 }}>
+          <h3 style={{ margin: "0 0 10px", fontSize: 14 }}>Journal d'audit (40 dernières actions)</h3>
+          <div className="table-wrap" style={{ maxHeight: 380, overflowY: "auto" }}>
+            <table>
+              <thead><tr><th>Horodatage</th><th>Acteur</th><th>Action</th><th>Entité</th><th>Détail</th></tr></thead>
+              <tbody>
+                {audit.map(a => (
+                  <tr key={a.id}>
+                    <td className="mono" style={{ fontSize: 11 }}>{String(a.ts).replace("T", " ").slice(0, 19)}</td>
+                    <td style={{ fontSize: 12 }}>{a.actor}</td>
+                    <td><span className="badge" style={{ background: "#EAF6FB", color: COLORS.primaire }}>{a.action}</span></td>
+                    <td style={{ fontSize: 11.5 }}>{a.entity}</td>
+                    <td style={{ fontSize: 11.5, color: COLORS.muted }}>{String(a.detail || "").slice(0, 70)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 // =====================================================================
-// Application principale
+// Application principale (Navigation, Notifications et Redirection Sécurité corrigée)
 // =====================================================================
 function App() {
-  const [lang, setLang] = useState("fr");
+  const [lang, setLang] = useState(() => (typeof navigator !== "undefined" && navigator.language?.startsWith("en") ? "en" : "fr"));
   const [user, setUser] = useState(null);
   const [booted, setBooted] = useState(false);
   const [users, setUsers] = useState([]);
@@ -1895,47 +1967,58 @@ function App() {
   const [ots, setOts] = useState([]);
   const [tab, setTab] = useState(null);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifs, setNotifs] = useState({ unread: 2, items: [
-    { id: "n1", title: "OT urgent créé", body: "Vibration sur broyeur à gypse", level: "danger", read: false, createdAt: new Date().toISOString() },
-    { id: "n2", title: "Alerte stock bas", body: "Roulement SKF-6318 sous le seuil", level: "warning", read: false, createdAt: new Date().toISOString() }
-  ]});
+  const [notifs, setNotifs] = useState({ unread: 0, items: [] });
   const [toast, setToast] = useState(null);
-  const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 3000); };
+  const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 2600); };
 
   useEffect(() => {
     Api.onAuthLost = () => { setUser(null); setTab(null); };
-    Api.refresh().then(resumed => {
+    (async () => {
+      const resumed = await Api.refresh();
       if (resumed?.user) setUser(resumed.user);
       setBooted(true);
-    }).catch(() => setBooted(true));
+    })();
   }, []);
 
   useEffect(() => {
     if (!user) { setUsers([]); setEquipments([]); setOts([]); return; }
-    Promise.all([
-      Api.get("/api/directory").catch(()=>[]),
-      Api.get("/api/equipments").catch(()=>[]),
-      Api.get("/api/ots").catch(()=>[])
-    ]).then(([dir, eq, list]) => {
-      setUsers(dir); setEquipments(eq); setOts(list);
-    });
+    let alive = true;
+    (async () => {
+      try {
+        const jobs = [Api.get("/api/directory")];
+        jobs.push(user.allowedModules?.includes("equip") || user.allowedModules?.includes("ot") ? Api.get("/api/equipments") : Promise.resolve([]));
+        jobs.push(user.allowedModules?.includes("ot") ? Api.get("/api/ots") : Promise.resolve([]));
+        const [dir, eq, list] = await Promise.all(jobs);
+        if (!alive) return;
+        setUsers(dir); setEquipments(eq); setOts(list);
+      } catch (e) { showToast(e.message, "error"); }
+    })();
+    loadNotifications();
+    const timer = setInterval(loadNotifications, 60_000);
+    return () => { alive = false; clearInterval(timer); };
   }, [user?.id]);
+
+  function loadNotifications() {
+    Api.get("/api/notifications?limit=20")
+      .then(setNotifs)
+      .catch(() => { });
+  }
 
   async function handleLogout() {
     await Api.logout();
-    setUser(null); setTab(null);
+    setUser(null); setTab(null); setNotifs({ unread: 0, items: [] });
   }
 
   function handleLogin(u) {
     setUser(u);
-    setTab((u.allowedModules || [])[0] || "dash");
+    setTab((u.allowedModules || [])[0] || null);
   }
 
   if (!booted) {
     return (
       <div className="auth-bg">
         <style>{globalCSS}</style>
-        <div style={{ color: "white", fontFamily: "Inter", fontSize: 13 }}>GMAO CIMKO — chargement…</div>
+        <div style={{ color: "white", fontFamily: "Inter", fontSize: 13, letterSpacing: "0.08em" }}>GMAO CIMKO — chargement…</div>
       </div>
     );
   }
@@ -1950,8 +2033,7 @@ function App() {
   }
 
   const role = ROLE_META[user.role] || { fr: user.role, en: user.role };
-  const allowed = user.allowedModules || ["dash", "ot", "equip", "hist", "map"];
-
+  const allowed = user.allowedModules || [];
   const NAV = [
     { id: "dash",   label: "Dashboard",        icon: "activity" },
     { id: "ot",     label: "Interventions",    icon: "clipboard-list" },
@@ -1968,7 +2050,8 @@ function App() {
   ];
 
   const visibleNav = NAV.filter(n => allowed.includes(n.id));
-  const activeId = (tab === "account" || allowed.includes(tab)) ? tab : (visibleNav[0]?.id || "dash"); ? tab : (visibleNav[0]?.id || "account");
+  // Correction : L'onglet "account" (Sécurité) est TOUJOURS autorisé pour tout le monde
+  const activeId = (tab === "account" || allowed.includes(tab)) ? tab : (visibleNav[0]?.id || "dash");
 
   function renderActive() {
     switch (activeId) {
@@ -2011,7 +2094,7 @@ function App() {
             <div className="nav-user-name">{user.nom}</div>
             <div className="nav-user-role">{role[lang]} · {user.dept || "global"}</div>
           </div>
-          <NavBell unread={notifs.unread} onOpen={() => setNotifOpen(true)} />
+          <NavBell unread={notifs.unread} onOpen={() => { setNotifOpen(true); loadNotifications(); }} />
           <button className="icon-btn" onClick={handleLogout} style={{ background: "rgba(255,255,255,0.12)", color: "white" }} title="Se déconnecter">
             <Icon name="log-out" size={14} />
           </button>
@@ -2025,7 +2108,7 @@ function App() {
         <NotificationsPanel
           items={notifs.items}
           onClose={() => setNotifOpen(false)}
-          onReadAll={() => setNotifs({ unread: 0, items: notifs.items.map(n=>({...n, read:true})) })}
+          onReadAll={async () => { await Api.post("/api/notifications/read-all").catch(() => null); loadNotifications(); }}
         />
       )}
       <div>{renderActive()}</div>
@@ -2035,3 +2118,4 @@ function App() {
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(<App />);
+
