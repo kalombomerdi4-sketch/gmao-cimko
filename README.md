@@ -1,0 +1,225 @@
+# GMAO CIMKO — v2.0 (production)
+
+Application de **Gestion de Maintenance Assistée par Ordinateur** pour la cimenterie CIMKO.
+Cette version transforme le prototype en application **réellement utilisable** : authentification
+forte, sessions révocables, contrôle d'accès par rôle, validation stricte des entrées, traçabilité
+complète et modules métier complets.
+
+---
+
+## 1. Ce qui a été ajouté par rapport au prototype
+
+### Authentification & sécurité
+
+| Point | Avant | Maintenant |
+|---|---|---|
+| Stockage des mots de passe | texte clair en base | **bcrypt** (coût 12), jamais renvoyé par l'API |
+| Session | aucun jeton, `user` en état React | **JWT d'accès 20 min** + **refresh token rotatif 7 j** en cookie `httpOnly`/`SameSite=Strict` |
+| Déconnexion | perte de l'état local seulement | **révocation serveur** de la famille de jetons |
+| Vol de jeton | indétectable | **détection de réutilisation** → révocation de toute la famille |
+| Tentatives de connexion | illimitées | **verrouillage 15 min après 5 échecs** + rate-limit 20 req/15 min |
+| Inscription | n'importe qui choisissait son rôle (dont gestionnaire) | **désactivée par défaut** ; si activée → compte technicien **inactif** en attente de validation admin |
+| Autorisation | filtrage de menus côté frontend uniquement | **contrôle serveur** sur chaque route (`requireModule`, `requirePerm`, `requireRoles`), périmètre département pour les managers |
+| Validation des entrées | aucune (mass-assignment possible) | liste blanche de champs, bornes de longueur, enums, dates ISO, échappement LIKE |
+| En-têtes HTTP | aucun | **helmet** (CSP, HSTS, nosniff, DENY frame) + `Permissions-Policy` + `Referrer-Policy` |
+| CORS | `origin: *` | **liste blanche** d'origines + `credentials` |
+| CSRF | — | jeton jamais en cookie lisible + **garde d'origine** sur toutes les méthodes mutantes |
+| Rate limiting | — | global 300 req/min, écritures 90/min, connexion 20/15 min |
+| Journal d'audit | — | table `audit_log` : connexions, échecs, CRUD, mouvements de stock, clôtures d'OT |
+| Secrets | aucun | `.env` + `.env.example`, **refus de démarrer en production sans `JWT_SECRET`** |
+| Mot de passe oublié | — | jeton à usage unique, haché en base, expiration 30 min, invalidation de toutes les sessions |
+| Sessions multiples | — | liste des appareils connectés, révocation individuelle |
+| Mots de passe partagés | `demo1234` pour tous | mot de passe de démo unique (`Cimko@2026`) + **mot de passe temporaire aléatoire** généré à la création d'un compte |
+
+### Fonctionnalités métier ajoutées
+
+- **OT enrichis** : numérotation séquentielle réelle (`OT-EL-2026-0001`), workflow **contrôlé serveur**
+  (une transition illégale est refusée), commentaires horodatés, historique complet des changements,
+  clôture signée (qui/quand), échéances, alerte de retard.
+- **Stock** : table de mouvements dédiée (`part_movements`), motif obligatoire, blocage si stock
+  insuffisant, valorisation, alertes de seuil, endpoint `/api/parts/alerts`.
+- **Planning** : circuit **Brouillon → Approuvé → Attribué → Réalisé** avec permissions distinctes
+  (édition / approbation / attribution).
+- **Notifications** : centre de notifications persistant (affectation d'OT, OT urgent, clôture,
+  stock bas), compteur de non-lues, marquage lu.
+- **Analytique calculée serveur** (`/api/stats/*`) : MTTR, MTBF, disponibilité, taux de préventif,
+  Pareto des causes, répartition par zone/département, charge par technicien, détection de pannes
+  récurrentes, recommandations générées (préventifs en retard, récurrences, équipements critiques
+  sans PM).
+- **Prestataires** : liaison OT réelle (table `provider_ots`) au lieu d'un tableau JSON dans la fiche.
+- **Équipements** : état (`en_service`/`arret`/`maintenance`/`hors_service`), fabricant, numéro de
+  série, date d'installation, localisation, notes ; suppression bloquée si des OT existent.
+- **Compte utilisateur** : page « Sécurité » (changement de mot de passe, sessions actives, journal
+  d'audit pour le gestionnaire).
+- **Erreurs** : handler global, messages en français, aucun détail technique exposé en production,
+  arrêt propre du serveur (SIGTERM/SIGINT).
+
+---
+
+## 2. Stack
+
+- **Backend** : Node.js ≥ 18.18, Express 4, better-sqlite3 (repli automatique sur `node:sqlite`),
+  bcryptjs, jsonwebtoken, helmet, express-rate-limit, cookie-parser, dotenv.
+- **Frontend** : React 18 + Recharts + Lucide, servis directement en JSX via Babel standalone
+  (**aucun build, aucune étape de compilation**).
+- **Base** : SQLite en fichier, mode WAL, migrations idempotentes (les anciennes bases sont
+  complétées automatiquement par `ALTER TABLE`).
+
+---
+
+## 3. Installation locale
+
+```bash
+unzip gmao-cimko-fullstack.zip && cd gmao-cimko-fullstack
+cp backend/.env.example .env      # puis éditer .env
+npm install
+npm start
+```
+
+Ouvrir **http://localhost:3000**.
+
+### Comptes de démonstration (mot de passe : `Cimko@2026`)
+
+| Matricule | Email | Rôle |
+|---|---|---|
+| EL-0142 | k.mbuyi@cimko.cd | Gestionnaire de maintenance (accès total) |
+| EL-0089 | t.kabeya@cimko.cd | Manager — Électrique |
+| ME-0071 | m.ilunga@cimko.cd | Manager — Mécanique |
+| EL-0177 | i.ditu@cimko.cd | Ingénieur — Électrique |
+| EL-0201 | b.ntambwe@cimko.cd | Technicien — Électrique |
+| ME-0188 | m.tshite@cimko.cd | Technicien — Mécanique |
+
+> Ces comptes n'existent que si `SEED_DEMO=true`. **Mettez `SEED_DEMO=false` et changez les mots
+> de passe avant toute mise en production réelle.**
+
+---
+
+## 4. Variables d'environnement
+
+Voir `backend/.env.example`. Les essentielles :
+
+```bash
+NODE_ENV=production
+PORT=3000
+JWT_SECRET=<48+ caractères aléatoires>   # node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+COOKIE_SECURE=true                       # obligatoire derrière HTTPS
+DATA_DIR=/data                           # dossier persistant pour gmao.db
+CORS_ORIGINS=https://votre-domaine
+SEED_DEMO=false
+ALLOW_SELF_REGISTER=false
+```
+
+---
+
+## 5. Déploiement pas à pas (Render — offre gratuite, adapté à Node + SQLite)
+
+1. Pousser le projet sur un dépôt GitHub privé.
+2. Sur [render.com](https://render.com) → **New → Web Service** → connecter le dépôt.
+3. Renseigner :
+   - **Runtime** : Node
+   - **Build Command** : `npm install`
+   - **Start Command** : `npm start`
+   - **Health Check Path** : `/api/health`
+4. Onglet **Environment** : ajouter `NODE_ENV=production`, `JWT_SECRET`, `COOKIE_SECURE=true`,
+   `DATA_DIR=/data`, `CORS_ORIGINS=https://<votre-service>.onrender.com`, `SEED_DEMO=true`
+   (premier démarrage uniquement, puis `false`).
+5. **Disks** → *Add Disk* : mount path `/data`, 1 Go. **Sans ce disque, la base SQLite est effacée
+   à chaque redéploiement.**
+6. Deploy → l'application est servie sur `https://<votre-service>.onrender.com`
+   (le frontend et l'API sont sur la même origine, donc aucune configuration CORS supplémentaire).
+
+### Alternatives équivalentes
+
+- **Railway** : `New Project → Deploy from GitHub`, ajouter un *Volume* monté sur `/data`,
+  variables d'environnement identiques.
+- **Fly.io** : `fly launch` (Node détecté), puis `fly volumes create gmao_data --size 1` et monter
+  sur `/data` ; `fly secrets set JWT_SECRET=... COOKIE_SECURE=true`.
+- **VPS (Nginx + systemd)** :
+  ```bash
+  # /etc/systemd/system/gmao.service
+  [Service]
+  WorkingDirectory=/opt/gmao
+  EnvironmentFile=/opt/gmao/.env
+  ExecStart=/usr/bin/node backend/server.js
+  Restart=always
+  User=gmao
+  ```
+  puis proxy Nginx `proxy_pass http://127.0.0.1:3000;` avec certificat Let's Encrypt.
+  Mettre `TRUST_PROXY=true` et `COOKIE_SECURE=true`.
+
+### Liste de contrôle avant mise en production
+
+- [ ] `JWT_SECRET` unique et aléatoire (≥ 48 caractères)
+- [ ] `NODE_ENV=production` et `COOKIE_SECURE=true` (HTTPS)
+- [ ] `SEED_DEMO=false` après le premier démarrage, **et mots de passe de démo modifiés**
+- [ ] `ALLOW_SELF_REGISTER=false`
+- [ ] `DATA_DIR` sur un volume persistant, avec sauvegarde (`cp gmao.db backup/`)
+- [ ] Un compte gestionnaire nominatif créé, comptes de démo désactivés
+- [ ] Branchement d'un envoi d'email pour `/api/auth/forgot-password` (sinon
+      `EXPOSE_RESET_TOKEN=false` en production : la route répond sans divulguer de jeton)
+
+---
+
+## 6. API — surface complète
+
+Toutes les routes `/api/*` (sauf `health`, `meta`, `auth/login`, `auth/register`,
+`auth/forgot-password`, `auth/reset-password`) exigent `Authorization: Bearer <accessToken>`.
+
+| Méthode | Route | Rôle requis |
+|---|---|---|
+| GET | `/api/health`, `/api/meta` | public |
+| POST | `/api/auth/login` \| `/register` \| `/refresh` \| `/logout` | public / cookie |
+| GET | `/api/auth/me`, `/api/auth/sessions` | authentifié |
+| POST | `/api/auth/change-password`, `/api/auth/forgot-password`, `/api/auth/reset-password` | — |
+| DELETE | `/api/auth/sessions/:id` | authentifié |
+| GET/POST/PUT/DELETE | `/api/users[/:id]` | gestionnaire, manager, deputy |
+| POST | `/api/users/:id/reset-password` | gestionnaire, manager, deputy |
+| GET/POST/PUT/DELETE | `/api/equipments[/:id]` | lecture : authentifié — écriture : responsables |
+| GET/POST/PUT/DELETE | `/api/ots[/:id]` + `/advance` + `/comments` | module `ot` |
+| GET/POST/PUT/DELETE | `/api/parts[/:id]` + `/movement` + `/alerts` | module `stock` |
+| GET/POST/PUT/DELETE | `/api/providers[/:id]` + `/link-ot` | module `prov` |
+| GET/POST/PUT/DELETE | `/api/plan[/:id]` + `/:id/status` | module `plan` |
+| GET | `/api/stats/dashboard\|reports\|recurring\|recommendations\|workload\|map\|audit` | authentifié (audit : gestionnaire) |
+| GET/POST | `/api/notifications` + `/read-all` + `/:id/read` | authentifié |
+| GET | `/api/directory` | authentifié (annuaire allégé, sans email/téléphone) |
+
+---
+
+## 7. Structure du projet
+
+```
+gmao-cimko-fullstack/
+├── backend/
+│   ├── server.js              # Express : sécurité, routes, erreurs, arrêt propre
+│   ├── config.js              # configuration + garde-fous (JWT_SECRET obligatoire en prod)
+│   ├── db.js                  # schéma, migrations idempotentes, seed, audit, notifications
+│   ├── sqlite.js              # adaptateur better-sqlite3 / node:sqlite
+│   ├── auth.js                # JWT, refresh rotatif, RBAC, cookies
+│   ├── password.js            # bcrypt + politique de mot de passe
+│   ├── validate.js            # validation, HttpError, nettoyage
+│   ├── seed.js                # rôles, permissions, 13 comptes, 200 équipements, OT, stock
+│   ├── seed-cli.js            # npm run seed (réinitialisation --force)
+│   ├── .env.example
+│   └── routes/                # auth, users, equipments, ots, parts, providers, plan,
+│                              # stats, notifications, directory, meta
+├── frontend/
+│   ├── index.html
+│   └── app.jsx                # 12 modules + sécurité compte + notifications
+├── test/smoke.mjs             # test de fumée automatisé (auth, RBAC, CRUD)
+├── package.json
+└── README.md
+```
+
+---
+
+## 8. Limites connues (à traiter pour une montée en charge)
+
+- **Envoi d'email non inclus** : `forgot-password` génère le jeton mais ne l'envoie pas. Brancher
+  Nodemailer / Resend / Brevo (5 lignes dans `routes/auth.routes.js`).
+- **SQLite mono-instance** : parfait jusqu'à quelques dizaines d'utilisateurs simultanés ; au-delà,
+  migrer vers PostgreSQL (le SQL employé est quasi standard).
+- **Frontend transpilé à l'exécution** (Babel standalone) : pratique et sans build, mais ~1 s de
+  démarrage. Pour de la performance pure, précompiler `app.jsx` avec Babel CLI et servir le `.js`.
+- **Sauvegardes** : non automatisées. Planifier `sqlite3 gmao.db ".backup"` ou une copie du volume.
+- **Tests** : un test de fumée (`npm test`) couvre les flux critiques ; pas encore de couverture
+  unitaire exhaustive.

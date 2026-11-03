@@ -1,0 +1,26 @@
+# Déploiement Render — "New > Blueprint" depuis ce dépôt.
+services:
+  - type: web
+    name: gmao-cimko
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: DATA_DIR
+        value: /data
+      - key: SEED_DEMO
+        value: "true"
+      - key: ALLOW_SELF_REGISTER
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+    disk:
+      name: gmao-data
+      mountPath: /data
+      sizeGB: 1

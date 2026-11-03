@@ -1,0 +1,535 @@
+// =====================================================================
+// Couche base de données — SQLite (better-sqlite3), schéma versionné,
+// migrations idempotentes et accès typés.
+// =====================================================================
+import { openDatabase } from "./sqlite.js";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { config } from "./config.js";
+import { hashPassword } from "./password.js";
+import {
+  SEED_USERS,
+  SEED_EQUIPMENTS,
+  SEED_OTs,
+  SEED_PARTS,
+  SEED_PROVIDERS,
+  ROLE_MODULES,
+  PERMISSION_MATRIX,
+} from "./seed.js";
+
+fs.mkdirSync(config.dataDir, { recursive: true });
+
+export const db = openDatabase(path.join(config.dataDir, "gmao.db"));
+db.pragma("journal_mode = WAL");
+db.pragma("foreign_keys = ON");
+db.pragma("busy_timeout = 5000");
+
+export const nowIso = () => new Date().toISOString();
+export const newId = (prefix = "x") => `${prefix}_${crypto.randomBytes(9).toString("hex")}`;
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  nom TEXT NOT NULL,
+  matricule TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL,
+  dept TEXT,
+  actif INTEGER NOT NULL DEFAULT 1,
+  phone TEXT DEFAULT '',
+  zone TEXT DEFAULT '',
+  password_hash TEXT,
+  must_change_password INTEGER NOT NULL DEFAULT 1,
+  password_updated_at TEXT,
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until TEXT,
+  reset_token_hash TEXT,
+  reset_expires TEXT,
+  token_version INTEGER NOT NULL DEFAULT 0,
+  last_login_at TEXT,
+  last_login_ip TEXT,
+  created_at TEXT,
+  updated_at TEXT,
+  created_by TEXT
+);
+CREATE TABLE IF NOT EXISTS equipments (
+  id TEXT PRIMARY KEY,
+  tag TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  subdept TEXT NOT NULL,
+  zoneId TEXT NOT NULL,
+  criticality TEXT DEFAULT 'moyen',
+  status TEXT DEFAULT 'en_service',
+  manufacturer TEXT DEFAULT '',
+  serial TEXT DEFAULT '',
+  installDate TEXT,
+  location TEXT DEFAULT '',
+  notes TEXT DEFAULT '',
+  created_at TEXT,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS ots (
+  id TEXT PRIMARY KEY,
+  number TEXT NOT NULL UNIQUE,
+  equipmentTag TEXT NOT NULL,
+  equipmentName TEXT NOT NULL,
+  dept TEXT NOT NULL,
+  zoneCode TEXT NOT NULL,
+  type TEXT NOT NULL,
+  status TEXT NOT NULL,
+  priority TEXT NOT NULL,
+  technicianId TEXT,
+  superviseur TEXT,
+  description TEXT,
+  createdOn TEXT NOT NULL,
+  dueDate TEXT,
+  tasks TEXT,
+  partsUsed TEXT,
+  rcaSymptom TEXT,
+  rcaCause TEXT,
+  rcaRemedy TEXT,
+  comments TEXT,
+  history TEXT,
+  closedAt TEXT,
+  closedBy TEXT,
+  createdBy TEXT,
+  created_at TEXT,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS parts (
+  id TEXT PRIMARY KEY,
+  ref TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  zone TEXT NOT NULL,
+  qty INTEGER NOT NULL DEFAULT 0,
+  threshold INTEGER NOT NULL DEFAULT 0,
+  supplier TEXT DEFAULT '',
+  price REAL NOT NULL DEFAULT 0,
+  leadTime INTEGER NOT NULL DEFAULT 14,
+  location TEXT DEFAULT '',
+  created_at TEXT,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS part_movements (
+  id TEXT PRIMARY KEY,
+  partId TEXT NOT NULL REFERENCES parts(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  qty INTEGER NOT NULL,
+  reason TEXT DEFAULT '',
+  ot_number TEXT,
+  actorId TEXT,
+  actorNom TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS providers (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  specialty TEXT,
+  phone TEXT DEFAULT '',
+  email TEXT DEFAULT '',
+  contractStart TEXT,
+  contractEnd TEXT,
+  contractStatus TEXT DEFAULT 'actif',
+  contractAmount TEXT,
+  rating INTEGER DEFAULT 3,
+  documents TEXT,
+  notes TEXT DEFAULT '',
+  created_at TEXT,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS plan_tasks (
+  id TEXT PRIMARY KEY,
+  otId TEXT,
+  date TEXT NOT NULL,
+  zoneCode TEXT NOT NULL,
+  type TEXT NOT NULL,
+  technicianId TEXT,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'brouillon',
+  notes TEXT DEFAULT '',
+  createdBy TEXT,
+  created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  userId TEXT,
+  title TEXT NOT NULL,
+  body TEXT DEFAULT '',
+  level TEXT NOT NULL DEFAULT 'info',
+  link TEXT,
+  otId TEXT,
+  readAt TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id TEXT PRIMARY KEY,
+  ts TEXT NOT NULL,
+  actorId TEXT,
+  actorNom TEXT,
+  action TEXT NOT NULL,
+  entity TEXT NOT NULL,
+  entityId TEXT,
+  detail TEXT,
+  ip TEXT,
+  ua TEXT
+);
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  id TEXT PRIMARY KEY,
+  userId TEXT NOT NULL,
+  tokenHash TEXT NOT NULL UNIQUE,
+  family TEXT NOT NULL,
+  expiresAt TEXT NOT NULL,
+  revokedAt TEXT,
+  replacedBy TEXT,
+  ip TEXT,
+  ua TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ots_status ON ots(status);
+CREATE INDEX IF NOT EXISTS idx_ots_equipment ON ots(equipmentTag);
+CREATE INDEX IF NOT EXISTS idx_ots_created ON ots(createdOn);
+CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit_log(ts);
+CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(userId, readAt);
+CREATE INDEX IF NOT EXISTS idx_rt_user ON refresh_tokens(userId);
+CREATE INDEX IF NOT EXISTS idx_mvt_part ON part_movements(partId);
+`);
+
+/* ------------------------------------------------------------------ */
+/* Migrations : ajoute les colonnes manquantes sur une base existante  */
+/* ------------------------------------------------------------------ */
+function ensureColumns(table, columns) {
+  const existing = new Set(
+    db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
+  );
+  for (const [name, ddl] of Object.entries(columns)) {
+    if (!existing.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`);
+  }
+}
+
+ensureColumns("users", {
+  password_hash: "TEXT",
+  must_change_password: "INTEGER NOT NULL DEFAULT 1",
+  password_updated_at: "TEXT",
+  failed_attempts: "INTEGER NOT NULL DEFAULT 0",
+  locked_until: "TEXT",
+  reset_token_hash: "TEXT",
+  reset_expires: "TEXT",
+  token_version: "INTEGER NOT NULL DEFAULT 0",
+  last_login_at: "TEXT",
+  last_login_ip: "TEXT",
+  created_at: "TEXT",
+  updated_at: "TEXT",
+  created_by: "TEXT",
+});
+ensureColumns("equipments", {
+  status: "TEXT DEFAULT 'en_service'",
+  manufacturer: "TEXT DEFAULT ''",
+  serial: "TEXT DEFAULT ''",
+  installDate: "TEXT",
+  location: "TEXT DEFAULT ''",
+  notes: "TEXT DEFAULT ''",
+  created_at: "TEXT",
+  updated_at: "TEXT",
+});
+ensureColumns("ots", {
+  comments: "TEXT",
+  history: "TEXT",
+  closedAt: "TEXT",
+  closedBy: "TEXT",
+  createdBy: "TEXT",
+  created_at: "TEXT",
+  updated_at: "TEXT",
+});
+ensureColumns("parts", {
+  location: "TEXT DEFAULT ''",
+  created_at: "TEXT",
+  updated_at: "TEXT",
+});
+ensureColumns("providers", {
+  notes: "TEXT DEFAULT ''",
+  created_at: "TEXT",
+  updated_at: "TEXT",
+});
+
+/* ------------------------------------------------------------------ */
+/* Helpers de (dé)sérialisation                                        */
+/* ------------------------------------------------------------------ */
+function jsonArray(value) {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export const shape = {
+  user(row, { withSecrets = false } = {}) {
+    if (!row) return null;
+    const out = {
+      id: row.id,
+      nom: row.nom,
+      matricule: row.matricule,
+      email: row.email,
+      role: row.role,
+      dept: row.dept || null,
+      actif: !!row.actif,
+      phone: row.phone || "",
+      zone: row.zone || "",
+      mustChangePassword: !!row.must_change_password,
+      locked: !!(row.locked_until && row.locked_until > nowIso()),
+      lockedUntil: row.locked_until || null,
+      lastLoginAt: row.last_login_at || null,
+      passwordUpdatedAt: row.password_updated_at || null,
+      createdAt: row.created_at || null,
+      allowedModules: ROLE_MODULES[row.role] || [],
+      permissions: PERMISSION_MATRIX[row.role] || [],
+    };
+    if (withSecrets) {
+      out.passwordHash = row.password_hash;
+      out.failedAttempts = row.failed_attempts || 0;
+      out.tokenVersion = row.token_version || 0;
+      out.resetTokenHash = row.reset_token_hash;
+      out.resetExpires = row.reset_expires;
+    }
+    return out;
+  },
+  equipment(row) {
+    return {
+      id: row.id,
+      tag: row.tag,
+      name: row.name,
+      subdept: row.subdept,
+      zoneId: row.zoneId,
+      criticality: row.criticality || "moyen",
+      status: row.status || "en_service",
+      manufacturer: row.manufacturer || "",
+      serial: row.serial || "",
+      installDate: row.installDate || null,
+      location: row.location || "",
+      notes: row.notes || "",
+      createdAt: row.created_at || null,
+    };
+  },
+  ot(row) {
+    if (!row) return null;
+    const rca =
+      row.rcaSymptom || row.rcaCause || row.rcaRemedy
+        ? { symptom: row.rcaSymptom || "", cause: row.rcaCause || "", remedy: row.rcaRemedy || "" }
+        : null;
+    return {
+      id: row.id,
+      number: row.number,
+      equipmentTag: row.equipmentTag,
+      equipmentName: row.equipmentName,
+      dept: row.dept,
+      zoneCode: row.zoneCode,
+      type: row.type,
+      status: row.status,
+      priority: row.priority,
+      technicianId: row.technicianId || null,
+      superviseur: row.superviseur || "",
+      description: row.description || "",
+      createdOn: row.createdOn,
+      dueDate: row.dueDate || null,
+      tasks: jsonArray(row.tasks),
+      partsUsed: jsonArray(row.partsUsed),
+      rca,
+      comments: jsonArray(row.comments),
+      history: jsonArray(row.history),
+      closedAt: row.closedAt || null,
+      closedBy: row.closedBy || null,
+    };
+  },
+  part(row) {
+    return {
+      id: row.id,
+      ref: row.ref,
+      name: row.name,
+      category: row.category,
+      zone: row.zone,
+      qty: row.qty,
+      threshold: row.threshold,
+      supplier: row.supplier || "",
+      price: row.price,
+      leadTime: row.leadTime,
+      location: row.location || "",
+      value: Math.round(row.qty * row.price * 100) / 100,
+      low: row.qty <= row.threshold,
+      updatedAt: row.updated_at || null,
+    };
+  },
+  provider(row) {
+    return {
+      id: row.id,
+      name: row.name,
+      specialty: row.specialty || "",
+      phone: row.phone || "",
+      email: row.email || "",
+      contractStart: row.contractStart || null,
+      contractEnd: row.contractEnd || null,
+      contractStatus: row.contractStatus || "actif",
+      contractAmount: row.contractAmount || "",
+      rating: row.rating || 3,
+      documents: jsonArray(row.documents),
+      notes: row.notes || "",
+      linkedOts: [],
+    };
+  },
+  planTask(row) {
+    return {
+      id: row.id,
+      otId: row.otId || null,
+      date: row.date,
+      zoneCode: row.zoneCode,
+      type: row.type,
+      technicianId: row.technicianId || null,
+      title: row.title,
+      status: row.status,
+      notes: row.notes || "",
+    };
+  },
+  notification(row) {
+    return {
+      id: row.id,
+      title: row.title,
+      body: row.body || "",
+      level: row.level,
+      link: row.link || null,
+      otId: row.otId || null,
+      read: !!row.readAt,
+      createdAt: row.created_at,
+    };
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* Audit + notifications                                               */
+/* ------------------------------------------------------------------ */
+export function audit({ actor, action, entity, entityId = null, detail = "", req = null }) {
+  try {
+    db.prepare(
+      `INSERT INTO audit_log(id,ts,actorId,actorNom,action,entity,entityId,detail,ip,ua)
+       VALUES(?,?,?,?,?,?,?,?,?,?)`
+    ).run(
+      newId("log"),
+      nowIso(),
+      actor?.id || null,
+      actor?.nom || "système",
+      action,
+      entity,
+      entityId,
+      typeof detail === "string" ? detail.slice(0, 900) : JSON.stringify(detail).slice(0, 900),
+      req?.ip || null,
+      (req?.headers?.["user-agent"] || "").slice(0, 240)
+    );
+  } catch (e) {
+    console.error("[audit] échec:", e.message);
+  }
+}
+
+export function notify({ userId = null, title, body = "", level = "info", link = null, otId = null }) {
+  try {
+    db.prepare(
+      `INSERT INTO notifications(id,userId,title,body,level,link,otId,created_at)
+       VALUES(?,?,?,?,?,?,?,?)`
+    ).run(newId("ntf"), userId, title, body, level, link, otId, nowIso());
+  } catch (e) {
+    console.error("[notify] échec:", e.message);
+  }
+}
+
+export function notifyRole(roles, payload) {
+  const list = Array.isArray(roles) ? roles : [roles];
+  const placeholders = list.map(() => "?").join(",");
+  const users = db
+    .prepare(`SELECT id FROM users WHERE actif=1 AND role IN (${placeholders})`)
+    .all(...list);
+  for (const u of users) notify({ userId: u.id, ...payload });
+}
+
+/* ------------------------------------------------------------------ */
+/* Seed initial                                                        */
+/* ------------------------------------------------------------------ */
+function seedIfEmpty() {
+  const count = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
+  const force = process.argv.includes("--force");
+  if (count > 0 && !force) return false;
+
+  if (force) {
+    for (const t of ["part_movements", "plan_tasks", "notifications", "audit_log", "refresh_tokens", "ots", "parts", "providers", "equipments", "users"]) {
+      db.prepare(`DELETE FROM ${t}`).run();
+    }
+  }
+
+  const insUser = db.prepare(
+    `INSERT INTO users(id,nom,matricule,email,role,dept,actif,phone,zone,password_hash,
+      must_change_password,password_updated_at,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?,0,?,?,?)`
+  );
+  const pwdHash = hashPassword(config.seedPassword);
+  const ts = nowIso();
+  for (const u of SEED_USERS) {
+    insUser.run(
+      u.id, u.nom, u.matricule, u.email, u.role, u.dept, u.actif ? 1 : 0,
+      u.phone || "", u.zone || "", pwdHash, ts, ts, ts
+    );
+  }
+
+  const insEq = db.prepare(
+    `INSERT INTO equipments(id,tag,name,subdept,zoneId,criticality,status,created_at,updated_at)
+     VALUES(?,?,?,?,?,?, 'en_service', ?, ?)`
+  );
+  for (const e of SEED_EQUIPMENTS) insEq.run(e.id, e.tag, e.name, e.subdept, e.zoneId, e.criticality, ts, ts);
+
+  const insOt = db.prepare(
+    `INSERT INTO ots(id,number,equipmentTag,equipmentName,dept,zoneCode,type,status,priority,
+      technicianId,superviseur,description,createdOn,dueDate,tasks,partsUsed,
+      rcaSymptom,rcaCause,rcaRemedy,comments,history,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+  );
+  for (const o of SEED_OTs) {
+    const history = [
+      { at: `${o.createdOn}T08:00:00.000Z`, by: "système", action: "Création de l'OT", status: "cree" },
+      { at: `${o.createdOn}T09:00:00.000Z`, by: "système", action: `Statut initial : ${o.status}`, status: o.status },
+    ];
+    insOt.run(
+      o.id, o.number, o.equipmentTag, o.equipmentName, o.dept, o.zoneCode, o.type, o.status, o.priority,
+      o.technicianId || null, o.superviseur || "", o.description || "", o.createdOn, o.dueDate || null,
+      JSON.stringify(o.tasks || []), JSON.stringify(o.partsUsed || []),
+      o.rca?.symptom || null, o.rca?.cause || null, o.rca?.remedy || null,
+      JSON.stringify([]), JSON.stringify(history), ts, ts
+    );
+  }
+
+  const insPart = db.prepare(
+    `INSERT INTO parts(id,ref,name,category,zone,qty,threshold,supplier,price,leadTime,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`
+  );
+  for (const p of SEED_PARTS) {
+    insPart.run(p.id, p.ref, p.name, p.category, p.zone, p.qty, p.threshold, p.supplier || "", p.price, p.leadTime, ts, ts);
+  }
+
+  const insProv = db.prepare(
+    `INSERT INTO providers(id,name,specialty,phone,email,contractStart,contractEnd,contractStatus,
+      contractAmount,rating,documents,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`
+  );
+  for (const p of SEED_PROVIDERS) {
+    insProv.run(
+      p.id, p.name, p.specialty, p.phone || "", p.email || "", p.contractStart, p.contractEnd,
+      p.contractStatus, p.contractAmount, p.rating, JSON.stringify(p.documents || []), ts, ts
+    );
+  }
+
+  audit({ actor: { nom: "système" }, action: "seed", entity: "database", detail: "Jeu de données initial inséré" });
+  console.log(`[seed] base initialisée dans ${config.dataDir}`);
+  return true;
+}
+
+if (config.seedDemo) seedIfEmpty();
+
+export { seedIfEmpty };
