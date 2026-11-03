@@ -1854,7 +1854,7 @@ function AccountModule({ user, lang, onUserUpdate, showToast }) {
     if (newPassword !== confirmPwd) return showToast("Les deux mots de passe ne correspondent pas.", "error");
     setBusy(true);
     try {
-      await Api.post("/api/auth/change-password", { currentPassword, newPassword });
+      await Api.post("/api/auth/change-password", { currentPassword, oldPassword: currentPassword, newPassword });
       setCurrent(""); setNew(""); setConfirm("");
       showToast("Mot de passe mis à jour avec succès !");
     } catch (ex) { showToast(ex.message, "error"); }
@@ -1968,7 +1968,7 @@ function App() {
   ];
 
   const visibleNav = NAV.filter(n => allowed.includes(n.id));
-  const activeId = allowed.includes(tab) ? tab : (visibleNav[0]?.id || "account");
+  const activeId = (tab === "account" || allowed.includes(tab)) ? tab : (visibleNav[0]?.id || "dash"); ? tab : (visibleNav[0]?.id || "account");
 
   function renderActive() {
     switch (activeId) {
