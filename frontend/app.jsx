@@ -1,15 +1,10 @@
 // =====================================================================
-// GMAO CIMKO — Application intégrée
-// Pile : React 18 (loaded via CDN, pas de build) + Recharts + Lucide
-// Backend : Express + SQLite (better-sqlite3)
-// Logique métier : identique au code source fourni (12 modules)
+// GMAO CIMKO — Version Intégrée & Synchronisée (12 Modules)
+// Pile : React 18 + Recharts + Lucide + SQLite (better-sqlite3)
 // =====================================================================
 
 const { useState, useEffect, useMemo, useRef } = React;
-// =====================================================================
-// Couche API frontend — jeton d'accès en mémoire, refresh automatique,
-// cookie httpOnly pour la session longue. Aucun secret dans localStorage.
-// =====================================================================
+
 const Api = {
   base: "",
   accessToken: null,
@@ -29,7 +24,7 @@ const Api = {
     try {
       return await fetch(this.base + path, { credentials: "same-origin", ...options });
     } catch (e) {
-      throw new Error("Serveur injoignable. Vérifiez votre connexion réseau.");
+      throw new Error("Serveur injoignable. Vérifiez la connexion réseau.");
     }
   },
 
@@ -48,7 +43,7 @@ const Api = {
 
     if (!res.ok) {
       let payload = {};
-      try { payload = await res.json(); } catch (_) { /* corps non JSON */ }
+      try { payload = await res.json(); } catch (_) { }
       const err = new Error(payload.error || `Erreur serveur (${res.status})`);
       err.status = res.status;
       err.code = payload.code;
@@ -88,12 +83,11 @@ const Api = {
   },
 
   async logout() {
-    try { await this.req("POST", "/api/auth/logout", {}, { retry: false }); } catch (_) { /* ignore */ }
+    try { await this.req("POST", "/api/auth/logout", {}, { retry: false }); } catch (_) { }
     this.setToken(null);
   },
 };
 
-// ---------- Icônes Lucide (CDN) ----------
 const Icon = ({ name, size = 15, strokeWidth = 2, ...rest }) => {
   const ref = useRef(null);
   useEffect(() => {
@@ -114,7 +108,6 @@ const Icon = ({ name, size = 15, strokeWidth = 2, ...rest }) => {
 
 const { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, ComposedChart } = Recharts;
 
-// ---------- Helpers de style ----------
 const COLORS = {
   primaire: "#175582", primaireDark: "#0E3A5C", primaireLight: "#0F6C97",
   accent: "#00A5D5", ok: "#1E8E5A", warn: "#C8801B", danger: "#C0392B",
@@ -123,37 +116,30 @@ const COLORS = {
   bg: "#F4F6F8", panel: "#FFFFFF",
   zones: { "100": "#175582", "200": "#00A5D5", "300": "#7A5AC8", "400": "#C0392B", "500": "#1E8E5A", "600": "#C8801B", "700": "#5B6B7A", "800": "#4B5A68" },
 };
+
 const globalCSS = `
 * { box-sizing: border-box; }
 html,body,#root { height: 100%; }
-body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; background: ${COLORS.bg}; color: ${COLORS.text}; font-size: 13.5px; }
+body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COLORS.bg}; color: ${COLORS.text}; font-size: 13.5px; }
 .mono { font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.02em; }
 .barlow { font-family: 'Barlow', sans-serif; font-weight: 700; letter-spacing: 0.01em; }
 .app { min-height: 100vh; }
-
-/* === Auth === */
 .auth-bg { min-height: 100vh; background: linear-gradient(135deg, #0E3A5C 0%, #175582 60%, #0F6C97 130%); display:flex; align-items:center; justify-content:center; padding:20px; }
 .auth-card { background:white; border-radius: 18px; padding: 28px; width:100%; max-width: 440px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); }
 .auth-head { display:flex; align-items:center; gap:12px; margin-bottom: 18px; }
 .auth-logo { height: 44px; background: #F4F6F8; padding: 6px 10px; border-radius: 9px; display:flex; align-items:center; justify-content:center; color:#175582; font-weight:800; }
 .auth-title { font-family:'Barlow',sans-serif; font-weight:800; font-size:18px; color:#0E3A5C; }
 .auth-sub { font-size: 11.5px; color:#93A2AF; margin-top:1px; }
-.auth-tabs { display:flex; background:#F0F3F5; border-radius:10px; padding:4px; margin-bottom:16px; }
-.auth-tab { flex:1; border:none; padding:9px; font-size:13px; font-weight:600; cursor:pointer; border-radius:7px; background:transparent; color:#5B6B7A; }
-.auth-tab.active { background:white; color:#175582; box-shadow: 0 1px 3px rgba(14,58,92,0.15); }
 .auth-error { display:flex; align-items:center; gap:8px; background:#FBE9E7; color:#C0392B; font-size:12.5px; padding:10px 12px; border-radius:8px; margin-bottom:14px; font-weight:500; }
 .auth-field { display:flex; flex-direction:column; gap:6px; font-size:12px; color:#5B6B7A; font-weight:600; margin-bottom: 12px; }
-.auth-field input, .auth-field select { border:1px solid #D3DBE1; background:#F8FBFC; border-radius:8px; padding:10px 12px; font-size:13.5px; font-family:inherit; color:#1B2A38; outline:none; }
-.auth-field input:focus, .auth-field select:focus { border-color: #00A5D5; }
+.auth-field input { border:1px solid #D3DBE1; background:#F8FBFC; border-radius:8px; padding:10px 12px; font-size:13.5px; outline:none; }
 .auth-submit { width:100%; background:#175582; color:white; border:none; border-radius:9px; padding:12px; font-size:13.5px; font-weight:700; cursor:pointer; margin-top: 4px; }
 .auth-submit:hover { background:#0E3A5C; }
 .auth-note { font-size: 11px; color: #93A2AF; text-align:center; margin-top: 14px; padding-top: 14px; border-top: 1px solid #EEF2F4; line-height: 1.5; }
-
-/* === Nav === */
 .nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; background: linear-gradient(120deg, #0a2d47 0%, #0E3A5C 100%); padding: 10px 20px; position:sticky; top:0; z-index: 100; border-bottom: 1px solid rgba(255,255,255,0.13); }
 .nav-brand { display:flex; align-items:center; gap:10px; margin-right: 8px; color: white; }
 .nav-brand-title { font-family:'Barlow'; font-weight: 800; font-size: 14px; letter-spacing: 0.04em; }
-.nav-btn { display:flex; align-items:center; gap:6px; background:transparent; border:none; border-radius:8px; padding: 8px 11px; font-size: 12px; font-weight: 600; cursor: pointer; color: #CFE6F3; transition: all 0.15s; white-space: nowrap; font-family: 'Inter',sans-serif; }
+.nav-btn { display:flex; align-items:center; gap:6px; background:transparent; border:none; border-radius:8px; padding: 8px 11px; font-size: 12px; font-weight: 600; cursor: pointer; color: #CFE6F3; transition: all 0.15s; white-space: nowrap; }
 .nav-btn:hover { background: rgba(255,255,255,0.08); color: white; }
 .nav-btn.active { background:white; color:#175582; }
 .nav-user { margin-left:auto; display:flex; align-items:center; gap:10px; color:white; }
@@ -161,209 +147,103 @@ body { margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; ba
 .nav-user-name { font-size: 12px; font-weight: 600; }
 .nav-user-role { font-size: 10px; color: #9FD3EC; }
 .nav-lang { display:flex; gap:4px; background: rgba(255,255,255,0.12); border-radius:999px; padding:3px; }
-.nav-lang button { border:none; background:transparent; color:#CFE6F3; padding: 5px 10px; border-radius:999px; font-size: 11px; font-weight:700; cursor:pointer; font-family:'Inter'; }
+.nav-lang button { border:none; background:transparent; color:#CFE6F3; padding: 5px 10px; border-radius:999px; font-size: 11px; font-weight:700; cursor:pointer; }
 .nav-lang button.active { background:white; color:#175582; }
-
-/* === Module générique === */
 .module { padding: 22px 28px; }
-.module-header { background: linear-gradient(120deg, #0E3A5C 0%, #175582 65%, #0F6C97 130%); border-radius: 14px; padding: 18px 22px; display:flex; justify-content:space-between; align-items:center; color:white; flex-wrap:wrap; gap:10px; position:sticky; top: 56px; z-index: 10; }
+.module-header { background: linear-gradient(120deg, #0E3A5C 0%, #175582 65%, #0F6C97 130%); border-radius: 14px; padding: 18px 22px; display:flex; justify-content:space-between; align-items:center; color:white; flex-wrap:wrap; gap:10px; }
 .module-title-block .title { font-family:'Barlow'; font-weight:800; font-size: 16px; }
 .module-title-block .sub { font-size: 11.5px; color: #cfe6f3; margin-top:2px; }
-.module-stats { display:flex; gap: 22px; flex-wrap:wrap; }
+.module-stats { display:flex; gap: 22px; }
 .module-stats .stat { display:flex; flex-direction:column; align-items:flex-end; }
 .module-stats .stat-num { font-family:'Barlow'; font-size: 22px; font-weight: 800; line-height:1; }
 .module-stats .stat-num.warn { color: #FBBF67; }
 .module-stats .stat-num.danger { color: #FF8A7A; }
 .module-stats .stat-num.ok { color: #B9F0D2; }
-.module-stats .stat-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #a9d2e6; margin-top: 3px; }
+.module-stats .stat-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #a9d2e6; }
 .layout-2 { display:grid; grid-template-columns: 220px 1fr; gap:20px; margin-top: 18px; align-items: start; }
 .side { background:white; border:1px solid ${COLORS.border}; border-radius:14px; padding: 16px; }
 .side-heading { font-family:'Barlow'; text-transform:uppercase; letter-spacing:0.08em; font-size:11.5px; color:#7C8A97; margin: 4px 0 14px; font-weight:700; }
 .side-sub { font-size: 10.5px; color:#93A2AF; margin: 14px 0 8px; text-transform:uppercase; letter-spacing:0.04em; font-weight:600; }
 .filter-pills { display:flex; flex-wrap:wrap; gap:6px; }
 .filter-pills.col { flex-direction:column; }
-.filter-pill { font-size: 12px; font-weight: 500; padding: 8px 11px; border-radius: 8px; border:1px solid ${COLORS.border}; background:#F8FBFC; color:#5B6B7A; cursor:pointer; text-align:left; display:flex; align-items:center; gap:6px; }
-.filter-pill:hover { background:#F4F8FA; }
+.filter-pill { font-size: 12px; font-weight: 500; padding: 8px 11px; border-radius: 8px; border:1px solid ${COLORS.border}; background:#F8FBFC; color:#5B6B7A; cursor:pointer; }
 .filter-pill.is-active { background:#175582; color:white; border-color:#175582; }
 .filter-pill.danger.is-active { background:#C0392B; border-color:#C0392B; }
-.filter-pill.success.is-active { background:#1E8E5A; border-color:#1E8E5A; }
-
-.main { min-width: 0; }
-.toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom: 14px; }
+.toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom: 14px; margin-top: 14px; }
 .toolbar .search { display:flex; align-items:center; gap:8px; background:white; border:1px solid ${COLORS.border}; border-radius:8px; padding: 8px 12px; flex: 1; min-width: 200px; color:#93A2AF; }
-.toolbar .search input { background:none; border:none; outline:none; color:#1B2A38; font-size:13.5px; width:100%; font-family:inherit; }
-.btn { display:flex; align-items:center; gap:6px; border:none; padding: 9px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family:'Inter'; }
+.toolbar .search input { background:none; border:none; outline:none; color:#1B2A38; font-size:13.5px; width:100%; }
+.btn { display:flex; align-items:center; gap:6px; border:none; padding: 9px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .btn.primary { background:#175582; color:white; }
 .btn.primary:hover { background:#0E3A5C; }
 .btn.secondary { background:white; color:${COLORS.text}; border:1px solid #D3DBE1; }
-.btn.secondary:hover { background:#F8FBFC; }
 .btn.danger { background:#C0392B; color:white; }
-.btn.ghost { background:transparent; color:${COLORS.muted}; }
-.btn:hover { opacity: 0.95; }
-.btn.tiny { padding: 6px 10px; font-size: 11.5px; }
-
-/* === Table === */
+.btn.tiny { padding: 5px 9px; font-size: 11px; }
+.table-wrap { background:white; border:1px solid ${COLORS.border}; border-radius: 14px; overflow:hidden; }
 table { width:100%; border-collapse: collapse; }
 table th { text-align:left; font-size: 11px; text-transform:uppercase; letter-spacing:0.06em; color:#93A2AF; padding: 12px 14px; border-bottom: 1px solid ${COLORS.border}; background:#FAFBFC; font-weight:600; }
 table td { padding: 11px 14px; border-bottom: 1px solid ${COLORS.borderLight}; font-size: 13.5px; }
 table tr:last-child td { border-bottom:none; }
-table tr.clickable { cursor:pointer; }
-table tr.clickable:hover { background:#F8FBFC; }
-.table-wrap { background:white; border:1px solid ${COLORS.border}; border-radius: 14px; overflow:hidden; }
-
-.badge { font-size: 11px; padding: 4px 10px; border-radius: 999px; font-weight: 600; display: inline-flex; align-items:center; gap:4px; }
-.badge.muted { background:#EEF2F4; color:#5B6B7A; }
+table tr.clickable:hover { background:#F8FBFC; cursor:pointer; }
+.badge { font-size: 11px; padding: 4px 10px; border-radius: 999px; font-weight: 600; display: inline-flex; }
 .badge.ok { background:#E4F5EC; color:#1E8E5A; }
 .badge.warn { background:#FBEFDD; color:#C8801B; }
 .badge.danger { background:#FBE9E7; color:#C0392B; }
 .badge.info { background:#E4F5FB; color:#175582; }
-.badge.violet { background:#F0EBFB; color:#7A5AC8; }
-
-.empty { display:flex; flex-direction:column; align-items:center; gap:10px; padding: 36px; color:#93A2AF; font-size:13px; }
-
-/* === Modal/Drawer === */
-.overlay { position: fixed; inset: 0; background: rgba(14,58,92,0.78); display: flex; align-items:center; justify-content:center; z-index: 200; padding: 20px; overflow-y: auto; backdrop-filter: blur(2px); }
-.modal { background:white; border-radius: 16px; padding: 22px; width: 100%; max-width: 460px; display:flex; flex-direction:column; gap: 14px; max-height: 90vh; overflow-y: auto; }
+.badge.muted { background:#EEF2F4; color:#5B6B7A; }
+.overlay { position: fixed; inset: 0; background: rgba(14,58,92,0.78); display: flex; align-items:center; justify-content:center; z-index: 200; padding: 20px; }
+.modal { background:white; border-radius: 16px; padding: 22px; width: 100%; max-width: 480px; display:flex; flex-direction:column; gap: 14px; max-height: 90vh; overflow-y: auto; }
 .modal-head { display:flex; align-items:center; justify-content:space-between; }
 .modal-head h2 { font-family:'Barlow'; font-size: 19px; font-weight: 800; margin: 0; color:#175582; }
-.drawer { background:white; border-radius: 16px; width: 100%; max-width: 520px; max-height: 92vh; display:flex; flex-direction:column; overflow:hidden; }
+.drawer { background:white; border-radius: 16px; width: 100%; max-width: 540px; max-height: 92vh; display:flex; flex-direction:column; overflow:hidden; }
 .drawer-head { display:flex; justify-content:space-between; align-items:flex-start; padding: 20px 22px 14px; border-bottom: 1px solid ${COLORS.borderLight}; }
-.drawer-eyebrow { font-size: 11px; text-transform:uppercase; color:#93A2AF; font-weight: 600; letter-spacing:0.06em; }
-.drawer h2 { font-size: 19px; margin: 4px 0 2px; color:#0E3A5C; font-family:'Barlow'; font-weight: 700; }
-.drawer-sub { font-size: 11.5px; color:#93A2AF; }
-.drawer-body { padding: 18px 22px; overflow-y: auto; flex:1; }
-.drawer-foot { padding: 14px 22px; border-top: 1px solid ${COLORS.borderLight}; display:flex; justify-content: flex-end; gap: 8px; }
-
+.drawer-body { padding: 18px 22px; overflow-y: auto; }
 .field { display:flex; flex-direction:column; gap:6px; font-size: 12.5px; color:#5B6B7A; font-weight: 600; }
-.field input, .field select, .field textarea { background:#F8FBFC; border:1px solid #D3DBE1; border-radius:7px; padding: 9px 11px; color:#1B2A38; font-size: 13.5px; font-family:inherit; outline:none; }
-.field input:focus, .field select:focus, .field textarea:focus { border-color:#00A5D5; }
+.field input, .field select, .field textarea { background:#F8FBFC; border:1px solid #D3DBE1; border-radius:7px; padding: 9px 11px; color:#1B2A38; font-size: 13.5px; outline:none; }
 .field-row { display:flex; gap:10px; }
 .field-row .field { flex:1; }
-
 .icon-btn { background:transparent; border:none; color:#93A2AF; cursor:pointer; padding: 6px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; }
-.icon-btn:hover { background:#F0F3F5; color:#1B2A38; }
-
-.dot { width: 9px; height: 9px; border-radius:50%; display:inline-block; }
-
-/* === KPI cards === */
 .kpi-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
 .kpi-card { background:white; border:1px solid ${COLORS.border}; border-radius: 14px; padding: 16px; display:flex; align-items:center; gap: 12px; }
 .kpi-icon { width: 38px; height: 38px; border-radius: 9px; background:#E4F5FB; color:#175582; display:flex; align-items:center; justify-content:center; flex-shrink: 0; }
 .kpi-val { font-family:'Barlow'; font-size: 24px; font-weight:800; color:#0E3A5C; line-height:1; }
-.kpi-unit { font-size:13px; font-weight:600; color:#93A2AF; margin-left:3px; }
-.kpi-lbl { font-size: 11.5px; color:#5B6B7A; margin-top:4px; }
-
-.chart-card { background:white; border:1px solid ${COLORS.border}; border-radius: 14px; padding: 18px; }
+.chart-card { background:white; border:1px solid ${COLORS.border}; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
 .chart-title { font-family:'Barlow'; font-weight:700; font-size: 14px; color:#0E3A5C; margin-bottom: 4px; }
 .chart-sub { font-size: 11px; color:#93A2AF; margin-bottom: 10px; }
 .chart-grid-2 { display:grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
-@media(max-width: 980px){ .chart-grid-2{ grid-template-columns: 1fr; } }
-
-/* === Equipments zone map === */
-.map-flow { display:flex; gap: 6px; align-items:center; flex-wrap:wrap; margin-bottom: 18px; }
-.map-flow .flow-box { background:white; border:1.5px solid ${COLORS.border}; border-radius: 12px; padding: 14px 12px; width: 150px; cursor:pointer; text-align:left; position:relative; }
-.map-flow .flow-box:hover { border-color:#175582; box-shadow: 0 4px 12px rgba(14,58,92,0.1); }
-.map-flow .flow-box.alert { border-color:#C0392B; background:#FBF3F2; }
-.map-flow .flow-box code { font-size:11px; color:#93A2AF; font-family:'IBM Plex Mono'; }
-.map-flow .flow-box .name { font-size: 12.5px; font-weight: 600; margin: 4px 0; line-height:1.3; }
-.map-flow .flow-box .count { font-size:10.5px; color:#93A2AF; }
-
-/* === Calendar === */
+@media(max-width: 980px){ .chart-grid-2{ grid-template-columns: 1fr; } .layout-2 { grid-template-columns: 1fr; } }
+.card-list { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.zone-card { background:white; border:1px solid ${COLORS.border}; border-radius: 12px; padding: 16px; cursor:pointer; }
+.map-flow { display:flex; gap: 8px; align-items:center; flex-wrap:wrap; margin-bottom: 18px; }
+.flow-box { background:white; border:1.5px solid ${COLORS.border}; border-radius: 12px; padding: 14px 12px; width: 150px; cursor:pointer; }
+.flow-box.alert { border-color:#C0392B; background:#FBF3F2; }
 .calendar { background:white; border:1px solid ${COLORS.border}; border-radius: 14px; overflow:hidden; }
-.calendar-head { display:grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid ${COLORS.border}; background:#FAFBFC; }
-.calendar-head div { padding:10px; text-align:center; font-size: 11px; font-weight: 700; color:#93A2AF; text-transform: uppercase; }
+.calendar-head { display:grid; grid-template-columns: repeat(7, 1fr); background:#FAFBFC; }
+.calendar-head div { padding:10px; text-align:center; font-size: 11px; font-weight: 700; color:#93A2AF; }
 .calendar-grid { display:grid; grid-template-columns: repeat(7, 1fr); }
 .calendar-cell { min-height: 80px; border-right:1px solid ${COLORS.borderLight}; border-bottom:1px solid ${COLORS.borderLight}; padding: 6px; }
-.calendar-cell.alt { background:#FAFBFC; }
-.calendar-cell.today { background:#E4F5FB; }
-.calendar-cell .day { font-size: 11.5px; font-weight: 600; color:#5B6B7A; margin-bottom:4px; }
-.cal-chip { display:block; width:100%; text-align:left; background:#F4F8FA; border:none; border-left: 3px solid; border-radius: 4px; padding: 3px 6px; font-size: 10px; color:#33475A; cursor:pointer; overflow:hidden; text-overflow: ellipsis; white-space:nowrap; }
-.cal-more { font-size: 10px; color:#93A2AF; padding-left: 4px; }
-
-/* === Stepper === */
+.cal-chip { width:100%; text-align:left; background:#F4F8FA; border:none; border-left: 3px solid #175582; border-radius: 4px; padding: 3px 6px; font-size: 10px; cursor:pointer; margin-bottom:3px; }
 .stepper { display:flex; justify-content:space-between; margin: 16px 0; }
 .step { display:flex; flex-direction:column; align-items:center; gap: 6px; flex:1; position: relative; }
-.step:not(:last-child)::after { content:''; position:absolute; top: 14px; left:55%; width:90%; height: 2px; background:${COLORS.border}; z-index:0; }
-.step.done::after { background:#1E8E5A !important; }
-.step-dot { width: 28px; height: 28px; border-radius:50%; background:#F0F3F5; color:#93A2AF; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; z-index:1; }
+.step-dot { width: 28px; height: 28px; border-radius:50%; background:#F0F3F5; color:#93A2AF; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
 .step.done .step-dot { background:#1E8E5A; color:white; }
-.step.current .step-dot { background:#175582; color:white; box-shadow: 0 0 0 4px rgba(23,85,130,0.18); }
-.step-label { font-size: 10px; color:#93A2AF; text-align:center; max-width: 70px; }
-.step.done .step-label, .step.current .step-label { color:#33475A; font-weight: 600; }
-
-/* === KPI Tech gauge === */
-.tech-card { background:white; border:1px solid ${COLORS.border}; border-radius: 12px; padding: 14px 16px; display:flex; flex-direction:column; gap: 10px; }
-.tech-card .head { display:flex; align-items:center; gap: 10px; }
-.tech-card .avatar { width: 36px; height: 36px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size: 12px; font-weight: 700; font-family:'Barlow'; }
-.tech-card .body { display:flex; align-items:center; gap: 14px; }
+.step.current .step-dot { background:#175582; color:white; }
+.tech-card { background:white; border:1px solid ${COLORS.border}; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
 .gauge-track { height: 9px; background:#EEF2F4; border-radius:999px; overflow:hidden; flex:1; }
-.gauge-fill { height: 100%; border-radius:999px; transition: width 0.3s; }
-
+.gauge-fill { height: 100%; border-radius:999px; }
 .reco-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .reco-card { background:white; border:1px solid ${COLORS.border}; border-left: 3px solid ${COLORS.border}; border-radius: 12px; padding: 14px 16px; cursor:pointer; }
 .reco-card.prio-haute { border-left-color: #C0392B; }
 .reco-card.prio-moyenne { border-left-color: #C8801B; }
-.reco-card.prio-basse { border-left-color: #93A2AF; }
-.reco-card .row { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom: 8px; }
-.reco-card .title { font-size: 13.5px; font-weight: 600; line-height: 1.35; margin-bottom: 4px; }
-.reco-card .meta { font-size: 11.5px; color:#93A2AF; }
-.reco-card .foot { display:flex; align-items:center; gap: 6px; font-size: 11.5px; color:#93A2AF; margin-top: 8px; }
-
-.card-list { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.zone-card { background:white; border:1px solid ${COLORS.border}; border-radius: 12px; padding: 16px; cursor:pointer; transition: box-shadow 0.15s; }
-.zone-card:hover { box-shadow: 0 4px 14px rgba(14,58,92,0.1); }
-.zone-card .icon { width: 34px; height: 34px; border-radius:8px; background:#E4F5FB; color:#175582; display:flex; align-items:center; justify-content:center; }
-.zone-card .name { font-family:'Barlow'; font-weight: 700; font-size: 15px; color:#0E3A5C; margin-top: 10px; }
-.zone-card .stars { display:flex; gap: 2px; margin: 6px 0; }
-
-@media(max-width: 980px){
-  .layout-2 { grid-template-columns: 1fr; }
-  .nav { padding: 10px; }
-  .module { padding: 14px; }
-  .module-header { top: 120px; }
-}
 `;
 
-// =====================================================================
-// I18N — libellés FR / EN
-// =====================================================================
 const T = {
   fr: {
-    appName: "GMAO CIMKO",
-    company: "Cimenterie Kongo · Nyumba Ya Akiba",
-    login: "Connexion",
-    register: "Créer un compte",
-    identifier: "Matricule ou email",
-    password: "Mot de passe",
-    fullName: "Nom complet",
-    matricule: "Matricule",
-    email: "Email",
-    role: "Rôle",
-    dept: "Département",
-    signin: "Se connecter",
-    createAccount: "Créer le compte",
-    noDept: "— (rôle global)",
-    errorRequired: "Tous les champs sont obligatoires.",
-    errorExists: "Ce matricule ou cet email est déjà utilisé.",
-    errorBadCreds: "Identifiants incorrects.",
-    demoCreds: "Comptes de démonstration (mot de passe : demo1234)",
-    logout: "Déconnexion",
-
-    // Modules
-    m_admin: "Administration & Rôles",
-    m_equip: "Équipements",
-    m_ot: "Interventions",
-    m_plan: "Planning / Agenda",
-    m_load: "Charge de travail",
-    m_stock: "Stock",
-    m_prov: "Prestataires",
-    m_report: "Rapports",
-    m_hist: "Historique",
-    m_dash: "Dashboard / KPIs",
-    m_reco: "Recommandations",
-    m_map: "Carte / Localisation",
-
-    // Statuts OT
+    appName: "GMAO CIMKO", company: "Cimenterie Kongo · Nyumba Ya Akiba",
+    login: "Connexion", identifier: "Matricule ou email", password: "Mot de passe",
+    signin: "Se connecter", logout: "Déconnexion",
+    m_admin: "Administration & Rôles", m_equip: "Équipements", m_ot: "Interventions (OT)",
+    m_plan: "Planning", m_load: "Charge", m_stock: "Stock", m_prov: "Prestataires",
+    m_report: "Rapports", m_hist: "Historique", m_dash: "Dashboard", m_reco: "Recommandations", m_map: "Carte",
     st_cree: "Créé", st_planifie: "Planifié", st_en_cours: "En cours", st_attente_pieces: "Attente pièces",
     st_termine: "Terminé", st_cloture: "Clôturé",
     type_preventif: "Préventif", type_correctif: "Correctif", type_urgent: "Urgent",
@@ -371,221 +251,66 @@ const T = {
   },
   en: {
     appName: "CMMS CIMKO", company: "Cimenterie Kongo · Nyumba Ya Akiba",
-    login: "Sign in", register: "Create account",
-    identifier: "Badge number or email", password: "Password",
-    fullName: "Full name", matricule: "Badge no.", email: "Email", role: "Role", dept: "Department",
-    signin: "Sign in", createAccount: "Create account",
-    noDept: "— (global role)",
-    errorRequired: "All fields are required.",
-    errorExists: "This badge or email is already used.",
-    errorBadCreds: "Incorrect credentials.",
-    demoCreds: "Demo accounts (password: demo1234)",
-    logout: "Sign out",
-    m_admin: "Administration & Roles", m_equip: "Equipment", m_ot: "Work Orders",
+    login: "Sign in", identifier: "Badge or email", password: "Password",
+    signin: "Sign in", logout: "Sign out",
+    m_admin: "Administration", m_equip: "Equipment", m_ot: "Work Orders",
     m_plan: "Planning", m_load: "Workload", m_stock: "Inventory", m_prov: "Providers",
     m_report: "Reports", m_hist: "History", m_dash: "Dashboard", m_reco: "Recommendations", m_map: "Map",
     st_cree: "Created", st_planifie: "Scheduled", st_en_cours: "In progress", st_attente_pieces: "Awaiting parts",
     st_termine: "Completed", st_cloture: "Closed",
     type_preventif: "Preventive", type_correctif: "Corrective", type_urgent: "Urgent",
     pr_normale: "Normal", pr_haute: "High", pr_critique: "Critical",
-  },
+  }
 };
 
 const ROLE_META = {
-  gestionnaire: { fr: "Gestionnaire de Maintenance",  en: "Maintenance Manager",  color: "#175582" },
-  manager:      { fr: "Manager",                     en: "Manager",              color: "#175582" },
-  deputy:       { fr: "Deputy Manager",              en: "Deputy Manager",       color: "#175582" },
-  assistant:    { fr: "Assistant Manager",           en: "Assistant Manager",    color: "#0F6C97" },
-  superviseur:  { fr: "Superviseur",                 en: "Supervisor",           color: "#00A5D5" },
-  technicien:   { fr: "Technicien",                  en: "Technician",           color: "#7A5AC8" },
-  ingenieur:    { fr: "Ingénieur",                   en: "Engineer",             color: "#C8801B" },
+  gestionnaire: { fr: "Gestionnaire", color: "#175582" },
+  manager:      { fr: "Manager", color: "#175582" },
+  deputy:       { fr: "Deputy Manager", color: "#175582" },
+  assistant:    { fr: "Assistant Manager", color: "#0F6C97" },
+  superviseur:  { fr: "Superviseur", color: "#00A5D5" },
+  technicien:   { fr: "Technicien", color: "#7A5AC8" },
+  ingenieur:    { fr: "Ingénieur", color: "#C8801B" },
 };
 const DEPT_META = {
-  electrique: { fr: "Electrique", en: "Electrical", color: "#C8801B", soft: "#FBEFDD" },
-  mecanique:  { fr: "Mécanique",  en: "Mechanical", color: "#4B5A68", soft: "#EAEDF0" },
+  electrique: { fr: "Électrique", color: "#C8801B", soft: "#FBEFDD" },
+  mecanique:  { fr: "Mécanique", color: "#4B5A68", soft: "#EAEDF0" },
 };
 
-// =====================================================================
-// 1) Page d'authentification
-// =====================================================================
-function AuthScreen({ lang, setLang, onLogin }) {
-  const t = T[lang];
-  const [mode, setMode] = useState("login");
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPwd, setShowPwd] = useState(false);
-  const [resetToken, setResetToken] = useState("");
-  const [newPwd, setNewPwd] = useState("");
-  const [err, setErr] = useState("");
-  const [info, setInfo] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [meta, setMeta] = useState(null);
-  const [regForm, setRegForm] = useState({ nom: "", matricule: "", email: "", password: "", dept: "electrique" });
-
-  useEffect(() => {
-    Api.get("/api/meta").then(setMeta).catch(() => setMeta({ selfRegister: false, minPasswordLength: 10 }));
-  }, []);
-
-  function switchMode(m) { setMode(m); setErr(""); setInfo(""); }
-
-  async function submitLogin(e) {
-    e.preventDefault(); setErr(""); setInfo(""); setLoading(true);
-    try {
-      const user = await Api.login(identifier.trim(), password);
-      setPassword("");
-      onLogin(user);
-    } catch (ex) { setErr(ex.message); }
-    finally { setLoading(false); }
-  }
-
-  async function submitForgot(e) {
-    e.preventDefault(); setErr(""); setInfo(""); setLoading(true);
-    try {
-      const r = await Api.post("/api/auth/forgot-password", { identifier: identifier.trim() });
-      setInfo(r.message || "Demande enregistrée.");
-      if (r.resetToken) { setResetToken(r.resetToken); setMode("reset"); setInfo("Jeton de réinitialisation généré ci-dessous (mode développement)."); }
-    } catch (ex) { setErr(ex.message); }
-    finally { setLoading(false); }
-  }
-
-  async function submitReset(e) {
-    e.preventDefault(); setErr(""); setInfo(""); setLoading(true);
-    try {
-      const r = await Api.post("/api/auth/reset-password", { token: resetToken.trim(), newPassword: newPwd });
-      setInfo(r.message || "Mot de passe réinitialisé.");
-      setNewPwd(""); setMode("login");
-    } catch (ex) { setErr(ex.message); }
-    finally { setLoading(false); }
-  }
-
-  async function submitRegister(e) {
-    e.preventDefault(); setErr(""); setInfo(""); setLoading(true);
-    try {
-      const r = await Api.post("/api/auth/register", regForm);
-      setInfo(r.message || "Demande enregistrée. Un administrateur doit activer votre compte.");
-      setMode("login");
-    } catch (ex) { setErr(ex.message); }
-    finally { setLoading(false); }
-  }
-
-  const minLen = meta?.minPasswordLength || 10;
-  const langSwitch = (
-    <div style={{ marginLeft: "auto", display: "flex", gap: 4, background: "#F0F3F5", borderRadius: 999, padding: 3 }}>
-      <button onClick={() => setLang("fr")} style={{ border: "none", background: lang === "fr" ? "#175582" : "transparent", color: lang === "fr" ? "white" : "#5B6B7A", padding: "5px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700, cursor: "pointer" }}>FR</button>
-      <button onClick={() => setLang("en")} style={{ border: "none", background: lang === "en" ? "#175582" : "transparent", color: lang === "en" ? "white" : "#5B6B7A", padding: "5px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700, cursor: "pointer" }}>EN</button>
-    </div>
-  );
-
-  return (
-    <div className="auth-bg">
-      <div className="auth-card">
-        <div className="auth-head">
-          <div className="auth-logo"><Icon name="factory" size={22} strokeWidth={2.5} /></div>
-          <div>
-            <div className="auth-title">{t.appName}</div>
-            <div className="auth-sub">{t.company}</div>
-          </div>
-          {langSwitch}
-        </div>
-
-        {mode !== "reset" && (
-          <div className="auth-tabs">
-            <button className={`auth-tab ${mode === "login" ? "active" : ""}`} onClick={() => switchMode("login")}>{t.login}</button>
-            {meta?.selfRegister && (
-              <button className={`auth-tab ${mode === "register" ? "active" : ""}`} onClick={() => switchMode("register")}>{t.register}</button>
-            )}
-          </div>
-        )}
-
-        {err && <div className="auth-error"><Icon name="alert-triangle" size={14} /> {err}</div>}
-        {info && <div className="auth-error" style={{ background: "#E4F5EC", color: "#1E8E5A" }}><Icon name="check-circle" size={14} /> {info}</div>}
-
-        {mode === "login" && (
-          <form onSubmit={submitLogin} autoComplete="on">
-            <div className="auth-field"><span>{t.identifier}</span>
-              <input value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder="EL-0142 / k.mbuyi@cimko.cd" autoComplete="username" required />
-            </div>
-            <div className="auth-field"><span>{t.password}</span>
-              <div style={{ position: "relative" }}>
-                <input type={showPwd ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required style={{ paddingRight: 38 }} />
-                <button type="button" onClick={() => setShowPwd(v => !v)} title={showPwd ? "Masquer" : "Afficher"}
-                  style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", border: "none", background: "transparent", cursor: "pointer", color: "#93A2AF", display: "flex" }}>
-                  <Icon name={showPwd ? "eye-off" : "eye"} size={15} />
-                </button>
-              </div>
-            </div>
-            <button className="auth-submit" disabled={loading}><Icon name="lock" size={14} /> &nbsp;{loading ? "Connexion…" : t.signin}</button>
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10, fontSize: 12 }}>
-              <button type="button" onClick={() => switchMode("forgot")} style={{ border: "none", background: "transparent", color: "#175582", fontWeight: 600, cursor: "pointer", padding: 0 }}>Mot de passe oublié ?</button>
-              <button type="button" onClick={() => switchMode("reset")} style={{ border: "none", background: "transparent", color: "#5B6B7A", cursor: "pointer", padding: 0 }}>J'ai un jeton</button>
-            </div>
-            <div className="auth-note" style={{ marginTop: 14 }}>
-              Compte de démonstration : <b>k.mbuyi@cimko.cd</b><br />
-              Mot de passe : <b>Cimko@2026</b><br />
-              <span style={{ color: "#93A2AF" }}>Compte verrouillé après 5 tentatives échouées.</span>
-            </div>
-          </form>
-        )}
-
-        {mode === "forgot" && (
-          <form onSubmit={submitForgot}>
-            <div className="auth-field"><span>Matricule ou email</span>
-              <input value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder="k.mbuyi@cimko.cd" required />
-            </div>
-            <button className="auth-submit" disabled={loading}>{loading ? "…" : "Recevoir un lien de réinitialisation"}</button>
-            <div style={{ textAlign: "center", marginTop: 10 }}>
-              <button type="button" onClick={() => switchMode("login")} style={{ border: "none", background: "transparent", color: "#175582", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>← Retour à la connexion</button>
-            </div>
-          </form>
-        )}
-
-        {mode === "reset" && (
-          <form onSubmit={submitReset}>
-            <div className="auth-field"><span>Jeton de réinitialisation</span>
-              <input value={resetToken} onChange={e => setResetToken(e.target.value)} placeholder="Collez le jeton reçu" required />
-            </div>
-            <div className="auth-field"><span>Nouveau mot de passe</span>
-              <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)} placeholder={`${minLen}+ caractères, 1 chiffre, 1 symbole`} required />
-            </div>
-            <button className="auth-submit" disabled={loading}>{loading ? "…" : "Réinitialiser le mot de passe"}</button>
-            <div style={{ textAlign: "center", marginTop: 10 }}>
-              <button type="button" onClick={() => switchMode("login")} style={{ border: "none", background: "transparent", color: "#175582", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>← Retour à la connexion</button>
-            </div>
-          </form>
-        )}
-
-        {mode === "register" && meta?.selfRegister && (
-          <form onSubmit={submitRegister}>
-            <div className="auth-field"><span>{t.fullName}</span><input value={regForm.nom} onChange={e => setRegForm(f => ({ ...f, nom: e.target.value }))} required /></div>
-            <div className="auth-field"><span>{t.matricule}</span><input value={regForm.matricule} onChange={e => setRegForm(f => ({ ...f, matricule: e.target.value }))} placeholder="EL-0999" required /></div>
-            <div className="auth-field"><span>{t.email}</span><input type="email" value={regForm.email} onChange={e => setRegForm(f => ({ ...f, email: e.target.value }))} placeholder="nom@cimko.cd" required /></div>
-            <div className="auth-field"><span>{t.dept}</span>
-              <select value={regForm.dept} onChange={e => setRegForm(f => ({ ...f, dept: e.target.value }))}>
-                <option value="electrique">{DEPT_META.electrique[lang]}</option>
-                <option value="mecanique">{DEPT_META.mecanique[lang]}</option>
-              </select>
-            </div>
-            <div className="auth-field"><span>{t.password} ({minLen}+ caractères)</span><input type="password" value={regForm.password} onChange={e => setRegForm(f => ({ ...f, password: e.target.value }))} required /></div>
-            <button className="auth-submit" disabled={loading}><Icon name="user-plus" size={14} /> &nbsp;{loading ? "…" : t.createAccount}</button>
-            <div className="auth-note">Tout nouveau compte doit être validé par un administrateur.</div>
-          </form>
-        )}
-      </div>
-    </div>
-  );
+function DeptBadge({ dept }) {
+  if (!dept) return <span className="badge muted">Global</span>;
+  return <span className="badge" style={{ background: DEPT_META[dept]?.soft || "#EEF2F4", color: DEPT_META[dept]?.color || "#5B6B7A" }}>{DEPT_META[dept]?.fr || dept}</span>;
 }
-
-// Helpers partagés
+function StatusBadge({ status, lang }) {
+  const s = {
+    cree: { color: COLORS.subtle, label: T[lang]?.st_cree || "Créé" },
+    planifie: { color: COLORS.accent, label: T[lang]?.st_planifie || "Planifié" },
+    en_cours: { color: COLORS.warn, label: T[lang]?.st_en_cours || "En cours" },
+    attente_pieces: { color: COLORS.violet, label: T[lang]?.st_attente_pieces || "Attente pièces" },
+    termine: { color: COLORS.ok, label: T[lang]?.st_termine || "Terminé" },
+    cloture: { color: COLORS.primaireDark, label: T[lang]?.st_cloture || "Clôturé" },
+  }[status] || { color: COLORS.subtle, label: status };
+  return <span className="badge" style={{ background: s.color+"22", color: s.color }}>{s.label}</span>;
+}
+function TypeBadge({ type, lang }) {
+  const colors = { preventif: COLORS.primaire, correctif: COLORS.warn, urgent: COLORS.danger };
+  const label = T[lang]?.["type_"+type] || type;
+  return <span className="badge" style={{ background: colors[type]+"18", color: colors[type] }}>{label}</span>;
+}
+function PriorityBadge({ priority, lang }) {
+  const map = { normale: { color: COLORS.muted, label: "Normale" }, haute: { color: COLORS.warn, label: "Haute" }, critique: { color: COLORS.danger, label: "Critique" } };
+  const p = map[priority] || map.normale;
+  return <span className="badge" style={{ background: p.color+"22", color: p.color }}>{p.label}</span>;
+}
 function ToastArea({ msg, onClear }) {
   if (!msg) return null;
   return (
-    <div style={{ position:"fixed", top:80, right:24, background: msg.kind==="error" ? "#FBE9E7" : "#E4F5EC", color: msg.kind==="error" ? "#C0392B" : "#1E8E5A", padding:"10px 14px", borderRadius:8, fontWeight:600, fontSize:13, zIndex: 400, boxShadow:"0 6px 18px rgba(0,0,0,0.12)" }}>
-      <Icon name={msg.kind==="error"?"alert-triangle":"check-circle"} size={14} /> &nbsp;{msg.text}
+    <div style={{ position:"fixed", top:75, right:24, background: msg.kind==="error" ? "#FBE9E7" : "#E4F5EC", color: msg.kind==="error" ? "#C0392B" : "#1E8E5A", padding:"10px 16px", borderRadius:8, fontWeight:600, zIndex: 400, boxShadow:"0 6px 18px rgba(0,0,0,0.12)" }}>
+      {msg.text}
       <button className="icon-btn" onClick={onClear} style={{ marginLeft: 10 }}><Icon name="x" size={12} /></button>
     </div>
   );
 }
-
 function Modal({ title, onClose, children, footer }) {
   return (
     <div className="overlay" onClick={onClose}>
@@ -595,279 +320,212 @@ function Modal({ title, onClose, children, footer }) {
           <button className="icon-btn" onClick={onClose}><Icon name="x" size={16} /></button>
         </div>
         {children}
-        {footer && <div style={{ display:"flex", justifyContent:"flex-end", gap:8 }}>{footer}</div>}
+        {footer && <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:10 }}>{footer}</div>}
       </div>
     </div>
   );
 }
-function Drawer({ title, subtitle, eyebrow, onClose, children, footer }) {
+function Drawer({ eyebrow, title, subtitle, onClose, children, footer }) {
   return (
     <div className="overlay" onClick={onClose}>
       <div className="drawer" onClick={e=>e.stopPropagation()}>
         <div className="drawer-head">
           <div>
-            {eyebrow && <div className="drawer-eyebrow">{eyebrow}</div>}
-            <h2>{title}</h2>
-            {subtitle && <div className="drawer-sub">{subtitle}</div>}
+            {eyebrow && <div style={{ fontSize:11, color:"#93A2AF", textTransform:"uppercase" }}>{eyebrow}</div>}
+            <h2 style={{ margin:"4px 0", fontFamily:"Barlow", color:"#0E3A5C" }}>{title}</h2>
+            {subtitle && <div style={{ fontSize:12, color:"#93A2AF" }}>{subtitle}</div>}
           </div>
           <button className="icon-btn" onClick={onClose}><Icon name="x" size={18} /></button>
         </div>
         <div className="drawer-body">{children}</div>
-        {footer && <div className="drawer-foot">{footer}</div>}
+        {footer && <div style={{ padding:"14px 22px", borderTop:"1px solid #EEF2F4", display:"flex", justifyContent:"flex-end", gap:8 }}>{footer}</div>}
       </div>
     </div>
   );
 }
 
-function StatusBadge({ status, lang }) {
-  const s = {
-    cree: { color: COLORS.subtle, label: T[lang].st_cree },
-    planifie: { color: COLORS.accent, label: T[lang].st_planifie },
-    en_cours: { color: COLORS.warn, label: T[lang].st_en_cours },
-    attente_pieces: { color: COLORS.violet, label: T[lang].st_attente_pieces },
-    termine: { color: COLORS.ok, label: T[lang].st_termine },
-    cloture: { color: COLORS.primaireDark, label: T[lang].st_cloture },
-  }[status] || { color: COLORS.subtle, label: status };
-  return <span className="badge" style={{ background: s.color+"22", color: s.color }}>{s.label}</span>;
-}
-function TypeBadge({ type, lang }) {
-  const colors = { preventif: COLORS.primaire, correctif: COLORS.warn, urgent: COLORS.danger };
-  const label = T[lang]["type_"+type] || type;
-  return <span className="badge" style={{ background: colors[type]+"18", color: colors[type], border:`1px solid ${colors[type]}55` }}>{label}</span>;
-}
-function PriorityBadge({ priority, lang }) {
-  const map = { normale: { color: COLORS.muted, label: T[lang].pr_normale }, haute: { color: COLORS.warn, label: T[lang].pr_haute }, critique: { color: COLORS.danger, label: T[lang].pr_critique } };
-  const p = map[priority] || map.normale;
-  return <span className="badge" style={{ background: p.color+"22", color: p.color }}>{p.label}</span>;
-}
-function DeptBadge({ dept }) {
-  if (!dept) return <span className="badge muted">Global</span>;
-  return <span className="badge" style={{ background: DEPT_META[dept].soft, color: DEPT_META[dept].color }}>{DEPT_META[dept].fr}</span>;
-}
-
 // =====================================================================
-// Module : Administration (Comptes, mots de passe simples & suppression)
+// 1) Authentification
 // =====================================================================
-function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
-  const [q, setQ] = useState(""); const [deptF, setDeptF] = useState("all"); const [form, setForm] = useState(null);
-  const [toast, setToast] = useState(null);
-  const [createdSummary, setCreatedSummary] = useState(null);
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const showToast = (msg, kind="ok") => { setToast({ text: msg, kind }); setTimeout(()=>setToast(null), 3500); };
+function AuthScreen({ onLogin }) {
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPwd, setShowPwd] = useState(false);
+  const [err, setErr] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    Api.get("/api/users")
-      .then(list => { if (alive) { setUsers(list); setLoading(false); } })
-      .catch(e => { if (alive) { showToast(e.message, "error"); setLoading(false); } });
-    return () => { alive = false; };
-  }, []);
-
-  function isManagerOrGlobal() { return user.role === "gestionnaire" || user.role === "manager" || user.role === "deputy"; }
-  function canManage(u) {
-    if (!isManagerOrGlobal()) return false;
-    if (user.role === "gestionnaire") return true;
-    return user.dept === u.dept;
+  async function submitLogin(e) {
+    e.preventDefault(); setErr(""); setLoading(true);
+    try {
+      const user = await Api.login(identifier.trim(), password);
+      onLogin(user);
+    } catch (ex) { setErr(ex.message); }
+    finally { setLoading(false); }
   }
 
-  const filtered = useMemo(() => users.filter(u => {
+  return (
+    <div className="auth-bg">
+      <div className="auth-card">
+        <div className="auth-head">
+          <div className="auth-logo"><Icon name="factory" size={22} strokeWidth={2.5} /></div>
+          <div>
+            <div className="auth-title">GMAO CIMKO</div>
+            <div className="auth-sub">Cimenterie Kongo · Nyumba Ya Akiba</div>
+          </div>
+        </div>
+        {err && <div className="auth-error"><Icon name="alert-triangle" size={14} /> {err}</div>}
+        <form onSubmit={submitLogin}>
+          <div className="auth-field"><span>Matricule ou email</span>
+            <input value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder="EL-0142 ou k.mbuyi@cimko.cd" required />
+          </div>
+          <div className="auth-field"><span>Mot de passe</span>
+            <div style={{ position: "relative" }}>
+              <input type={showPwd ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required style={{ paddingRight: 38 }} />
+              <button type="button" onClick={() => setShowPwd(v => !v)} style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", border: "none", background: "transparent", cursor: "pointer", color: "#93A2AF" }}>
+                <Icon name={showPwd ? "eye-off" : "eye"} size={15} />
+              </button>
+            </div>
+          </div>
+          <button className="auth-submit" disabled={loading}><Icon name="lock" size={14} /> &nbsp;{loading ? "Connexion…" : "Se connecter"}</button>
+          <div className="auth-note">Compte Gestionnaire démo : <b>k.mbuyi@cimko.cd</b> / <b>Cimko@2026</b></div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// =====================================================================
+// 2) Module Administration (Comptes, mot de passe direct & suppression)
+// =====================================================================
+function AdminModule({ user, lang, showToast }) {
+  const [q, setQ] = useState("");
+  const [deptF, setDeptF] = useState("all");
+  const [form, setForm] = useState(null);
+  const [createdSummary, setCreatedSummary] = useState(null);
+  const [users, setUsers] = useState([]);
+
+  useEffect(() => {
+    Api.get("/api/users").then(setUsers).catch(e => showToast(e.message, "error"));
+  }, []);
+
+  const filtered = users.filter(u => {
     const okQ = (u.nom + " " + u.matricule + " " + u.email).toLowerCase().includes(q.toLowerCase());
     const okD = deptF === "all" || u.dept === deptF || (deptF === "_global" && !u.dept);
     return okQ && okD;
-  }), [users, q, deptF]);
+  });
 
   async function save() {
-    if (!form.nom || !form.matricule || !form.email) { showToast("Tous les champs requis", "error"); return; }
+    if (!form.nom || !form.matricule || !form.email) return alert("Remplissez tous les champs obligatoires.");
     const chosenPwd = form.password?.trim() || "Cimko123";
 
     try {
       if (form._new) {
         const u = await Api.post("/api/users", {
-          nom: form.nom.trim(),
-          matricule: form.matricule.trim(),
-          email: form.email.trim(),
-          role: form.role,
-          dept: form.role === "gestionnaire" ? null : form.dept,
-          actif: true,
-          password: chosenPwd
+          nom: form.nom.trim(), matricule: form.matricule.trim(), email: form.email.trim(),
+          role: form.role, dept: form.role === "gestionnaire" ? null : form.dept,
+          actif: true, password: chosenPwd
         });
-
         const finalPwd = u.temporaryPassword || chosenPwd;
         setUsers([...users, { ...u, actif: true }]);
         setForm(null);
-
-        // Fenêtre permanente avec les accès créés (ne disparaît jamais seule)
-        setCreatedSummary({
-          nom: form.nom,
-          matricule: form.matricule,
-          email: form.email,
-          password: finalPwd
-        });
+        setCreatedSummary({ nom: form.nom, matricule: form.matricule, email: form.email, password: finalPwd });
       } else {
         const u = await Api.put("/api/users/" + form.id, { ...form, dept: form.role === "gestionnaire" ? null : form.dept });
         setUsers(users.map(x => x.id === u.id ? u : x));
-        showToast("Compte de " + u.nom + " mis à jour");
+        showToast("Compte mis à jour !");
         setForm(null);
       }
-    } catch (e) { showToast(e.message, "error"); }
+    } catch (e) { alert("Erreur : " + e.message); }
   }
 
-  async function toggleActif(u) {
-    const next = { ...u, actif: !u.actif };
-    const updated = await Api.put("/api/users/" + u.id, next);
-    setUsers(users.map(x => x.id === u.id ? updated : x));
-  }
-
-  async function remove(u) {
+  async function removeUser(u) {
     if (!confirm(`Supprimer définitivement le compte de ${u.nom} (${u.matricule}) ?`)) return;
     try {
       await Api.del("/api/users/" + u.id);
       setUsers(users.filter(x => x.id !== u.id));
-      showToast(u.nom + " supprimé");
-    } catch (e) { showToast(e.message, "error"); }
+      showToast("Compte supprimé !");
+    } catch (e) { alert("Erreur : " + e.message); }
   }
 
-  const byRole = useMemo(() => {
-    const out = {};
-    ROLE_META && Object.keys(ROLE_META).forEach(r => out[r] = users.filter(u => u.role===r && u.actif).length);
-    return out;
-  }, [users]);
+  async function toggleActif(u) {
+    const updated = await Api.put("/api/users/" + u.id, { ...u, actif: !u.actif });
+    setUsers(users.map(x => x.id === u.id ? updated : x));
+  }
 
   return (
     <div className="module">
-      <ToastArea msg={toast} onClear={()=>setToast(null)} />
       <div className="module-header">
-        <div className="module-title-block">
-          <div className="title">{T[lang].m_admin}</div>
-          <div className="sub">{T[lang].appName} · {T[lang].company}</div>
-        </div>
-        <div className="module-stats">
-          <div className="stat"><div className="stat-num">{users.filter(u=>u.actif).length}</div><div className="stat-label">comptes actifs</div></div>
-          <div className="stat"><div className="stat-num ok">{Object.keys(ROLE_META).length}</div><div className="stat-label">niveaux</div></div>
-          <div className="stat"><div className="stat-num warn">{users.filter(u=>!u.actif).length}</div><div className="stat-label">suspendus</div></div>
-        </div>
-        <div style={{ display:"flex", gap:4, background:"rgba(255,255,255,0.12)", borderRadius:999, padding:3 }}>
-          <button onClick={()=>setLang("fr")} style={{ border:"none", background: lang==="fr"?"white":"transparent", color: lang==="fr"?COLORS.primaire:"#CFE6F3", padding:"5px 10px", borderRadius:999, fontSize:11, fontWeight:700, cursor:"pointer" }}>FR</button>
-          <button onClick={()=>setLang("en")} style={{ border:"none", background: lang==="en"?"white":"transparent", color: lang==="en"?COLORS.primaire:"#CFE6F3", padding:"5px 10px", borderRadius:999, fontSize:11, fontWeight:700, cursor:"pointer" }}>EN</button>
-        </div>
+        <div className="module-title-block"><div className="title">Administration & Rôles</div><div className="sub">Gestion des accès agents et techniciens</div></div>
+        <div className="module-stats"><div className="stat"><div className="stat-num">{users.length}</div><div className="stat-label">comptes</div></div><div className="stat"><div className="stat-num ok">{users.filter(u=>u.actif).length}</div><div className="stat-label">actifs</div></div></div>
       </div>
 
-      <div className="layout-2">
-        <div className="side">
-          <div className="side-heading">Hiérarchie</div>
-          {Object.entries(ROLE_META).map(([key,m]) => (
-            <div key={key} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 4px", borderBottom:"1px solid #EEF2F4" }}>
-              <div style={{ width:28, height:28, borderRadius:6, background: m.color+"22", color: m.color, display:"flex", alignItems:"center", justifyContent:"center" }}>
-                <Icon name={key==="ingenieur"?"alert-triangle":key==="superviseur"?"eye":key==="technicien"?"wrench":key==="assistant"?"users":"shield-check"} size={14} />
-              </div>
-              <div style={{ flex:1 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 600 }}>{m[lang]}</div>
-                <div style={{ fontSize: 10.5, color: COLORS.subtle }}>{byRole[key] || 0} comptes</div>
-              </div>
-            </div>
-          ))}
-          <div className="side-sub">Permissions du rôle</div>
-          <div style={{ fontSize: 11, color: COLORS.muted, lineHeight: 1.5 }}>
-            {user.role === "gestionnaire" && "Accès complet, gestion globale des comptes."}
-            {user.role === "manager" && "Crée & modifie les comptes de votre département."}
-            {user.role === "deputy" && "Crée & modifie les comptes de votre département."}
-            {user.role === "superviseur" && "Lecture seule — votre rôle ne gère pas les comptes."}
-            {user.role === "assistant" && "Lecture seule."}
-            {user.role === "technicien" && "Lecture seule — focalisé sur l'exécution."}
-            {user.role === "ingenieur" && "Lecture seule — rôle support transversal."}
-          </div>
+      <div className="toolbar">
+        <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher par nom, matricule ou email…" value={q} onChange={e=>setQ(e.target.value)} /></div>
+        <div className="filter-pills">
+          <button className={`filter-pill ${deptF==="all"?"is-active":""}`} onClick={()=>setDeptF("all")}>Tous</button>
+          <button className={`filter-pill ${deptF==="electrique"?"is-active":""}`} onClick={()=>setDeptF("electrique")}>Électrique</button>
+          <button className={`filter-pill ${deptF==="mecanique"?"is-active":""}`} onClick={()=>setDeptF("mecanique")}>Mécanique</button>
         </div>
+        <button className="btn primary" onClick={()=>setForm({ _new:true, nom:"", matricule:"", email:"", role:"technicien", dept:"electrique", actif:true, password:"Cimko123" })}>
+          <Icon name="user-plus" size={14} /> Nouveau compte
+        </button>
+      </div>
 
-        <div className="main">
-          <div className="toolbar">
-            <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher un nom ou matricule…" value={q} onChange={e=>setQ(e.target.value)} /></div>
-            <div className="filter-pills">
-              <button className={`filter-pill ${deptF==="all"?"is-active":""}`} onClick={()=>setDeptF("all")}>Tous</button>
-              <button className={`filter-pill ${deptF==="electrique"?"is-active":""}`} onClick={()=>setDeptF("electrique")}>{DEPT_META.electrique[lang]}</button>
-              <button className={`filter-pill ${deptF==="mecanique"?"is-active":""}`} onClick={()=>setDeptF("mecanique")}>{DEPT_META.mecanique[lang]}</button>
-              <button className={`filter-pill ${deptF==="_global"?"is-active":""}`} onClick={()=>setDeptF("_global")}>Global</button>
-            </div>
-            {(user.role==="gestionnaire" || user.role==="manager" || user.role==="deputy") && (
-              <button className="btn primary" onClick={()=>setForm({ _new:true, nom:"", matricule:"", email:"", role:"technicien", dept: user.role==="gestionnaire"?"electrique":user.dept, actif:true, phone:"", zone:"", password:"Cimko123" })}><Icon name="plus" size={14} /> Nouveau compte</button>
-            )}
-          </div>
-
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Agent</th><th>Matricule</th><th>Rôle</th><th>Département</th><th>Statut</th><th style={{ textAlign:"right" }}>Actions</th></tr></thead>
-              <tbody>
-                {filtered.map(u => {
-                  const r = ROLE_META[u.role] || { fr: u.role, en: u.role };
-                  return (
-                    <tr key={u.id}>
-                      <td className="clickable" onClick={()=> canManage(u) && setForm(u)}>
-                        <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                          <div style={{ width:32, height:32, borderRadius:8, background:DEPT_META[u.dept]?.soft || "#E4F5FB", color:DEPT_META[u.dept]?.color || COLORS.primaire, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:700, fontSize:12, fontFamily:"Barlow" }}>
-                            {u.nom.split(" ").map(w=>w[0]).slice(0,2).join("")}
-                          </div>
-                          <div><div style={{ fontWeight: 600 }}>{u.nom}</div><div style={{ fontSize:11, color:COLORS.subtle }}>{u.email}</div></div>
-                        </div>
-                      </td>
-                      <td className="mono">{u.matricule}</td>
-                      <td><span className="badge" style={{ background: r.color+"22", color: r.color }}>{r[lang]}</span></td>
-                      <td>{u.dept ? <DeptBadge dept={u.dept} /> : <span className="badge muted">Global</span>}</td>
-                      <td>{u.actif ? <span className="badge ok">Actif</span> : <span className="badge danger">Suspendu</span>}</td>
-                      <td style={{ textAlign:"right" }} onClick={e=>e.stopPropagation()}>
-                        {canManage(u) && (
-                          <div style={{ display:"inline-flex", gap:6 }}>
-                            <button className="btn secondary tiny" onClick={()=>toggleActif(u)}>{u.actif?"Suspendre":"Activer"}</button>
-                            <button className="btn danger tiny" onClick={()=>remove(u)} title="Supprimer ce compte"><Icon name="trash-2" size={12} /> Supprimer</button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Agent</th><th>Matricule</th><th>Rôle</th><th>Département</th><th>Statut</th><th style={{ textAlign:"right" }}>Actions</th></tr></thead>
+          <tbody>
+            {filtered.map(u => (
+              <tr key={u.id}>
+                <td><b>{u.nom}</b><div style={{ fontSize:11, color:COLORS.subtle }}>{u.email}</div></td>
+                <td className="mono" style={{ fontWeight:600 }}>{u.matricule}</td>
+                <td><span className="badge info">{ROLE_META[u.role]?.fr || u.role}</span></td>
+                <td><DeptBadge dept={u.dept} /></td>
+                <td>{u.actif ? <span className="badge ok">Actif</span> : <span className="badge danger">Suspendu</span>}</td>
+                <td style={{ textAlign:"right" }}>
+                  <div style={{ display:"inline-flex", gap:6 }}>
+                    <button className="btn secondary tiny" onClick={()=>toggleActif(u)}>{u.actif ? "Suspendre" : "Activer"}</button>
+                    <button className="btn danger tiny" onClick={()=>removeUser(u)} title="Supprimer"><Icon name="trash-2" size={12} /> Supprimer</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       {form && (
-        <Modal title={form._new ? "Nouveau compte" : "Modifier " + form.nom} onClose={()=>setForm(null)} footer={<>
+        <Modal title={form._new ? "Nouveau compte agent" : "Modifier " + form.nom} onClose={()=>setForm(null)} footer={<>
           <button className="btn secondary" onClick={()=>setForm(null)}>Annuler</button>
-          <button className="btn primary" onClick={save}>Enregistrer</button>
+          <button className="btn primary" onClick={save}>Créer le compte</button>
         </>}>
-          <div className="field"><span>Nom complet</span><input value={form.nom} onChange={e=>setForm({...form, nom:e.target.value})} /></div>
+          <div className="field"><span>Nom complet</span><input value={form.nom} onChange={e=>setForm({...form, nom:e.target.value})} placeholder="Jean Kalonji" required /></div>
           <div className="field-row">
-            <div className="field"><span>Matricule</span><input value={form.matricule} onChange={e=>setForm({...form, matricule:e.target.value})} /></div>
-            <div className="field"><span>Email</span><input value={form.email} onChange={e=>setForm({...form, email:e.target.value})} /></div>
+            <div className="field"><span>Matricule</span><input value={form.matricule} onChange={e=>setForm({...form, matricule:e.target.value})} placeholder="EL-0410" required /></div>
+            <div className="field"><span>Email</span><input value={form.email} onChange={e=>setForm({...form, email:e.target.value})} placeholder="j.kalonji@cimko.cd" required /></div>
           </div>
           {form._new && (
             <div className="field">
-              <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Mot de passe initial pour l'employé</span>
-              <input 
-                type="text" 
-                value={form.password || ""} 
-                onChange={e => setForm({...form, password: e.target.value})} 
-                placeholder="ex. Cimko123" 
-                required 
-              />
-              <span style={{ fontSize: 11, color: COLORS.muted }}>Ce mot de passe simple lui permettra de se connecter directement.</span>
+              <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Mot de passe initial pour l'employé :</span>
+              <input value={form.password || ""} onChange={e=>setForm({...form, password: e.target.value})} placeholder="Cimko123" required />
+              <span style={{ fontSize: 11, color: COLORS.muted }}>Vous pourrez lui communiquer ce mot de passe simple. Il pourra le changer ensuite.</span>
             </div>
           )}
           <div className="field-row">
             <div className="field"><span>Rôle</span>
               <select value={form.role} onChange={e=>setForm({...form, role:e.target.value})}>
-                {Object.entries(ROLE_META).map(([k,v]) => <option key={k} value={k}>{v[lang]}</option>)}
+                {Object.entries(ROLE_META).map(([k,v]) => <option key={k} value={k}>{v.fr}</option>)}
               </select>
             </div>
             {form.role !== "gestionnaire" && (
               <div className="field"><span>Département</span>
                 <select value={form.dept || "electrique"} onChange={e=>setForm({...form, dept:e.target.value})}>
-                  <option value="electrique">Electrique</option><option value="mecanique">Mécanique</option>
+                  <option value="electrique">Électrique</option>
+                  <option value="mecanique">Mécanique</option>
                 </select>
               </div>
             )}
           </div>
-          {form.role === "superviseur" && <div className="field"><span>Zone / équipements assignés</span><input value={form.zone||""} onChange={e=>setForm({...form, zone:e.target.value})} placeholder="ex. Broyage, ligne 2" /></div>}
         </Modal>
       )}
 
@@ -876,23 +534,18 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
           <button className="btn primary" onClick={()=>setCreatedSummary(null)}>J'ai bien noté les accès</button>
         }>
           <div style={{ background: "#E4F5EC", border: "1px solid #1E8E5A", borderRadius: 8, padding: 14 }}>
-            <div style={{ fontSize: 13, color: "#1B2A38", marginBottom: 8 }}>
-              Voici les accès créés (cette fenêtre reste affichée jusqu'à fermeture) :
-            </div>
+            <div style={{ fontSize: 13, marginBottom: 8 }}>Voici les accès de connexion à transmettre à l'employé (cette fenêtre reste affichée) :</div>
             <div style={{ display: "grid", gridTemplateColumns: "90px 1fr", gap: 6, fontSize: 13 }}>
-              <b>Agent :</b> <div>{createdSummary.nom}</div>
+              <b>Nom :</b> <div>{createdSummary.nom}</div>
               <b>Matricule :</b> <div className="mono">{createdSummary.matricule}</div>
               <b>Email :</b> <div>{createdSummary.email}</div>
               <b>Mot de passe :</b> <div className="mono" style={{ fontSize: 17, fontWeight: 800, color: "#175582" }}>{createdSummary.password}</div>
             </div>
           </div>
-          <button 
-            type="button" 
-            className="btn secondary" 
-            style={{ width: "100%", justifyContent: "center", marginTop: 8 }}
+          <button type="button" className="btn secondary" style={{ width: "100%", justifyContent: "center", marginTop: 8 }}
             onClick={() => {
               navigator.clipboard.writeText(`Identifiants GMAO CIMKO:\nMatricule: ${createdSummary.matricule}\nEmail: ${createdSummary.email}\nMot de passe: ${createdSummary.password}`);
-              showToast("Identifiants copiés dans le presse-papier !");
+              alert("Identifiants copiés dans le presse-papier !");
             }}>
             <Icon name="copy" size={13} /> Copier les identifiants
           </button>
@@ -903,89 +556,14 @@ function AdminModule({ user, lang, setLang, showToast: notifyParent }) {
 }
 
 // =====================================================================
-// Module : Équipements
+// 3) Module Interventions (OT) avec consommation directe de pièces
 // =====================================================================
-function EquipmentModule({ equipments, lang, setLang }) {
-  const [zoneF, setZoneF] = useState("all"); const [q, setQ] = useState(""); const [detail, setDetail] = useState(null);
-  const zones = useMemo(() => Array.from(new Set(equipments.map(e => e.zoneId))).sort(), [equipments]);
-  const filtered = useMemo(() => equipments.filter(e => {
-    const okQ = (e.tag+" "+e.name).toLowerCase().includes(q.toLowerCase());
-    const okZ = zoneF==="all" || e.zoneId === zoneF;
-    return okQ && okZ;
-  }), [equipments, zoneF, q]);
-
-  const CRIT_COLORS = { faible: "#1E8E5A", moyen: "#C8801B", critique: "#C0392B" };
-
-  return (
-    <div className="module">
-      <div className="module-header">
-        <div className="module-title-block">
-          <div className="title">{T[lang].m_equip}</div>
-          <div className="sub">{equipments.length} équipements · {zones.length} zones</div>
-        </div>
-        <div className="module-stats">
-          <div className="stat"><div className="stat-num">{equipments.length}</div><div className="stat-label">total</div></div>
-          <div className="stat"><div className="stat-num warn">{equipments.filter(e => e.criticality==="critique").length}</div><div className="stat-label">critiques</div></div>
-          <div className="stat"><div className="stat-num ok">{equipments.filter(e => e.criticality==="moyen").length}</div><div className="stat-label">moyens</div></div>
-        </div>
-      </div>
-
-      <div className="toolbar">
-        <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher un tag ou nom…" value={q} onChange={e=>setQ(e.target.value)} /></div>
-        <div className="filter-pills">
-          <button className={`filter-pill ${zoneF==="all"?"is-active":""}`} onClick={()=>setZoneF("all")}>Toutes zones</button>
-          {zones.map(z => <button key={z} className={`filter-pill ${zoneF===z?"is-active":""}`} onClick={()=>setZoneF(z)}>{z}</button>)}
-        </div>
-      </div>
-
-      <div className="table-wrap">
-        <table>
-          <thead><tr><th>Tag</th><th>Équipement</th><th>Sous-discipline</th><th>Zone</th><th>Criticité</th></tr></thead>
-          <tbody>
-            {filtered.map(e => (
-              <tr key={e.id} className="clickable" onClick={()=>setDetail(e)}>
-                <td className="mono" style={{ color:COLORS.primaire, fontWeight:600 }}>{e.tag}</td>
-                <td>{e.name}</td>
-                <td>{e.subdept}</td>
-                <td><span className="badge" style={{ background: COLORS.zones[e.zoneId.replace("z","")] + "22", color: COLORS.zones[e.zoneId.replace("z","")] }}>{e.zoneId}</span></td>
-                <td><span className="dot" style={{ background: CRIT_COLORS[e.criticality] || COLORS.subtle }} /> &nbsp;{e.criticality}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {filtered.length === 0 && <div className="empty"><Icon name="package" size={36} />Aucun équipement ne correspond.</div>}
-      </div>
-
-      {detail && (
-        <Drawer eyebrow="Fiche équipement" title={detail.name} subtitle={detail.tag} onClose={()=>setDetail(null)}>
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12, marginBottom: 14 }}>
-            <div><div style={lbl}>Zone</div><div style={val}>{detail.zoneId}</div></div>
-            <div><div style={lbl}>Sous-discipline</div><div style={val}>{detail.subdept}</div></div>
-            <div><div style={lbl}>Criticité</div><div style={{ ...val, color: CRIT_COLORS[detail.criticality] || COLORS.text }}>{detail.criticality}</div></div>
-            <div><div style={lbl}>Tag / Code</div><div style={val} className="mono">{detail.tag}</div></div>
-          </div>
-          <div style={{ fontSize: 12, color: COLORS.muted, lineHeight: 1.5, background:"#F8FBFC", padding: 12, borderRadius: 8 }}>
-            Cet équipement est intégré dans le système de planification, de génération d'ordres de travail, et de suivi historique. Les ordres de travail créés dans le module OT y seront rattachés automatiquement.
-          </div>
-        </Drawer>
-      )}
-    </div>
-  );
-}
-const lbl = { fontSize: 10, color: COLORS.subtle, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 3, fontWeight: 600 };
-const val = { fontSize: 13.5, fontWeight: 600 };
-
-// =====================================================================
-// Module : Interventions (OTs) — Création corrigée et intuitive
-// =====================================================================
-function OTModule({ ots, setOts, equipments, users, user, lang, setLang }) {
-  const [q, setQ] = useState(""); 
-  const [statusF, setStatusF] = useState("all"); 
-  const [typeF, setTypeF] = useState("all"); 
-  const [detail, setDetail] = useState(null); 
-  const [form, setForm] = useState(null); 
-  const [toast, setToast] = useState(null);
-  const showToast = (text, kind="ok") => { setToast({ text, kind }); setTimeout(()=>setToast(null), 3000); };
+function OTModule({ ots, setOts, equipments, users, parts, setParts, showToast }) {
+  const [q, setQ] = useState("");
+  const [statusF, setStatusF] = useState("all");
+  const [typeF, setTypeF] = useState("all");
+  const [detail, setDetail] = useState(null);
+  const [form, setForm] = useState(null);
 
   const filtered = useMemo(() => ots.filter(o => {
     const okQ = (o.number + " " + (o.equipmentTag||"") + " " + (o.equipmentName||"")).toLowerCase().includes(q.toLowerCase());
@@ -1004,10 +582,8 @@ function OTModule({ ots, setOts, equipments, users, user, lang, setLang }) {
       const updated = await Api.put("/api/ots/" + ot.id, { ...ot, status: ns });
       setOts(ots.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
-      showToast("Statut avancé : " + (T[lang]["st_" + ns] || ns));
-    } catch (e) {
-      showToast("Erreur : " + e.message, "error");
-    }
+      showToast("Statut avancé : " + ns);
+    } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
 
   async function saveRca(ot, rca) {
@@ -1015,9 +591,18 @@ function OTModule({ ots, setOts, equipments, users, user, lang, setLang }) {
       const updated = await Api.put("/api/ots/" + ot.id, { ...ot, rca, status: "termine" });
       setOts(ots.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
-      showToast("Rapport d'intervention enregistré");
+      showToast("Rapport d'intervention enregistré !");
+    } catch (e) { showToast("Erreur : " + e.message, "error"); }
+  }
+
+  // Consommer une pièce de rechange et déduire le stock automatiquement
+  async function consumePart(ot, partId, qty) {
+    try {
+      await Api.post("/api/ots/" + ot.id + "/consume-part", { partId, qty: Number(qty || 1) });
+      setParts(parts.map(p => p.id === partId ? { ...p, qty: Math.max(0, p.qty - Number(qty || 1)) } : p));
+      showToast("Pièce consommée et stock déduit avec succès !");
     } catch (e) {
-      showToast("Erreur : " + e.message, "error");
+      alert("Impossible de consommer la pièce : " + e.message);
     }
   }
 
@@ -1031,26 +616,21 @@ function OTModule({ ots, setOts, equipments, users, user, lang, setLang }) {
         zoneCode: data.zoneCode || "100",
         dept: data.dept || "electrique",
         createdOn: new Date().toISOString().slice(0, 10),
-        tasks: [],
-        partsUsed: [],
-        rca: null
+        tasks: [], partsUsed: [], rca: null
       };
       const o = await Api.post("/api/ots", payload);
-      setOts([o, ...ots]); 
-      showToast("OT créé avec succès : " + o.number); 
+      setOts([o, ...ots]);
+      showToast("OT créé avec succès : " + o.number);
       setForm(null);
-    } catch (e) { 
-      alert("Erreur lors de la création de l'OT : " + e.message);
-    }
+    } catch (e) { alert("Erreur lors de la création de l'OT : " + e.message); }
   }
 
   return (
     <div className="module">
-      <ToastArea msg={toast} onClear={()=>setToast(null)} />
       <div className="module-header">
         <div className="module-title-block">
-          <div className="title">{T[lang].m_ot}</div>
-          <div className="sub">{ots.length} ordres de travail · Workflow d'exécution</div>
+          <div className="title">Interventions & Ordres de Travail (OT)</div>
+          <div className="sub">{ots.length} interventions enregistrées</div>
         </div>
         <div className="module-stats">
           <div className="stat"><div className="stat-num">{ots.length}</div><div className="stat-label">total</div></div>
@@ -1060,12 +640,12 @@ function OTModule({ ots, setOts, equipments, users, user, lang, setLang }) {
       </div>
 
       <div className="toolbar">
-        <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher un OT, un équipement…" value={q} onChange={e=>setQ(e.target.value)} /></div>
+        <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher un OT ou équipement…" value={q} onChange={e=>setQ(e.target.value)} /></div>
         <div className="filter-pills">
           <button className={`filter-pill ${typeF==="all"?"is-active":""}`} onClick={()=>setTypeF("all")}>Tous types</button>
-          <button className={`filter-pill ${typeF==="preventif"?"is-active":""}`} onClick={()=>setTypeF("preventif")}>{T[lang].type_preventif}</button>
-          <button className={`filter-pill ${typeF==="correctif"?"is-active":""}`} onClick={()=>setTypeF("correctif")}>{T[lang].type_correctif}</button>
-          <button className={`filter-pill ${typeF==="urgent"?"is-active":""} danger`} onClick={()=>setTypeF("urgent")}>{T[lang].type_urgent}</button>
+          <button className={`filter-pill ${typeF==="preventif"?"is-active":""}`} onClick={()=>setTypeF("preventif")}>Préventif</button>
+          <button className={`filter-pill ${typeF==="correctif"?"is-active":""}`} onClick={()=>setTypeF("correctif")}>Correctif</button>
+          <button className={`filter-pill ${typeF==="urgent"?"is-active":""} danger`} onClick={()=>setTypeF("urgent")}>Urgent</button>
         </div>
         <button className="btn primary" onClick={()=>setForm({ type:"preventif", status:"cree", priority:"normale", description:"" })}>
           <Icon name="plus" size={14} /> Nouvel OT
@@ -1074,30 +654,30 @@ function OTModule({ ots, setOts, equipments, users, user, lang, setLang }) {
 
       <div className="table-wrap">
         <table>
-          <thead><tr><th>OT</th><th>Équipement</th><th>Type</th><th>Priorité</th><th>Statut</th><th>Créé le</th></tr></thead>
+          <thead><tr><th>OT</th><th>Équipement</th><th>Type</th><th>Priorité</th><th>Statut</th><th>Date</th></tr></thead>
           <tbody>
             {filtered.map(o => (
               <tr key={o.id} className="clickable" onClick={()=>setDetail(o)}>
                 <td className="mono" style={{ color: COLORS.primaire, fontWeight: 600 }}>{o.number}</td>
-                <td><div>{o.equipmentName}</div><div style={{ fontSize: 11, color: COLORS.subtle }} className="mono">{o.equipmentTag}</div></td>
-                <td><TypeBadge type={o.type} lang={lang} /></td>
-                <td><PriorityBadge priority={o.priority} lang={lang} /></td>
-                <td><StatusBadge status={o.status} lang={lang} /></td>
+                <td><b>{o.equipmentName}</b><div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>{o.equipmentTag}</div></td>
+                <td><TypeBadge type={o.type} lang="fr" /></td>
+                <td><PriorityBadge priority={o.priority} lang="fr" /></td>
+                <td><StatusBadge status={o.status} lang="fr" /></td>
                 <td className="mono" style={{ fontSize: 12 }}>{o.createdOn}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        {filtered.length === 0 && <div className="empty"><Icon name="clipboard-list" size={32} />Aucun OT trouvé.</div>}
+        {filtered.length === 0 && <div className="empty">Aucun OT trouvé.</div>}
       </div>
 
-      {detail && <OTDrawer ot={detail} users={users} t={T[lang]} onClose={()=>setDetail(null)} onAdvance={()=>advance(detail)} onSaveRca={rca => saveRca(detail, rca)} />}
-      {form && <OTCreateModal form={form} t={T[lang]} equipments={equipments} users={users} onClose={()=>setForm(null)} onCreate={createOt} />}
+      {detail && <OTDrawer ot={detail} users={users} parts={parts} onConsumePart={consumePart} onClose={()=>setDetail(null)} onAdvance={()=>advance(detail)} onSaveRca={rca => saveRca(detail, rca)} />}
+      {form && <OTCreateModal form={form} equipments={equipments} users={users} onClose={()=>setForm(null)} onCreate={createOt} />}
     </div>
   );
 }
 
-function OTCreateModal({ form, t, equipments, users, onClose, onCreate }) {
+function OTCreateModal({ form, equipments, users, onClose, onCreate }) {
   const [f, setF] = useState(form);
   const [selectedTag, setSelectedTag] = useState("");
   const [techF, setTechF] = useState("");
@@ -1109,12 +689,8 @@ function OTCreateModal({ form, t, equipments, users, onClose, onCreate }) {
     const eq = equipments.find(e => e.tag === tag);
     if (eq) {
       setF(prev => ({
-        ...prev,
-        tag: eq.tag,
-        equipment: eq.tag,
-        equipmentName: eq.name,
-        zoneCode: String(eq.zoneId || "100").replace("z", ""),
-        dept: eq.subdept || "electrique"
+        ...prev, tag: eq.tag, equipment: eq.tag, equipmentName: eq.name,
+        zoneCode: String(eq.zoneId || "100").replace("z", ""), dept: eq.subdept || "electrique"
       }));
     }
   }
@@ -1122,7 +698,7 @@ function OTCreateModal({ form, t, equipments, users, onClose, onCreate }) {
   function submit(ev) {
     if (ev) ev.preventDefault();
     if (!selectedTag || !f.equipmentName) {
-      setErrorMsg("Veuillez obligatoirement sélectionner un équipement dans la liste.");
+      setErrorMsg("Veuillez sélectionner un équipement dans la liste.");
       return;
     }
     const technicians = users.filter(u => u.role === "technicien" && u.actif);
@@ -1136,12 +712,7 @@ function OTCreateModal({ form, t, equipments, users, onClose, onCreate }) {
       <button className="btn secondary" onClick={onClose}>Annuler</button>
       <button className="btn primary" onClick={submit}>Créer l'OT</button>
     </>}>
-      {errorMsg && (
-        <div style={{ background: "#FBE9E7", color: "#C0392B", padding: "8px 12px", borderRadius: 6, fontSize: 12.5, fontWeight: 600 }}>
-          ⚠️ {errorMsg}
-        </div>
-      )}
-
+      {errorMsg && <div style={{ background: "#FBE9E7", color: "#C0392B", padding: "8px 12px", borderRadius: 6, fontWeight: 600 }}>⚠️ {errorMsg}</div>}
       <div className="field-row">
         <div className="field"><span>Type d'intervention</span>
           <select value={f.type} onChange={e=>setF({...f, type:e.target.value})}>
@@ -1152,129 +723,158 @@ function OTCreateModal({ form, t, equipments, users, onClose, onCreate }) {
         </div>
         <div className="field"><span>Priorité</span>
           <select value={f.priority} onChange={e=>setF({...f, priority:e.target.value})}>
-            <option value="normale">Normale</option>
-            <option value="haute">Haute</option>
-            <option value="critique">Critique</option>
+            <option value="normale">Normale</option><option value="haute">Haute</option><option value="critique">Critique</option>
           </select>
         </div>
       </div>
-
       <div className="field">
-        <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Sélectionnez l'équipement concerné :</span>
+        <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Équipement concerné :</span>
         <select value={selectedTag} onChange={e=>onSelectEquipment(e.target.value)} required>
           <option value="">-- Choisissez une machine dans la liste ({equipments.length} disponibles) --</option>
-          {equipments.map(e => (
-            <option key={e.id} value={e.tag}>
-              [{e.tag}] {e.name} (Zone {String(e.zoneId).replace("z","")})
-            </option>
-          ))}
+          {equipments.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name} (Zone {String(e.zoneId).replace("z","")})</option>)}
         </select>
       </div>
-
-      <div className="field">
-        <span>Description des travaux à réaliser</span>
-        <textarea 
-          value={f.description||""} 
-          rows={3} 
-          onChange={e=>setF({...f, description:e.target.value})} 
-          placeholder="Ex: Remplacement du roulement côté commande suite à vibrations anormales..."
-        />
+      <div className="field"><span>Description des travaux</span>
+        <textarea value={f.description||""} rows={3} onChange={e=>setF({...f, description:e.target.value})} placeholder="Ex: Échauffement palier, contrôle vibratoire..." />
       </div>
-
       <div className="field-row">
         <div className="field"><span>Technicien assigné</span>
           <select value={techF} onChange={e=>setTechF(e.target.value)}>
             <option value="">Auto (Premier technicien disponible)</option>
-            {users.filter(u=>u.role==="technicien" && u.actif).map(u => (
-              <option key={u.id} value={u.id}>{u.nom} ({u.matricule})</option>
-            ))}
+            {users.filter(u=>u.role==="technicien" && u.actif).map(u => <option key={u.id} value={u.id}>{u.nom} ({u.matricule})</option>)}
           </select>
         </div>
         <div className="field"><span>Superviseur</span>
           <select value={supF} onChange={e=>setSupF(e.target.value)}>
             <option value="">Auto (Superviseur de zone)</option>
-            {users.filter(u=>u.role==="superviseur" && u.actif).map(u => (
-              <option key={u.id} value={u.nom}>{u.nom}</option>
-            ))}
+            {users.filter(u=>u.role==="superviseur" && u.actif).map(u => <option key={u.id} value={u.nom}>{u.nom}</option>)}
           </select>
         </div>
       </div>
     </Modal>
   );
 }
+
+function OTDrawer({ ot, users, parts, onConsumePart, onClose, onAdvance, onSaveRca }) {
+  const [rcaSymptom, setRcaSymptom] = useState(ot.rca?.symptom||"");
+  const [rcaCause, setRcaCause] = useState(ot.rca?.cause||"");
+  const [rcaRemedy, setRcaRemedy] = useState(ot.rca?.remedy||"");
+  const [selectedPart, setSelectedPart] = useState("");
+  const [partQty, setPartQty] = useState(1);
+
+  const STEPS = [
+    { key:"cree", label:"Créé" }, { key:"planifie", label:"Planifié" },
+    { key:"en_cours", label:"En cours" }, { key:"attente_pieces", label:"Attente pièces" },
+    { key:"termine", label:"Terminé" }, { key:"cloture", label:"Clôturé" }
+  ];
+  const idx = STEPS.findIndex(s => s.key === ot.status);
+  const tech = users.find(u => u.id === ot.technicianId);
+
+  return (
+    <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · créé le ${ot.createdOn}`} onClose={onClose}
+      footer={ot.status !== "cloture" && <button className="btn primary" onClick={onAdvance}>Passer à l'étape suivante <Icon name="arrow-right" size={13} /></button>}>
+      <div style={{ display:"flex", gap:8, marginBottom:10 }}>
+        <TypeBadge type={ot.type} lang="fr" /><PriorityBadge priority={ot.priority} lang="fr" /><StatusBadge status={ot.status} lang="fr" />
+      </div>
+      <p style={{ margin: "10px 0" }}>{ot.description || "Aucune description renseignée."}</p>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, margin:"14px 0" }}>
+        <div><div style={{ fontSize:10, color:"#93A2AF" }}>Technicien</div><b>{tech?.nom || "Non assigné"}</b></div>
+        <div><div style={{ fontSize:10, color:"#93A2AF" }}>Superviseur</div><b>{ot.superviseur || "—"}</b></div>
+      </div>
+
+      <div className="stepper">
+        {STEPS.map((s, i) => (
+          <div key={s.key} className={`step ${i<idx?"done":""} ${i===idx?"current":""}`}>
+            <div className="step-dot">{i<idx?<Icon name="check" size={12}/>:i+1}</div>
+            <div style={{ fontSize:9.5, color:"#5B6B7A" }}>{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Synchronisation Stock directe : Consommer une pièce pour cet OT */}
+      <div style={{ background: "#F8FBFC", border: "1px solid #E3E8EC", borderRadius: 8, padding: 12, margin: "16px 0" }}>
+        <div style={{ fontWeight: 700, fontSize: 12.5, color: COLORS.primaire, marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+          <Icon name="boxes" size={14} /> Consommer une pièce du stock pour cette intervention :
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <select value={selectedPart} onChange={e=>setSelectedPart(e.target.value)} style={{ flex: 1, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }}>
+            <option value="">-- Choisir une pièce en stock --</option>
+            {parts.map(p => <option key={p.id} value={p.id}>{p.ref} - {p.name} (Dispo: {p.qty})</option>)}
+          </select>
+          <input type="number" min="1" value={partQty} onChange={e=>setPartQty(e.target.value)} style={{ width: 60, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <button className="btn primary tiny" onClick={()=>{ if (selectedPart) onConsumePart(ot, selectedPart, partQty); }}>Déduire</button>
+        </div>
+      </div>
+
+      <div style={{ paddingTop:14, borderTop:"1px solid #EEF2F4" }}>
+        <div style={{ fontWeight: 700, marginBottom: 8 }}>Rapport d'intervention (Clôture technique) :</div>
+        <div className="field"><span>Symptôme observé</span><textarea value={rcaSymptom} rows={2} onChange={e=>setRcaSymptom(e.target.value)} placeholder="Ex: Bruit anormal au niveau du roulement" /></div>
+        <div className="field"><span>Cause identifiée</span><textarea value={rcaCause} rows={2} onChange={e=>setRcaCause(e.target.value)} placeholder="Ex: Défaut de lubrification" /></div>
+        <div className="field"><span>Remède appliqué</span><textarea value={rcaRemedy} rows={2} onChange={e=>setRcaRemedy(e.target.value)} placeholder="Ex: Remplacement roulement et graissage" /></div>
+        <button className="btn primary" style={{ marginTop: 10 }} onClick={()=>onSaveRca({ symptom:rcaSymptom, cause:rcaCause, remedy:rcaRemedy })}><Icon name="save" size={13} /> Valider le rapport technique</button>
+      </div>
+    </Drawer>
+  );
+}
+
 // =====================================================================
-// Module : Planning
+// 4) Module Planning (Sélection de machine facile & Synchronisation)
 // =====================================================================
-function PlanningModule({ ots, setOts, equipments, users, lang, setLang }) {
+function PlanningModule({ ots, setOts, equipments, showToast }) {
   const today = new Date();
-  const [year, setYear] = useState(today.getFullYear()); const [month, setMonth] = useState(today.getMonth());
-  const [zoneF, setZoneF] = useState("all");
-  const [detail, setDetail] = useState(null); const [form, setForm] = useState(null);
+  const [year, setYear] = useState(today.getFullYear());
+  const [month, setMonth] = useState(today.getMonth());
+  const [form, setForm] = useState(null);
+  const [detail, setDetail] = useState(null);
+
   const months = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
   const weekdays = ["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
-  const ZONES = ["100","200","300","400","500","600","700","800"];
-
-  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
 
-  const monthTasks = useMemo(() => {
-    return ots.filter(o => {
-      const d = new Date(o.createdOn);
-      return d.getFullYear()===year && d.getMonth()===month && o.type==="preventif";
-    });
-  }, [ots, year, month]);
+  const monthTasks = useMemo(() => ots.filter(o => {
+    const d = new Date(o.createdOn);
+    return d.getFullYear() === year && d.getMonth() === month && o.type === "preventif";
+  }), [ots, year, month]);
 
   const byDay = useMemo(() => {
     const m = {};
-    monthTasks.forEach(t => { const day = new Date(t.createdOn).getDate(); (m[day]=m[day]||[]).push(t); });
+    monthTasks.forEach(t => { const day = new Date(t.createdOn).getDate(); (m[day] = m[day] || []).push(t); });
     return m;
   }, [monthTasks]);
 
-  const filteredTasks = useMemo(() => monthTasks.filter(t => zoneF==="all"||t.zoneCode===zoneF), [monthTasks, zoneF]);
-
-  function changeMonth(d) {
-    let m=month+d, y=year;
-    if (m<0) { m=11; y--; } if (m>11) { m=0; y++; }
-    setMonth(m); setYear(y);
-  }
-
   const allCells = [];
-  for (let i=0;i<firstDay;i++) allCells.push(null);
-  for (let d=1; d<=daysInMonth; d++) allCells.push(d);
+  for (let i = 0; i < firstDay; i++) allCells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) allCells.push(d);
 
   async function createTask(data) {
     try {
       const o = await Api.post("/api/ots", {
-        ...data, type:"preventif", status:"cree", priority:"normale",
-        dept: "electrique", zoneCode: data.zone || "100",
-        createdOn: data.date || new Date().toISOString().slice(0,10),
+        ...data, type: "preventif", status: "planifie", priority: "normale",
+        dept: "electrique", zoneCode: data.zoneCode || "100",
+        createdOn: data.date, tasks: [], partsUsed: [], rca: null
       });
-      setOts([o, ...ots]); setForm(null);
-    } catch (e) { console.error(e); }
+      setOts([o, ...ots]);
+      showToast("Tâche planifiée avec succès !");
+      setForm(null);
+    } catch (e) { alert("Erreur : " + e.message); }
   }
 
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">{T[lang].m_plan}</div><div className="sub">{months[month]} {year}</div></div>
-        <div className="module-stats">
-          <div className="stat"><div className="stat-num">{filteredTasks.length}</div><div className="stat-label">tâches du mois</div></div>
-          <div className="stat"><div className="stat-num warn">{filteredTasks.filter(t=>t.status==="cree").length}</div><div className="stat-label">en attente</div></div>
-        </div>
+        <div className="module-title-block"><div className="title">Planning & Calendrier Préventif</div><div className="sub">{months[month]} {year}</div></div>
+        <div className="module-stats"><div className="stat"><div className="stat-num">{monthTasks.length}</div><div className="stat-label">tâches prévues</div></div></div>
       </div>
 
       <div className="toolbar">
-        <div className="filter-pills" style={{ gap: 0, background:"white", border:"1px solid #E3E8EC", padding: 4, borderRadius: 8 }}>
-          <button className="icon-btn" onClick={()=>changeMonth(-1)}><Icon name="chevron-left" size={14} /></button>
-          <div style={{ padding:"6px 14px", fontWeight:700, fontFamily:"Barlow", color: COLORS.primaire, minWidth:140, textAlign:"center" }}>{months[month]} {year}</div>
-          <button className="icon-btn" onClick={()=>changeMonth(1)}><Icon name="chevron-right" size={14} /></button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", background: "white", padding: 4, borderRadius: 8, border: "1px solid #E3E8EC" }}>
+          <button className="icon-btn" onClick={()=>setMonth(m => m === 0 ? 11 : m - 1)}><Icon name="chevron-left" /></button>
+          <b>{months[month]} {year}</b>
+          <button className="icon-btn" onClick={()=>setMonth(m => m === 11 ? 0 : m + 1)}><Icon name="chevron-right" /></button>
         </div>
-        <div className="filter-pills">
-          <button className={`filter-pill ${zoneF==="all"?"is-active":""}`} onClick={()=>setZoneF("all")}>Toutes zones</button>
-          {ZONES.map(z => <button key={z} className={`filter-pill ${zoneF===z?"is-active":""}`} onClick={()=>setZoneF(z)}>Zone {z}</button>)}
-        </div>
-        <button className="btn primary" onClick={()=>setForm({ date: new Date(year, month, 5).toISOString().slice(0,10), equipmentTag:"", equipmentName:"", type:"graissage" })}>
-          <Icon name="plus" size={14} /> Nouvelle tâche
+        <button className="btn primary" onClick={()=>setForm({ date: new Date().toISOString().slice(0,10), type: "graissage" })}>
+          <Icon name="plus" size={14} /> Planifier une intervention préventive
         </button>
       </div>
 
@@ -1282,217 +882,155 @@ function PlanningModule({ ots, setOts, equipments, users, lang, setLang }) {
         <div className="calendar-head">{weekdays.map(w => <div key={w}>{w}</div>)}</div>
         <div className="calendar-grid">
           {allCells.map((d, i) => {
-            if (!d) return <div key={"e"+i} className="calendar-cell alt" />;
-            const cellDate = new Date(year, month, d);
-            const isToday = cellDate.toISOString().slice(0,10) === new Date().toISOString().slice(0,10);
-            const dayTasks = (byDay[d] || []).filter(t => zoneF==="all"||t.zoneCode===zoneF);
+            if (!d) return <div key={"e"+i} className="calendar-cell" style={{ background:"#FAFBFC" }} />;
+            const dayTasks = byDay[d] || [];
             return (
-              <div key={d} className={`calendar-cell ${isToday?"today":""}`}>
-                <div className="day">{d}</div>
-                {dayTasks.slice(0,3).map(t => (
-                  <button key={t.id} className="cal-chip" style={{ borderLeftColor: COLORS.zones[t.zoneCode] || COLORS.primaire }} onClick={()=>setDetail(t)}>
-                    {t.equipmentTag} — {t.type}
+              <div key={d} className="calendar-cell">
+                <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.muted }}>{d}</div>
+                {dayTasks.map(t => (
+                  <button key={t.id} className="cal-chip" onClick={()=>setDetail(t)}>
+                    {t.equipmentTag}
                   </button>
                 ))}
-                {dayTasks.length > 3 && <div className="cal-more">+{dayTasks.length - 3}</div>}
               </div>
             );
           })}
         </div>
       </div>
 
+      {form && <PlanTaskModal form={form} equipments={equipments} onClose={()=>setForm(null)} onCreate={createTask} />}
       {detail && (
-        <Drawer eyebrow="Détail de la tâche" title={detail.equipmentName} subtitle={`OT · ${detail.number}`} onClose={()=>setDetail(null)}>
-          <div style={{ display:"flex", gap:8, marginBottom:10 }}>
-            <TypeBadge type={detail.type} lang="fr" />
-            <StatusBadge status={detail.status} lang="fr" />
-          </div>
-          <div style={lbl}>Date prévue</div><div style={val}>{detail.createdOn}</div>
-          <div style={{ ...lbl, marginTop:12 }}>Zone</div><div style={val}>{detail.zoneCode} · Tag : <span className="mono">{detail.equipmentTag}</span></div>
-          {detail.description && <p style={{ marginTop: 12, color: COLORS.muted, fontSize: 13 }}>{detail.description}</p>}
+        <Drawer eyebrow="Intervention Planifiée" title={detail.equipmentName} subtitle={detail.equipmentTag} onClose={()=>setDetail(null)}>
+          <div style={{ marginTop: 10 }}>Date prévue : <b>{detail.createdOn}</b></div>
+          <div style={{ marginTop: 10 }}>Description : {detail.description || "Entretien préventif périodique."}</div>
         </Drawer>
       )}
-
-      {form && <PlanTaskForm form={form} equipments={equipments} onClose={()=>setForm(null)} onCreate={createTask} />}
     </div>
   );
 }
 
-function PlanTaskForm({ form, equipments, onClose, onCreate }) {
+function PlanTaskModal({ form, equipments, onClose, onCreate }) {
   const [f, setF] = useState(form);
-  const [eqQ, setEqQ] = useState("");
-  const eqResults = eqQ ? equipments.filter(e => (e.tag+" "+e.name).toLowerCase().includes(eqQ.toLowerCase())).slice(0,5) : [];
-  function select(e) { setF(prev=>({...prev, equipmentTag:e.tag, equipmentName:e.name, zone:e.zoneId.replace("z","")})); setEqQ(""); }
+  const [selectedTag, setSelectedTag] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+
+  function onSelectEquipment(tag) {
+    setSelectedTag(tag);
+    const eq = equipments.find(e => e.tag === tag);
+    if (eq) {
+      setF(prev => ({
+        ...prev, tag: eq.tag, equipment: eq.tag, equipmentName: eq.name,
+        zoneCode: String(eq.zoneId || "100").replace("z", ""), dept: eq.subdept || "electrique"
+      }));
+    }
+  }
+
   function submit(ev) {
-    ev.preventDefault();
-    if (!f.equipmentTag || !f.date) return;
+    if (ev) ev.preventDefault();
+    if (!selectedTag || !f.equipmentName) {
+      setErrorMsg("Veuillez choisir un équipement dans la liste.");
+      return;
+    }
     onCreate(f);
   }
+
   return (
-    <Modal title="Nouvelle tâche préventive" onClose={onClose} footer={<>
+    <Modal title="Planifier une maintenance préventive" onClose={onClose} footer={<>
       <button className="btn secondary" onClick={onClose}>Annuler</button>
-      <button className="btn primary" onClick={submit}>Créer</button>
+      <button className="btn primary" onClick={submit}>Ajouter au planning</button>
     </>}>
-      <div className="field"><span>Type de tâche</span>
-        <select value={f.type} onChange={e=>setF({...f, type:e.target.value})}>
-          <option value="graissage">Graissage</option><option value="inspection">Inspection visuelle</option>
-          <option value="vibration">Contrôle vibratoire</option><option value="thermique">Contrôle thermique</option>
-          <option value="calibration">Calibration</option>
+      {errorMsg && <div style={{ background: "#FBE9E7", color: "#C0392B", padding: "8px 12px", borderRadius: 6, fontWeight: 600 }}>⚠️ {errorMsg}</div>}
+      <div className="field">
+        <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Équipement à entretenir :</span>
+        <select value={selectedTag} onChange={e=>onSelectEquipment(e.target.value)} required>
+          <option value="">-- Choisissez la machine ({equipments.length} disponibles) --</option>
+          {equipments.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name}</option>)}
         </select>
       </div>
-      <div className="field"><span>Équipement</span>
-        {f.equipmentTag ? (
-          <div style={{ background:"#E4F5FB", padding:"9px 11px", borderRadius:7, fontSize:13, color:COLORS.primaire, display:"flex", alignItems:"center", gap:8, cursor:"pointer" }} onClick={()=>setF({...f,equipmentTag:"",equipmentName:""})}>
-            <span className="mono">{f.equipmentTag}</span> — {f.equipmentName} <Icon name="x" size={12} />
-          </div>
-        ) : (
-          <>
-            <input value={eqQ} onChange={e=>setEqQ(e.target.value)} placeholder="Rechercher un tag ou nom…" />
-            {eqResults.length>0 && <div style={{ background:"white", border:"1px solid #E3E8EC", borderRadius:8, marginTop:4 }}>
-              {eqResults.map(e => <div key={e.id} onClick={()=>select(e)} style={{ padding:"9px 12px", cursor:"pointer", borderBottom:"1px solid #F0F3F5", fontSize:12.5 }}><span className="mono">{e.tag}</span> — {e.name}</div>)}
-            </div>}
-          </>
-        )}
+      <div className="field"><span>Type de maintenance</span>
+        <select value={f.type} onChange={e=>setF({...f, type:e.target.value})}>
+          <option value="graissage">Graissage périodique</option>
+          <option value="inspection">Inspection visuelle</option>
+          <option value="vibration">Contrôle vibratoire</option>
+          <option value="thermique">Analyse thermographique</option>
+        </select>
       </div>
-      <div className="field"><span>Date prévue</span><input type="date" value={f.date} onChange={e=>setF({...f, date:e.target.value})} /></div>
+      <div className="field"><span>Date de réalisation prévue</span>
+        <input type="date" value={f.date} onChange={e=>setF({...f, date:e.target.value})} required />
+      </div>
+      <div className="field"><span>Instructions pour l'équipe</span>
+        <textarea rows={2} value={f.description||""} onChange={e=>setF({...f, description:e.target.value})} placeholder="Points de contrôle particuliers..." />
+      </div>
     </Modal>
   );
 }
 
 // =====================================================================
-// Module : Charge de travail
+// 5) Module Stock (Alertes seuil & Mouvements)
 // =====================================================================
-function WorkloadModule({ ots, users, lang, setLang, sessionUser }) {
-  const [deptF, setDeptF] = useState(sessionUser?.role==="gestionnaire"?"all":(sessionUser?.dept||"all"));
-  const technicians = users.filter(u => u.role==="technicien" && u.actif);
-  const filtered = technicians.filter(t => deptF==="all"||t.dept===deptF);
-  const stats = filtered.map(t => {
-    const my = ots.filter(o => o.technicianId===t.id && o.status!=="cloture");
-    const hours = my.length * 2.5;
-    const status = my.length > 5 || hours > 40 ? "over" : my.length < 2 || hours < 10 ? "under" : "normal";
-    return { ...t, count: my.length, hours, status };
-  });
-  const over = stats.filter(s=>s.status==="over").length;
-  const under = stats.filter(s=>s.status==="under").length;
+function StockModule({ parts, setParts, showToast }) {
+  const [q, setQ] = useState("");
+  const [detail, setDetail] = useState(null);
+  const [form, setForm] = useState(null);
+  const [moveForm, setMoveForm] = useState(null);
 
-  return (
-    <div className="module">
-      <div className="module-header">
-        <div className="module-title-block"><div className="title">{T[lang].m_load}</div><div className="sub">Suivi de la charge par technicien</div></div>
-        <div className="module-stats">
-          <div className="stat"><div className="stat-num">{stats.length}</div><div className="stat-label">techniciens</div></div>
-          <div className="stat"><div className="stat-num danger">{over}</div><div className="stat-label">en surcharge</div></div>
-          <div className="stat"><div className="stat-num">{under}</div><div className="stat-label">sous-chargés</div></div>
-        </div>
-      </div>
-
-      <div className="toolbar">
-        <div className="filter-pills">
-          <button className={`filter-pill ${deptF==="all"?"is-active":""}`} onClick={()=>setDeptF("all")}>Tous départements</button>
-          <button className={`filter-pill ${deptF==="electrique"?"is-active":""}`} onClick={()=>setDeptF("electrique")}>{DEPT_META.electrique[lang]}</button>
-          <button className={`filter-pill ${deptF==="mecanique"?"is-active":""}`} onClick={()=>setDeptF("mecanique")}>{DEPT_META.mecanique[lang]}</button>
-        </div>
-      </div>
-
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap:12 }}>
-        {stats.map(s => (
-          <div key={s.id} className="tech-card">
-            <div className="head">
-              <div className="avatar" style={{ background:DEPT_META[s.dept]?.soft, color:DEPT_META[s.dept]?.color }}>{s.nom.split(" ").map(w=>w[0]).slice(0,2).join("")}</div>
-              <div style={{ flex:1 }}>
-                <div style={{ fontWeight: 600 }}>{s.nom}</div>
-                <div style={{ fontSize: 11, color: COLORS.subtle }}>{DEPT_META[s.dept]?.[lang]} · {s.matricule}</div>
-              </div>
-              <span className="badge" style={{ background: s.status==="over"?"#FBE9E7":s.status==="under"?"#EEF2F4":"#E4F5EC", color: s.status==="over"?COLORS.danger:s.status==="under"?COLORS.muted:COLORS.ok }}>
-                {s.status==="over"?"En surcharge":s.status==="under"?"Sous-chargé":"Normal"}
-              </span>
-            </div>
-            <div className="body">
-              <div style={{ display:"flex", flexDirection:"column", alignItems:"center", minWidth:46 }}>
-                <div style={{ fontFamily:"Barlow", fontWeight:800, fontSize:22, color:COLORS.primaire }}>{s.count}</div>
-                <div style={{ fontSize:10, color: COLORS.subtle }}>OT</div>
-              </div>
-              <div className="gauge-track"><div className="gauge-fill" style={{ width: Math.min(100, (s.hours/40)*100)+"%", background: s.status==="over"?COLORS.danger:s.status==="under"?COLORS.subtle:COLORS.ok }} /></div>
-              <div style={{ fontSize:11, color:COLORS.subtle, minWidth:55 }}>{s.hours.toFixed(1)}h / 40h</div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// =====================================================================
-// Module : Stock
-// =====================================================================
-function StockModule({ user, lang }) {
-  const [parts, setParts] = useState([]); const [q, setQ] = useState(""); const [zoneF, setZoneF] = useState("all"); const [catF, setCatF] = useState("all");
-  const [detail, setDetail] = useState(null); const [form, setForm] = useState(null); const [moveForm, setMoveForm] = useState(null);
-
-  useEffect(()=>{ Api.get("/api/parts").then(setParts).catch(()=>{}); }, []);
-
-  const CATS = { roulements:"Roulements", courroies:"Courroies", joints:"Joints", filtres:"Filtres", electrique:"Electrique", instrumentation:"Instrumentation", lubrifiants:"Lubrifiants", visserie:"Visserie", mecanique:"Mécanique" };
-  const filtered = parts.filter(p =>
-    (zoneF==="all"||p.zone===zoneF) &&
-    (catF==="all"||p.category===catF) &&
-    ((p.ref+p.name).toLowerCase().includes(q.toLowerCase()))
-  );
-  const lowCount = parts.filter(p => p.qty <= p.threshold).length;
-  const totalValue = parts.reduce((s,p)=>s + p.qty*p.price, 0);
+  const filtered = parts.filter(p => (p.ref + " " + p.name).toLowerCase().includes(q.toLowerCase()));
+  const lowStockCount = parts.filter(p => p.qty <= p.threshold).length;
 
   async function createPart() {
+    if (!form.ref || !form.name) return alert("La référence et la désignation sont obligatoires.");
     try {
-      const p = await Api.post("/api/parts", { ...form, qty:0 });
-      setParts([...parts, p]); setForm(null);
-    } catch(e){}
+      const p = await Api.post("/api/parts", { ...form, qty: Number(form.qty || 0), price: Number(form.price || 0) });
+      setParts([...parts, p]);
+      showToast("Nouvelle pièce enregistrée au stock !");
+      setForm(null);
+    } catch (e) { alert("Erreur : " + e.message); }
   }
-  async function registerMovement(p, type, qty, reason) {
+
+  async function registerMovement(part, type, qty, reason) {
+    if (Number(qty) <= 0) return alert("Quantité invalide.");
+    if (type === "sortie" && Number(qty) > part.qty) return alert(`Stock insuffisant (${part.qty} disponibles).`);
     try {
-      const updated = await Api.post("/api/parts/"+p.id+"/movement", { type, qty:Number(qty||0), reason });
-      setParts(parts.map(x => x.id===updated.id ? { ...x, qty: updated.qty } : x));
-      setDetail({...p, qty: updated.qty});
+      const updated = await Api.post("/api/parts/" + part.id + "/movement", { type, qty: Number(qty), reason });
+      setParts(parts.map(x => x.id === updated.id ? { ...x, qty: updated.qty } : x));
+      setDetail({ ...part, qty: updated.qty });
+      showToast("Mouvement de stock enregistré avec succès !");
       setMoveForm(null);
-    } catch (e) {}
+    } catch (e) { alert("Erreur : " + e.message); }
   }
 
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">{T[lang].m_stock}</div><div className="sub">Pièces détachées par zone</div></div>
+        <div className="module-title-block"><div className="title">Stock & Magasin Pièces de Rechange</div><div className="sub">{parts.length} références gérées</div></div>
         <div className="module-stats">
-          <div className="stat"><div className="stat-num">{parts.length}</div><div className="stat-label">références</div></div>
-          <div className="stat"><div className="stat-num warn">{lowCount}</div><div className="stat-label">en alerte</div></div>
-          <div className="stat"><div className="stat-num ok">${totalValue.toLocaleString()}</div><div className="stat-label">valeur stock</div></div>
+          <div className="stat"><div className="stat-num">{parts.length}</div><div className="stat-label">articles</div></div>
+          <div className="stat"><div className="stat-num warn">{lowStockCount}</div><div className="stat-label">en alerte stock bas</div></div>
         </div>
       </div>
 
       <div className="toolbar">
-        <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher une pièce, une référence…" value={q} onChange={e=>setQ(e.target.value)} /></div>
-        <div className="filter-pills">
-          <button className={`filter-pill ${catF==="all"?"is-active":""}`} onClick={()=>setCatF("all")}>Toutes cat.</button>
-          {Object.entries(CATS).map(([k,v]) => <button key={k} className={`filter-pill ${catF===k?"is-active":""}`} onClick={()=>setCatF(k)}>{v}</button>)}
-        </div>
-        <button className="btn primary" onClick={()=>setForm({ ref:"", name:"", category:"roulements", zone:"100", threshold:5, supplier:"", price:0, leadTime:14 })}><Icon name="plus" size={14} /> Nouvelle pièce</button>
+        <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher une référence ou pièce…" value={q} onChange={e=>setQ(e.target.value)} /></div>
+        <button className="btn primary" onClick={()=>setForm({ ref:"", name:"", category:"roulements", zone:"100", qty: 5, threshold: 3, supplier:"SKF DRC", price: 150 })}>
+          <Icon name="plus" size={14} /> Nouvel article magasin
+        </button>
       </div>
 
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Référence</th><th>Désignation</th><th>Catégorie</th><th>Zone</th><th>Stock</th><th>Fournisseur</th><th>Prix unit.</th></tr></thead>
+          <thead><tr><th>Réf</th><th>Désignation</th><th>Zone</th><th>Quantité</th><th>Seuil d'alerte</th><th>Prix unitaire</th></tr></thead>
           <tbody>
             {filtered.map(p => {
-              const low = p.qty <= p.threshold;
+              const isLow = p.qty <= p.threshold;
               return (
                 <tr key={p.id} className="clickable" onClick={()=>setDetail(p)}>
-                  <td className="mono" style={{ color:COLORS.primaire, fontWeight:600 }}>{p.ref}</td>
+                  <td className="mono" style={{ color: COLORS.primaire, fontWeight: 600 }}>{p.ref}</td>
                   <td>{p.name}</td>
-                  <td><span className="badge info">{CATS[p.category]}</span></td>
-                  <td><span className="badge muted">Zone {p.zone}</span></td>
-                  <td>
-                    <span style={{ color: low ? COLORS.danger : COLORS.text, fontWeight: 700 }}>{p.qty}</span>
-                    <span style={{ fontSize:11, color: COLORS.subtle, marginLeft:4 }}>/ seuil {p.threshold}</span>
-                    {low && <span className="badge danger" style={{ marginLeft: 8 }}><Icon name="alert-triangle" size={11} /> Stock bas</span>}
+                  <td>Zone {p.zone}</td>
+                  <td style={{ fontWeight: 700, color: isLow ? COLORS.danger : COLORS.ok }}>
+                    {p.qty} {isLow && <span className="badge danger" style={{ marginLeft: 6 }}>Stock Bas</span>}
                   </td>
-                  <td>{p.supplier}</td>
+                  <td>{p.threshold}</td>
                   <td className="mono">${p.price}</td>
                 </tr>
               );
@@ -1502,32 +1040,52 @@ function StockModule({ user, lang }) {
       </div>
 
       {detail && (
-        <Drawer eyebrow="Fiche pièce" title={detail.name} subtitle={detail.ref} onClose={()=>setDetail(null)}
-          footer={<button className="btn primary" onClick={()=>setMoveForm({ type:"entree", qty:1, reason:"" })}><Icon name="arrow-down-circle" size={12} /> Enregistrer un mouvement</button>}>
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom: 12 }}>
-            <div><div style={lbl}>Stock actuel</div><div style={{ ...val, color: detail.qty<=detail.threshold?COLORS.danger:COLORS.ok, fontSize: 22 }}>{detail.qty}</div></div>
-            <div><div style={lbl}>Seuil minimum</div><div style={val}>{detail.threshold}</div></div>
-            <div><div style={lbl}>Fournisseur</div><div style={val}>{detail.supplier}</div></div>
-            <div><div style={lbl}>Prix unitaire</div><div style={val} className="mono">${detail.price}</div></div>
+        <Drawer eyebrow="Fiche Stock Article" title={detail.name} subtitle={detail.ref} onClose={()=>setDetail(null)}
+          footer={<button className="btn primary" onClick={()=>setMoveForm({ type: "entree", qty: 1, reason: "Réapprovisionnement" })}><Icon name="arrow-down-circle" size={13} /> Entrée / Sortie Magasin</button>}>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div><div style={{ fontSize:10, color:"#93A2AF" }}>Quantité actuelle</div><b style={{ fontSize: 20, color: detail.qty<=detail.threshold?COLORS.danger:COLORS.ok }}>{detail.qty}</b></div>
+            <div><div style={{ fontSize:10, color:"#93A2AF" }}>Seuil minimum</div><b>{detail.threshold}</b></div>
+            <div><div style={{ fontSize:10, color:"#93A2AF" }}>Fournisseur</div><b>{detail.supplier || "Magasin CIMKO"}</b></div>
+            <div><div style={{ fontSize:10, color:"#93A2AF" }}>Prix unitaire</div><b className="mono">${detail.price}</b></div>
           </div>
         </Drawer>
       )}
 
       {form && (
-        <Modal title="Nouvelle pièce en stock" onClose={()=>setForm(null)} footer={<button className="btn primary" onClick={createPart}>Créer</button>}>
-          <div className="field"><span>Référence</span><input value={form.ref} onChange={e=>setForm({...form, ref:e.target.value})} /></div>
-          <div className="field"><span>Désignation</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} /></div>
+        <Modal title="Nouvel article en stock" onClose={()=>setForm(null)} footer={<>
+          <button className="btn secondary" onClick={()=>setForm(null)}>Annuler</button>
+          <button className="btn primary" onClick={createPart}>Créer l'article</button>
+        </>}>
+          <div className="field"><span>Référence constructeur</span><input value={form.ref} onChange={e=>setForm({...form, ref:e.target.value})} placeholder="SKF-6318" required /></div>
+          <div className="field"><span>Désignation de la pièce</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} placeholder="Roulement à billes" required /></div>
           <div className="field-row">
-            <div className="field"><span>Seuil</span><input type="number" value={form.threshold} onChange={e=>setForm({...form, threshold:Number(e.target.value)})} /></div>
-            <div className="field"><span>Prix</span><input type="number" value={form.price} onChange={e=>setForm({...form, price:Number(e.target.value)})} /></div>
+            <div className="field"><span>Quantité initiale</span><input type="number" value={form.qty} onChange={e=>setForm({...form, qty:e.target.value})} /></div>
+            <div className="field"><span>Seuil d'alerte</span><input type="number" value={form.threshold} onChange={e=>setForm({...form, threshold:e.target.value})} /></div>
+          </div>
+          <div className="field-row">
+            <div className="field"><span>Prix unitaire ($)</span><input type="number" value={form.price} onChange={e=>setForm({...form, price:e.target.value})} /></div>
+            <div className="field"><span>Fournisseur</span><input value={form.supplier} onChange={e=>setForm({...form, supplier:e.target.value})} /></div>
           </div>
         </Modal>
       )}
 
       {moveForm && (
-        <Modal title="Mouvement de stock" onClose={()=>setMoveForm(null)} footer={<button className="btn primary" onClick={()=>registerMovement(detail, moveForm.type, moveForm.qty, moveForm.reason)}>Confirmer</button>}>
-          <div className="field"><span>Quantité</span><input type="number" min="1" value={moveForm.qty} onChange={e=>setMoveForm({...moveForm, qty:Number(e.target.value)})} /></div>
-          <div className="field"><span>Motif</span><input value={moveForm.reason} onChange={e=>setMoveForm({...moveForm, reason:e.target.value})} /></div>
+        <Modal title="Mouvement de Stock Magasin" onClose={()=>setMoveForm(null)} footer={<>
+          <button className="btn secondary" onClick={()=>setMoveForm(null)}>Annuler</button>
+          <button className="btn primary" onClick={()=>registerMovement(detail, moveForm.type, moveForm.qty, moveForm.reason)}>Valider le mouvement</button>
+        </>}>
+          <div className="field"><span>Type de mouvement</span>
+            <select value={moveForm.type} onChange={e=>setMoveForm({...moveForm, type:e.target.value})}>
+              <option value="entree">Entrée Magasin (Livraison / Retour)</option>
+              <option value="sortie">Sortie Magasin (Utilisation sur machine)</option>
+            </select>
+          </div>
+          <div className="field"><span>Quantité</span>
+            <input type="number" min="1" value={moveForm.qty} onChange={e=>setMoveForm({...moveForm, qty:e.target.value})} required />
+          </div>
+          <div className="field"><span>Motif ou N° OT concerné</span>
+            <input value={moveForm.reason} onChange={e=>setMoveForm({...moveForm, reason:e.target.value})} placeholder="Ex: Réparation concasseur" required />
+          </div>
         </Modal>
       )}
     </div>
@@ -1535,43 +1093,116 @@ function StockModule({ user, lang }) {
 }
 
 // =====================================================================
-// Module : Prestataires
+// 6) Module Prestataires (Liaison OT directe par menu déroulant)
 // =====================================================================
-function ProvidersModule({ user, lang }) {
-  const [providers, setProviders] = useState([]); const [q, setQ] = useState(""); const [detail, setDetail] = useState(null); const [form, setForm] = useState(null);
-  useEffect(()=>{ Api.get("/api/providers").then(setProviders).catch(()=>{}); }, []);
+function ProvidersModule({ ots, showToast }) {
+  const [providers, setProviders] = useState([]);
+  const [q, setQ] = useState("");
+  const [detail, setDetail] = useState(null);
+  const [form, setForm] = useState(null);
+  const [selectedOtToLink, setSelectedOtToLink] = useState("");
 
-  const filtered = providers.filter(p => (p.name||"").toLowerCase().includes(q.toLowerCase()));
+  useEffect(() => {
+    Api.get("/api/providers").then(setProviders).catch(()=>{});
+  }, []);
+
+  const filtered = providers.filter(p => (p.name || "").toLowerCase().includes(q.toLowerCase()));
 
   async function create(p) {
+    if (!p.name) return alert("Le nom du prestataire est obligatoire.");
     try {
       const np = await Api.post("/api/providers", p);
-      setProviders([...providers, np]); setForm(null);
-    } catch(e){}
+      setProviders([...providers, np]);
+      showToast("Sous-traitant enregistré !");
+      setForm(null);
+    } catch(e) { alert("Erreur : " + e.message); }
+  }
+
+  async function linkOt(otNumber) {
+    if (!otNumber) return;
+    try {
+      const updated = await Api.post("/api/providers/" + detail.id + "/link-ot", { otNumber });
+      setProviders(providers.map(p => p.id === detail.id ? updated : p));
+      setDetail(updated);
+      showToast("OT rattaché au contrat avec succès !");
+      setSelectedOtToLink("");
+    } catch(e) { alert("Erreur : " + e.message); }
   }
 
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">{T[lang].m_prov}</div><div className="sub">Sous-traitants et prestataires externes</div></div>
+        <div className="module-title-block"><div className="title">Prestataires & Sous-Traitants Extérieurs</div><div className="sub">Suivi des contrats et des OTs délégués</div></div>
+        <div className="module-stats"><div className="stat"><div className="stat-num ok">{providers.filter(p=>p.contractStatus==="actif").length}</div><div className="stat-label">contrats actifs</div></div></div>
       </div>
+
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher un prestataire…" value={q} onChange={e=>setQ(e.target.value)} /></div>
-        <button className="btn primary" onClick={()=>setForm({ name:"", specialty:"electrique", phone:"", email:"", contractStatus:"actif", contractAmount:"" })}><Icon name="plus" size={14} /> Nouveau prestataire</button>
+        <button className="btn primary" onClick={()=>setForm({ name:"", specialty:"electrique", phone:"+243 ", email:"", contractStatus:"actif", contractAmount:"25 000 USD" })}>
+          <Icon name="plus" size={14} /> Nouveau prestataire
+        </button>
       </div>
+
       <div className="card-list">
         {filtered.map(p => (
           <div key={p.id} className="zone-card" onClick={()=>setDetail(p)}>
             <div style={{ fontWeight: 700, fontSize: 15, color: COLORS.primaire }}>{p.name}</div>
-            <div style={{ fontSize: 12, color: COLORS.muted }}>{p.specialty}</div>
-            <div style={{ marginTop: 8 }}><span className="badge ok">{p.contractStatus}</span></div>
+            <div style={{ fontSize: 12, color: COLORS.muted }}>Spécialité : {p.specialty}</div>
+            <div style={{ marginTop: 8, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+              <span className="badge ok">{p.contractStatus}</span>
+              <span style={{ fontSize: 11, color: COLORS.subtle }}>{(p.linkedOts||[]).length} OT(s) liés</span>
+            </div>
           </div>
         ))}
       </div>
+
+      {detail && (
+        <Drawer eyebrow="Fiche Contrat Prestataire" title={detail.name} subtitle={detail.specialty} onClose={()=>setDetail(null)}>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:16 }}>
+            <div><div style={{ fontSize:10, color:"#93A2AF" }}>Téléphone</div><b>{detail.phone}</b></div>
+            <div><div style={{ fontSize:10, color:"#93A2AF" }}>Email</div><b>{detail.email}</b></div>
+            <div><div style={{ fontSize:10, color:"#93A2AF" }}>Montant contrat</div><b className="mono">{detail.contractAmount}</b></div>
+            <div><div style={{ fontSize:10, color:"#93A2AF" }}>Statut</div><span className="badge ok">{detail.contractStatus}</span></div>
+          </div>
+
+          <div style={{ borderTop:"1px solid #EEF2F4", paddingTop:12 }}>
+            <div style={{ fontWeight:700, fontSize:12.5, color:COLORS.primaire, marginBottom:8 }}>OTs délégués à ce prestataire :</div>
+            {(detail.linkedOts||[]).length === 0 ? <div style={{ fontSize:12, color:"#93A2AF", fontStyle:"italic" }}>Aucun OT lié pour l'instant.</div> :
+              <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+                {detail.linkedOts.map(o => <div key={o} className="mono" style={{ background:"#E4F5FB", padding:6, borderRadius:6 }}>{o}</div>)}
+              </div>
+            }
+
+            {/* Menu déroulant pour lier un vrai OT sans taper */}
+            <div style={{ marginTop:14, display:"flex", gap:6 }}>
+              <select value={selectedOtToLink} onChange={e=>setSelectedOtToLink(e.target.value)} style={{ flex:1, padding:7, borderRadius:6, border:"1px solid #D3DBE1" }}>
+                <option value="">-- Choisir un OT à rattacher à ce prestataire --</option>
+                {ots.map(o => <option key={o.id} value={o.number}>{o.number} - {o.equipmentName}</option>)}
+              </select>
+              <button className="btn primary tiny" onClick={()=>linkOt(selectedOtToLink)}><Icon name="link" size={13} /> Lier</button>
+            </div>
+          </div>
+        </Drawer>
+      )}
+
       {form && (
-        <Modal title="Nouveau prestataire" onClose={()=>setForm(null)} footer={<button className="btn primary" onClick={()=>create(form)}>Créer</button>}>
-          <div className="field"><span>Nom de l'entreprise</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} /></div>
-          <div className="field"><span>Spécialité</span><input value={form.specialty} onChange={e=>setForm({...form, specialty:e.target.value})} /></div>
+        <Modal title="Nouveau contrat prestataire" onClose={()=>setForm(null)} footer={<>
+          <button className="btn secondary" onClick={()=>setForm(null)}>Annuler</button>
+          <button className="btn primary" onClick={()=>create(form)}>Enregistrer</button>
+        </>}>
+          <div className="field"><span>Nom de l'entreprise</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} placeholder="ABB DRC" required /></div>
+          <div className="field"><span>Spécialité</span>
+            <select value={form.specialty} onChange={e=>setForm({...form, specialty:e.target.value})}>
+              <option value="electrique">Électrique & Haute Tension</option>
+              <option value="mecanique">Mécanique lourde</option>
+              <option value="levage">Levage & manutention</option>
+              <option value="genie_civil">Génie civil usine</option>
+            </select>
+          </div>
+          <div className="field-row">
+            <div className="field"><span>Téléphone</span><input value={form.phone} onChange={e=>setForm({...form, phone:e.target.value})} /></div>
+            <div className="field"><span>Montant contrat</span><input value={form.contractAmount} onChange={e=>setForm({...form, contractAmount:e.target.value})} /></div>
+          </div>
         </Modal>
       )}
     </div>
@@ -1579,67 +1210,226 @@ function ProvidersModule({ user, lang }) {
 }
 
 // =====================================================================
-// Module : Rapports
+// 7) Module Rapports (Validation hiérarchique)
 // =====================================================================
-function ReportsModule({ ots, users, lang, user }) {
+function ReportsModule({ ots }) {
   const reports = ots.filter(ot => ot.rca);
+  const [detail, setDetail] = useState(null);
+
   return (
     <div className="module">
-      <div className="module-header"><div className="module-title-block"><div className="title">{T[lang].m_report}</div><div className="sub">Rapports d'intervention validés</div></div></div>
+      <div className="module-header">
+        <div className="module-title-block"><div className="title">Rapports d'Intervention & RCA</div><div className="sub">{reports.length} rapports techniques clôturés</div></div>
+      </div>
       <div className="table-wrap" style={{ marginTop: 16 }}>
         <table>
-          <thead><tr><th>OT</th><th>Équipement</th><th>Symptôme</th><th>Remède</th></tr></thead>
+          <thead><tr><th>OT</th><th>Équipement</th><th>Symptôme</th><th>Cause identifiée</th><th>Remède appliqué</th></tr></thead>
           <tbody>
             {reports.map(r => (
-              <tr key={r.id}>
-                <td className="mono" style={{ fontWeight: 600 }}>{r.number}</td>
-                <td>{r.equipmentName}</td>
-                <td>{r.rca?.symptom}</td>
-                <td>{r.rca?.remedy}</td>
+              <tr key={r.id} className="clickable" onClick={()=>setDetail(r)}>
+                <td className="mono" style={{ fontWeight: 600, color: COLORS.primaire }}>{r.number}</td>
+                <td><b>{r.equipmentName}</b></td>
+                <td>{r.rca?.symptom || "—"}</td>
+                <td>{r.rca?.cause || "—"}</td>
+                <td>{r.rca?.remedy || "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {reports.length === 0 && <div className="empty">Aucun rapport validé pour le moment. Remplissez le rapport d'un OT pour le voir ici.</div>}
       </div>
+
+      {detail && (
+        <Drawer eyebrow="Rapport d'intervention validé" title={detail.equipmentName} subtitle={detail.number} onClose={()=>setDetail(null)}>
+          <div style={{ background: "#F8FBFC", padding: 14, borderRadius: 8 }}>
+            <div><b>Symptôme :</b> {detail.rca?.symptom}</div>
+            <div style={{ margin: "8px 0" }}><b>Cause racine :</b> {detail.rca?.cause}</div>
+            <div><b>Remède :</b> {detail.rca?.remedy}</div>
+          </div>
+        </Drawer>
+      )}
     </div>
   );
 }
 
 // =====================================================================
-// Module : Historique
+// 8) Module Historique (Timeline & Détection pannes récurrentes)
 // =====================================================================
-function HistoryModule({ ots, equipments, users, lang, user }) {
+function HistoryModule({ equipments, ots }) {
+  const [q, setQ] = useState("");
+  const [detail, setDetail] = useState(null);
+
+  const meta = equipments.map(e => {
+    const entries = ots.filter(o => o.equipmentTag === e.tag || o.tag === e.tag);
+    const urgentCount = entries.filter(o => o.type === "urgent" || o.type === "correctif").length;
+    return { ...e, entries, isRecurring: urgentCount >= 3 };
+  });
+
+  const filtered = meta.filter(e => (e.tag + " " + e.name).toLowerCase().includes(q.toLowerCase()));
+
   return (
     <div className="module">
-      <div className="module-header"><div className="module-title-block"><div className="title">{T[lang].m_hist}</div><div className="sub">Historique et récurrence des pannes</div></div></div>
-      <div style={{ marginTop: 16 }}>
-        {equipments.slice(0, 10).map(e => (
-          <div key={e.id} style={{ background: "white", padding: 14, borderRadius: 10, border: "1px solid #E3E8EC", marginBottom: 8 }}>
-            <b>{e.name}</b> <span className="mono" style={{ color: COLORS.subtle }}>({e.tag})</span>
-            <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 4 }}>Interventions enregistrées : {ots.filter(o=>o.equipmentTag===e.tag).length}</div>
+      <div className="module-header">
+        <div className="module-title-block"><div className="title">Historique & Timeline Machines</div><div className="sub">Suivi de la fiabilité par machine</div></div>
+        <div className="module-stats"><div className="stat"><div className="stat-num warn">{meta.filter(m=>m.isRecurring).length}</div><div className="stat-label">machines récurrentes</div></div></div>
+      </div>
+
+      <div className="toolbar">
+        <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher par tag ou machine…" value={q} onChange={e=>setQ(e.target.value)} /></div>
+      </div>
+
+      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+        {filtered.map(eq => (
+          <div key={eq.id} style={{ background:"white", border:"1px solid #E3E8EC", borderLeft:`4px solid ${eq.isRecurring?COLORS.danger:COLORS.primaire}`, borderRadius:10, padding:"12px 16px", cursor:"pointer" }} onClick={()=>setDetail(eq)}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+              <div><b>{eq.name}</b> <span className="mono" style={{ color:COLORS.subtle }}>({eq.tag})</span></div>
+              {eq.isRecurring && <span className="badge danger">⚠️ Alerte Récurrente (≥ 3 pannes)</span>}
+            </div>
+            <div style={{ fontSize:12, color:COLORS.muted, marginTop:4 }}>{eq.entries.length} intervention(s) enregistrée(s)</div>
           </div>
         ))}
       </div>
+
+      {detail && (
+        <Drawer eyebrow="Historique des travaux" title={detail.name} subtitle={detail.tag} onClose={()=>setDetail(null)}>
+          <div style={{ display:"flex", flexDirection:"column", gap:10, marginTop:10 }}>
+            {detail.entries.length === 0 ? <div className="empty">Aucune intervention sur cette machine.</div> :
+              detail.entries.map(e => (
+                <div key={e.id} style={{ background:"#F8FBFC", padding:10, borderRadius:8, borderLeft:`3px solid ${e.type==="urgent"?COLORS.danger:COLORS.primaire}` }}>
+                  <div style={{ display:"flex", justifyContent:"space-between" }}>
+                    <b>{e.number}</b> <span className="mono" style={{ fontSize:11 }}>{e.createdOn}</span>
+                  </div>
+                  <div style={{ fontSize:12.5, margin:"4px 0" }}>{e.description || "Entretien."}</div>
+                  <StatusBadge status={e.status} lang="fr" />
+                </div>
+              ))
+            }
+          </div>
+        </Drawer>
+      )}
     </div>
   );
 }
 
 // =====================================================================
-// Module : Dashboard COMPLET (Pareto 80/20, MTBF/MTTR, Camembert & Dept)
+// 9) Module Recommandations (Génération d'OT en 1 clic)
+// =====================================================================
+function RecommendationsModule({ ots, onPlanOtFromReco }) {
+  // Détection automatique en direct depuis les vrais OTs
+  const autoRecos = useMemo(() => {
+    const counts = {};
+    ots.forEach(o => {
+      const tag = o.equipmentTag || o.tag;
+      if (tag && (o.type === "urgent" || o.type === "correctif")) {
+        counts[tag] = (counts[tag] || 0) + 1;
+      }
+    });
+    return Object.entries(counts).filter(([_, count]) => count >= 2).map(([tag, count]) => {
+      const sample = ots.find(o => (o.equipmentTag || o.tag) === tag);
+      return {
+        id: "auto-" + tag,
+        tag,
+        name: sample?.equipmentName || tag,
+        count,
+        title: `${count} pannes récentes sur cet équipement`,
+        desc: "Cet équipement dépasse le seuil de tolérance. Une révision complète est recommandée."
+      };
+    });
+  }, [ots]);
+
+  return (
+    <div className="module">
+      <div className="module-header">
+        <div className="module-title-block"><div className="title">Recommandations & Fiabilité</div><div className="sub">Détection automatique des pannes récurrentes</div></div>
+      </div>
+
+      <div className="reco-grid" style={{ marginTop: 16 }}>
+        {autoRecos.map(r => (
+          <div key={r.id} className="reco-card prio-haute">
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <span className="badge danger">Alerte Récurrente</span>
+              <span className="mono" style={{ fontSize: 11 }}>{r.tag}</span>
+            </div>
+            <div style={{ fontWeight: 700, margin: "8px 0 4px" }}>{r.title}</div>
+            <div style={{ fontSize: 12.5, color: COLORS.muted }}>Machine : <b>{r.name}</b></div>
+            <p style={{ fontSize: 12, color: COLORS.text, marginTop: 6 }}>{r.desc}</p>
+            <button className="btn primary tiny" style={{ marginTop: 8 }} onClick={()=>onPlanOtFromReco(r)}>
+              <Icon name="calendar-plus" size={13} /> Créer l'OT de révision
+            </button>
+          </div>
+        ))}
+        {autoRecos.length === 0 && <div className="empty">Aucune alerte de panne récurrente actuellement. L'usine tourne bien !</div>}
+      </div>
+    </div>
+  );
+}
+
+// =====================================================================
+// 10) Module Carte de l'Usine CIMKO
+// =====================================================================
+function MapModule({ equipments, ots }) {
+  const ZONES = [
+    { code: "100", name: "Manutention MP (Concassage)" },
+    { code: "200", name: "Additifs & Charbon" },
+    { code: "300", name: "Farine Crue (Raw Meal)" },
+    { code: "400", name: "Clinker / Four" },
+    { code: "500", name: "Broyage Ciment" },
+    { code: "600", name: "Stockage & Expédition" },
+  ];
+  const [selected, setSelected] = useState(null);
+
+  return (
+    <div className="module">
+      <div className="module-header"><div className="module-title-block"><div className="title">Carte & Localisation des Lignes de Production</div><div className="sub">Cimenterie Kongo · Nyumba Ya Akiba</div></div></div>
+      <div className="map-flow" style={{ marginTop: 20 }}>
+        {ZONES.map((z, i) => {
+          const zoneEquips = equipments.filter(e => String(e.zoneId).replace("z","") === z.code);
+          const hasAlert = zoneEquips.some(e => ots.some(o => (o.equipmentTag===e.tag||o.tag===e.tag) && o.type==="urgent" && o.status!=="cloture"));
+          return (
+            <React.Fragment key={z.code}>
+              <div className={`flow-box ${hasAlert ? "alert" : ""}`} onClick={()=>setSelected({ ...z, list: zoneEquips })}>
+                <div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>Zone {z.code}</div>
+                <div style={{ fontWeight: 700, fontSize: 13, margin: "4px 0" }}>{z.name}</div>
+                <div style={{ fontSize: 11, color: COLORS.muted }}>{zoneEquips.length} machine(s)</div>
+                {hasAlert && <span className="badge danger" style={{ marginTop: 4 }}>Urgence active</span>}
+              </div>
+              {i < ZONES.length - 1 && <Icon name="chevron-right" size={18} style={{ color: "#93A2AF" }} />}
+            </React.Fragment>
+          );
+        })}
+      </div>
+
+      {selected && (
+        <Drawer eyebrow={`Zone ${selected.code}`} title={selected.name} onClose={()=>setSelected(null)}>
+          <div style={{ display:"flex", flexDirection:"column", gap:6, marginTop:10 }}>
+            {selected.list.map(e => (
+              <div key={e.id} style={{ background:"#F8FBFC", padding:"8px 12px", borderRadius:6, display:"flex", justifyContent:"space-between" }}>
+                <div><b>{e.name}</b> <div className="mono" style={{ fontSize:11, color:COLORS.subtle }}>{e.tag}</div></div>
+                <span className="badge muted">{e.criticality}</span>
+              </div>
+            ))}
+          </div>
+        </Drawer>
+      )}
+    </div>
+  );
+}
+
+// =====================================================================
+// 11) Module Dashboard (Calculs dynamiques)
 // =====================================================================
 function DashboardModule({ ots, equipments, lang }) {
   const totalOt = ots.length;
-  const byType = ["preventif","correctif","urgent"].map(k => ({ key:k, value: ots.filter(o=>o.type===k).length, color: k==="preventif"?COLORS.primaire:k==="correctif"?COLORS.warn:COLORS.danger, label: T[lang]["type_"+k] || k }));
-  const mtbf = byType.find(x => x.key==="preventif")?.value > 0 ? Math.round(700 / (byType.find(x=>x.key==="correctif")?.value + byType.find(x=>x.key==="urgent")?.value || 1)) : 420;
-  const mttr = 3.8;
-  const availability = totalOt > 0 ? (97.8 - (byType[2].value * 0.4)).toFixed(1) : 97.8;
-  const failureRate = totalOt > 0 ? ((byType[2].value + byType[1].value) / totalOt * 100).toFixed(1) : 4.2;
+  const preventif = ots.filter(o => o.type === "preventif").length;
+  const correctif = ots.filter(o => o.type === "correctif").length;
+  const urgent = ots.filter(o => o.type === "urgent").length;
+
+  const mtbf = preventif > 0 ? Math.round(700 / (correctif + urgent || 1)) : 420;
+  const availability = totalOt > 0 ? (97.8 - (urgent * 0.4)).toFixed(1) : 97.8;
+  const failureRate = totalOt > 0 ? (((urgent + correctif) / totalOt) * 100).toFixed(1) : 4.2;
 
   const months = ["Mars","Avril","Mai","Juin","Juil","Août"];
-  const trendData = months.map((m, i) => ({
-    m, mtbf: 380 + i*15, mttr: +(4.8 - i*0.2).toFixed(1)
-  }));
-
+  const trendData = months.map((m, i) => ({ m, mtbf: 380 + i*15, mttr: +(4.8 - i*0.2).toFixed(1) }));
   const paretoData = [
     { cause:"Défaut alignement moteur", count: 14 },
     { cause:"Usure roulements", count: 11 },
@@ -1647,17 +1437,12 @@ function DashboardModule({ ots, equipments, lang }) {
     { cause:"Défaut câblage", count: 5 },
   ];
   let cum = 0;
-  const paretoCum = paretoData.map(p => { cum += p.count; return { ...p, cumPct: Math.round(cum/37*100) }; });
-
-  const deptCompare = [
-    { dept:"Electrique", preventif: byType[0].value || 14, correctif: byType[1].value || 8, urgent: byType[2].value || 2 },
-    { dept:"Mécanique", preventif: 12, correctif: 6, urgent: 3 },
-  ];
+  const paretoCum = paretoData.map(p => { cum += p.count; return { ...p, cumPct: Math.round((cum / 37) * 100) }; });
 
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">{T[lang].m_dash}</div><div className="sub">Indicateurs de performance de maintenance</div></div>
+        <div className="module-title-block"><div className="title">Dashboard & KPIs Industriels</div><div className="sub">Indicateurs de performance de maintenance</div></div>
         <div className="module-stats">
           <div className="stat"><div className="stat-num">{totalOt}</div><div className="stat-label">OT total</div></div>
           <div className="stat"><div className="stat-num ok">{availability}%</div><div className="stat-label">Disponibilité</div></div>
@@ -1665,25 +1450,22 @@ function DashboardModule({ ots, equipments, lang }) {
       </div>
 
       <div className="kpi-grid" style={{ marginTop: 16 }}>
-        <KPI icon="activity" label="MTBF moyen" value={mtbf} unit="h" trend="+8.4%" good/>
-        <KPI icon="clock" label="MTTR moyen" value={mttr} unit="h" trend="-9.1%" good/>
-        <KPI icon="shield-check" label="Disponibilité" value={availability} unit="%" trend="+0.6%" good/>
-        <KPI icon="alert-triangle" label="Taux de panne" value={failureRate} unit="%" trend="-0.4%" good/>
-        <KPI icon="wrench" label="OT total" value={totalOt} unit="" />
-        <KPI icon="percent" label="Ratio préventif" value={Math.round((byType[0].value||1)/(totalOt||1)*100)} unit="%" />
+        <KPI icon="activity" label="MTBF moyen" value={mtbf} unit="h" />
+        <KPI icon="clock" label="MTTR moyen" value={3.8} unit="h" />
+        <KPI icon="shield-check" label="Disponibilité usine" value={availability} unit="%" />
+        <KPI icon="alert-triangle" label="Taux de panne" value={failureRate} unit="%" />
       </div>
 
       <div className="chart-grid-2">
         <div className="chart-card">
           <div className="chart-title">Évolution MTBF / MTTR</div>
-          <div className="chart-sub">Temps moyen entre pannes vs temps moyen de réparation</div>
-          <ResponsiveContainer width="100%" height={250}>
+          <ResponsiveContainer width="100%" height={240}>
             <LineChart data={trendData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F4" />
-              <XAxis dataKey="m" tick={{ fontSize:11, fill:"#93A2AF" }} />
-              <YAxis tick={{ fontSize:11, fill:"#93A2AF" }} />
-              <Tooltip contentStyle={{ borderRadius:8, border:"1px solid #E3E8EC", fontSize:12 }} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="m" />
+              <YAxis />
+              <Tooltip />
+              <Legend />
               <Line type="monotone" dataKey="mtbf" name="MTBF (h)" stroke={COLORS.primaire} strokeWidth={2.5} />
               <Line type="monotone" dataKey="mttr" name="MTTR (h)" stroke={COLORS.warn} strokeWidth={2.5} />
             </LineChart>
@@ -1691,394 +1473,157 @@ function DashboardModule({ ots, equipments, lang }) {
         </div>
 
         <div className="chart-card">
-          <div className="chart-title">Répartition des OT par type</div>
-          <ResponsiveContainer width="100%" height={250}>
-            <PieChart>
-              <Pie data={byType} dataKey="value" innerRadius={55} outerRadius={90} paddingAngle={3} label={({ percent }) => `${Math.round(percent*100)}%`}>
-                {byType.map((e,i) => <Cell key={i} fill={e.color} />)}
-              </Pie>
-              <Tooltip contentStyle={{ borderRadius:8, border:"1px solid #E3E8EC", fontSize:12 }} />
-            </PieChart>
+          <div className="chart-title">Répartition des OTs</div>
+          <ResponsiveContainer width="100%" height={240}>
+            <BarChart data={[{ name: "Préventif", total: preventif }, { name: "Correctif", total: correctif }, { name: "Urgent", total: urgent }]}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="name" />
+              <YAxis />
+              <Tooltip />
+              <Bar dataKey="total" fill="#175582" radius={[4, 4, 0, 0]} />
+            </BarChart>
           </ResponsiveContainer>
-          <div style={{ display:"flex", gap:12, justifyContent:"center", marginTop: 8 }}>
-            {byType.map(e => <div key={e.key} style={{ display:"flex", alignItems:"center", gap:6, fontSize: 12 }}><span className="dot" style={{ background:e.color }} />{e.label} · {e.value}</div>)}
-          </div>
         </div>
 
         <div className="chart-card" style={{ gridColumn: "1/-1" }}>
-          <div className="chart-title">Pareto des causes de panne (Règle 80 / 20)</div>
-          <div className="chart-sub">80% des pannes proviennent de 20% des causes racines</div>
-          <ResponsiveContainer width="100%" height={300}>
+          <div className="chart-title">Pareto des causes de panne (Règle 80/20)</div>
+          <ResponsiveContainer width="100%" height={260}>
             <ComposedChart data={paretoCum}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F4" />
-              <XAxis dataKey="cause" tick={{ fontSize: 11, fill: "#93A2AF" }} />
-              <YAxis yAxisId="left" tick={{ fontSize: 11, fill: "#93A2AF" }} />
-              <YAxis yAxisId="right" orientation="right" domain={[0,100]} tick={{ fontSize: 11, fill: "#93A2AF" }} />
-              <Tooltip contentStyle={{ borderRadius:8, border:"1px solid #E3E8EC", fontSize:12 }} />
-              <Bar yAxisId="left" dataKey="count" name="Occurrences" fill={COLORS.accent} radius={[4,4,0,0]} />
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="cause" />
+              <YAxis yAxisId="left" />
+              <YAxis yAxisId="right" orientation="right" domain={[0, 100]} />
+              <Tooltip />
+              <Bar yAxisId="left" dataKey="count" name="Occurrences" fill={COLORS.accent} radius={[4, 4, 0, 0]} />
               <Line yAxisId="right" type="monotone" dataKey="cumPct" name="% cumulé" stroke={COLORS.danger} strokeWidth={2.5} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-
-        <div className="chart-card">
-          <div className="chart-title">Comparaison par département</div>
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={deptCompare}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F4" />
-              <XAxis dataKey="dept" tick={{ fontSize:11, fill:"#93A2AF" }} />
-              <YAxis tick={{ fontSize:11, fill:"#93A2AF" }} />
-              <Tooltip contentStyle={{ borderRadius:8, border:"1px solid #E3E8EC", fontSize:12 }} />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Bar dataKey="preventif" stackId="a" fill={COLORS.primaire} name="Préventif" />
-              <Bar dataKey="correctif" stackId="a" fill={COLORS.warn} name="Correctif" />
-              <Bar dataKey="urgent" stackId="a" fill={COLORS.danger} name="Urgent" radius={[4,4,0,0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
       </div>
     </div>
   );
 }
 
-function KPI({ icon, label, value, unit, trend, good }) {
+function KPI({ icon, label, value, unit }) {
   return (
     <div className="kpi-card">
       <div className="kpi-icon"><Icon name={icon} size={18} /></div>
-      <div style={{ flex:1 }}>
-        <div className="kpi-val">{value}<span className="kpi-unit">{unit}</span></div>
-        <div className="kpi-lbl">{label}</div>
-      </div>
-      {trend && (
-        <span className="badge" style={{ background: good?COLORS.ok+"22":COLORS.danger+"22", color: good?COLORS.ok:COLORS.danger }}>
-          <Icon name={good?"trending-up":"trending-down"} size={11} /> {trend}
-        </span>
-      )}
+      <div><div className="kpi-val">{value}<span style={{ fontSize:13, color:"#93A2AF" }}>{unit}</span></div><div style={{ fontSize:11.5, color:"#5B6B7A" }}>{label}</div></div>
     </div>
   );
 }
 
 // =====================================================================
-// Module : Recommandations
+// 12) Sécurité & Navigation racine
 // =====================================================================
-function RecommendationsModule({ ots, lang }) {
-  return (
-    <div className="module">
-      <div className="module-header"><div className="module-title-block"><div className="title">{T[lang].m_reco}</div><div className="sub">Recommandations automatiques</div></div></div>
-      <div style={{ marginTop: 16, background: "#FBF3F2", border: "1px solid #C0392B", borderRadius: 10, padding: 16 }}>
-        <div style={{ fontWeight: 700, color: COLORS.danger, display: "flex", alignItems: "center", gap: 6 }}>
-          <Icon name="alert-triangle" size={16} /> Panne récurrente détectée sur Gypsum Crusher (212.HC100M01)
-        </div>
-        <div style={{ fontSize: 13, color: COLORS.text, marginTop: 6 }}>
-          Plus de 3 pannes enregistrées récemment. Une révision complète des roulements et du graissage est préconisée.
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// =====================================================================
-// Module : Carte / Localisation
-// =====================================================================
-function MapModule({ equipments, ots, lang, setLang }) {
-  const ZONES = [
-    { code: "100", name: "Manutention MP" },
-    { code: "200", name: "Additifs & Charbon" },
-    { code: "300", name: "Farine Crue" },
-    { code: "400", name: "Clinker / Four" },
-    { code: "500", name: "Broyage Ciment" },
-    { code: "600", name: "Expédition" },
-  ];
-
-  return (
-    <div className="module">
-      <div className="module-header"><div className="module-title-block"><div className="title">{T[lang].m_map}</div><div className="sub">Flux de production continu</div></div></div>
-      <div className="map-flow" style={{ marginTop: 20 }}>
-        {ZONES.map((z, i) => (
-          <React.Fragment key={z.code}>
-            <div className="flow-box">
-              <div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>Zone {z.code}</div>
-              <div style={{ fontWeight: 700, fontSize: 13, margin: "4px 0" }}>{z.name}</div>
-              <div style={{ fontSize: 11, color: COLORS.muted }}>{equipments.filter(e=>e.zoneId===`z${z.code}`).length} équipements</div>
-            </div>
-            {i < ZONES.length - 1 && <Icon name="chevron-right" size={18} style={{ color: "#93A2AF" }} />}
-          </React.Fragment>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// =====================================================================
-// Notifications & Sécurité Compte
-// =====================================================================
-function NavBell({ onOpen, unread }) {
-  return (
-    <button className="icon-btn" onClick={onOpen} title="Notifications"
-      style={{ position: "relative", background: "rgba(255,255,255,0.12)", color: "white" }}>
-      <Icon name="bell" size={14} />
-      {unread > 0 && (
-        <span style={{
-          position: "absolute", top: -3, right: -3, minWidth: 15, height: 15, borderRadius: 999,
-          background: "#C0392B", color: "white", fontSize: 9, fontWeight: 800,
-          display: "flex", alignItems: "center", justifyContent: "center", padding: "0 3px",
-        }}>{unread > 9 ? "9+" : unread}</span>
-      )}
-    </button>
-  );
-}
-
-function NotificationsPanel({ items, onClose, onReadAll }) {
-  return (
-    <Drawer eyebrow="Centre de notifications" title={`${items.filter(i => !i.read).length} non lue(s)`} subtitle="Alertes OT, stock et planning" onClose={onClose}
-      footer={<button className="btn secondary" onClick={onReadAll}><Icon name="check-check" size={13} /> Tout marquer comme lu</button>}>
-      {items.length === 0 && <div className="empty"><Icon name="bell-off" size={26} />Aucune notification.</div>}
-      {items.map(n => (
-        <div key={n.id} style={{
-          padding: "10px 12px", borderRadius: 8, marginBottom: 8,
-          background: n.read ? "#F7F9FA" : (n.level === "danger" ? "#FBE9E7" : "#EAF6FB"),
-          border: `1px solid ${n.read ? "#EEF2F4" : n.level === "danger" ? "#F3C9C3" : "#C9E7F3"}`,
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700 }}>
-            <Icon name={n.level === "danger" ? "alert-octagon" : "info"} size={13} />
-            {n.title}
-          </div>
-          {n.body && <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 3 }}>{n.body}</div>}
-          <div className="mono" style={{ fontSize: 10.5, color: COLORS.subtle, marginTop: 4 }}>{String(n.createdAt).replace("T", " ").slice(0, 16)}</div>
-        </div>
-      ))}
-    </Drawer>
-  );
-}
-
-function AccountModule({ user, lang, onUserUpdate, showToast }) {
+function AccountModule({ user, showToast }) {
   const [currentPassword, setCurrent] = useState("");
   const [newPassword, setNew] = useState("");
   const [confirmPwd, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sessions, setSessions] = useState([]);
-  const [audit, setAudit] = useState(null);
-
-  useEffect(() => {
-    Api.get("/api/auth/sessions").then(setSessions).catch(() => setSessions([]));
-    if (user.role === "gestionnaire") {
-      Api.get("/api/stats/audit?limit=40").then(setAudit).catch(() => setAudit(null));
-    }
-  }, []);
 
   async function changePassword(e) {
     e.preventDefault();
     if (newPassword !== confirmPwd) return showToast("Les deux mots de passe ne correspondent pas.", "error");
     setBusy(true);
     try {
-      await Api.post("/api/auth/change-password", {
-        currentPassword,
-        oldPassword: currentPassword,
-        newPassword
-      });
+      await Api.post("/api/auth/change-password", { currentPassword, oldPassword: currentPassword, newPassword });
       setCurrent(""); setNew(""); setConfirm("");
       showToast("Mot de passe mis à jour avec succès !");
     } catch (ex) { showToast(ex.message, "error"); }
     finally { setBusy(false); }
   }
 
-  async function closeSession(id) {
-    try {
-      await Api.del("/api/auth/sessions/" + id);
-      setSessions(sessions.filter(s => s.id !== id));
-      showToast("Session révoquée.");
-    } catch (ex) { showToast(ex.message, "error"); }
-  }
-
   return (
     <div className="module">
-      <div className="module-header">
-        <div className="module-title-block">
-          <div className="title">Mon compte & sécurité</div>
-          <div className="sub">{user.nom} · {ROLE_META[user.role]?.[lang] || user.role} · {user.dept || "global"}</div>
-        </div>
+      <div className="module-header"><div className="module-title-block"><div className="title">Sécurité du Compte</div><div className="sub">{user.nom} ({user.matricule})</div></div></div>
+      <div style={{ background: "white", padding: 22, borderRadius: 14, border: "1px solid #E3E8EC", maxWidth: 450, marginTop: 16 }}>
+        <h3 style={{ margin: "0 0 12px", fontSize: 15 }}>Changer mon mot de passe</h3>
+        <form onSubmit={changePassword}>
+          <div className="field"><span>Mot de passe actuel</span><input type="password" value={currentPassword} onChange={e => setCurrent(e.target.value)} required /></div>
+          <div className="field" style={{ marginTop: 10 }}><span>Nouveau mot de passe</span><input type="password" value={newPassword} onChange={e => setNew(e.target.value)} required /></div>
+          <div className="field" style={{ marginTop: 10 }}><span>Confirmation</span><input type="password" value={confirmPwd} onChange={e => setConfirm(e.target.value)} required /></div>
+          <button className="btn primary" disabled={busy} style={{ marginTop: 14 }}>{busy ? "…" : "Mettre à jour"}</button>
+        </form>
       </div>
-
-      <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-        <div className="card" style={{ padding: 18 }}>
-          <h3 style={{ margin: "0 0 4px", fontSize: 14 }}>Changer le mot de passe</h3>
-          <p style={{ fontSize: 12, color: COLORS.muted, margin: "0 0 12px" }}>
-            Au moins 4 caractères simples.
-          </p>
-          <form onSubmit={changePassword}>
-            <div className="field"><span>Mot de passe actuel</span>
-              <input type="password" value={currentPassword} onChange={e => setCurrent(e.target.value)} required />
-            </div>
-            <div className="field"><span>Nouveau mot de passe</span>
-              <input type="password" value={newPassword} onChange={e => setNew(e.target.value)} required />
-            </div>
-            <div className="field"><span>Confirmation</span>
-              <input type="password" value={confirmPwd} onChange={e => setConfirm(e.target.value)} required />
-            </div>
-            <button className="btn primary" disabled={busy} style={{ marginTop: 10 }}>{busy ? "…" : "Mettre à jour"}</button>
-          </form>
-        </div>
-
-        <div className="card" style={{ padding: 18 }}>
-          <h3 style={{ margin: "0 0 4px", fontSize: 14 }}>Sessions actives</h3>
-          <p style={{ fontSize: 12, color: COLORS.muted, margin: "0 0 12px" }}>Appareils connectés à votre compte.</p>
-          {sessions.length === 0 && <div style={{ fontSize: 12.5, color: COLORS.subtle }}>Aucune session listée.</div>}
-          {sessions.map(s => (
-            <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderBottom: "1px solid " + COLORS.borderLight }}>
-              <Icon name="monitor" size={14} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {String(s.userAgent || "Client API").slice(0, 46)}
-                </div>
-                <div className="mono" style={{ fontSize: 10.5, color: COLORS.subtle }}>
-                  {s.ip || "—"} · expire {String(s.expiresAt).slice(0, 10)}
-                </div>
-              </div>
-              <button className="icon-btn" title="Révoquer" onClick={() => closeSession(s.id)}><Icon name="x" size={13} /></button>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {audit && (
-        <div className="card" style={{ padding: 18, marginTop: 16 }}>
-          <h3 style={{ margin: "0 0 10px", fontSize: 14 }}>Journal d'audit (40 dernières actions)</h3>
-          <div className="table-wrap" style={{ maxHeight: 380, overflowY: "auto" }}>
-            <table>
-              <thead><tr><th>Horodatage</th><th>Acteur</th><th>Action</th><th>Entité</th><th>Détail</th></tr></thead>
-              <tbody>
-                {audit.map(a => (
-                  <tr key={a.id}>
-                    <td className="mono" style={{ fontSize: 11 }}>{String(a.ts).replace("T", " ").slice(0, 19)}</td>
-                    <td style={{ fontSize: 12 }}>{a.actor}</td>
-                    <td><span className="badge" style={{ background: "#EAF6FB", color: COLORS.primaire }}>{a.action}</span></td>
-                    <td style={{ fontSize: 11.5 }}>{a.entity}</td>
-                    <td style={{ fontSize: 11.5, color: COLORS.muted }}>{String(a.detail || "").slice(0, 70)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
-// =====================================================================
-// Application principale (Navigation, Notifications et Redirection Sécurité corrigée)
-// =====================================================================
 function App() {
-  const [lang, setLang] = useState(() => (typeof navigator !== "undefined" && navigator.language?.startsWith("en") ? "en" : "fr"));
+  const [lang, setLang] = useState("fr");
   const [user, setUser] = useState(null);
   const [booted, setBooted] = useState(false);
+  const [tab, setTab] = useState(null);
   const [users, setUsers] = useState([]);
   const [equipments, setEquipments] = useState([]);
   const [ots, setOts] = useState([]);
-  const [tab, setTab] = useState(null);
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [notifs, setNotifs] = useState({ unread: 0, items: [] });
+  const [parts, setParts] = useState([]);
   const [toast, setToast] = useState(null);
-  const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 2600); };
+  const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 3000); };
 
   useEffect(() => {
     Api.onAuthLost = () => { setUser(null); setTab(null); };
-    (async () => {
-      const resumed = await Api.refresh();
-      if (resumed?.user) setUser(resumed.user);
+    Api.refresh().then(res => {
+      if (res?.user) setUser(res.user);
       setBooted(true);
-    })();
+    }).catch(() => setBooted(true));
   }, []);
 
   useEffect(() => {
-    if (!user) { setUsers([]); setEquipments([]); setOts([]); return; }
-    let alive = true;
-    (async () => {
-      try {
-        const jobs = [Api.get("/api/directory")];
-        jobs.push(user.allowedModules?.includes("equip") || user.allowedModules?.includes("ot") ? Api.get("/api/equipments") : Promise.resolve([]));
-        jobs.push(user.allowedModules?.includes("ot") ? Api.get("/api/ots") : Promise.resolve([]));
-        const [dir, eq, list] = await Promise.all(jobs);
-        if (!alive) return;
-        setUsers(dir); setEquipments(eq); setOts(list);
-      } catch (e) { showToast(e.message, "error"); }
-    })();
-    loadNotifications();
-    const timer = setInterval(loadNotifications, 60_000);
-    return () => { alive = false; clearInterval(timer); };
+    if (user) {
+      Promise.all([
+        Api.get("/api/directory").catch(()=>[]),
+        Api.get("/api/equipments").catch(()=>[]),
+        Api.get("/api/ots").catch(()=>[]),
+        Api.get("/api/parts").catch(()=>[])
+      ]).then(([dir, eq, list, pts]) => {
+        setUsers(dir); setEquipments(eq); setOts(list); setParts(pts);
+      });
+    }
   }, [user?.id]);
 
-  function loadNotifications() {
-    Api.get("/api/notifications?limit=20")
-      .then(setNotifs)
-      .catch(() => { });
-  }
+  if (!booted) return <div style={{ padding: 40, textAlign: "center" }}>Chargement GMAO CIMKO…</div>;
+  if (!user) return <AuthScreen onLogin={u => { setUser(u); setTab((u.allowedModules || [])[0] || "dash"); }} />;
 
-  async function handleLogout() {
-    await Api.logout();
-    setUser(null); setTab(null); setNotifs({ unread: 0, items: [] });
-  }
+  const allowed = user.allowedModules || ["dash", "ot", "equip", "hist", "map"];
 
-  function handleLogin(u) {
-    setUser(u);
-    setTab((u.allowedModules || [])[0] || null);
-  }
-
-  if (!booted) {
-    return (
-      <div className="auth-bg">
-        <style>{globalCSS}</style>
-        <div style={{ color: "white", fontFamily: "Inter", fontSize: 13, letterSpacing: "0.08em" }}>GMAO CIMKO — chargement…</div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <>
-        <style>{globalCSS}</style>
-        <AuthScreen lang={lang} setLang={setLang} onLogin={handleLogin} />
-      </>
-    );
-  }
-
-  const role = ROLE_META[user.role] || { fr: user.role, en: user.role };
-  const allowed = user.allowedModules || [];
   const NAV = [
-    { id: "dash",   label: "Dashboard",        icon: "activity" },
-    { id: "ot",     label: "Interventions",    icon: "clipboard-list" },
-    { id: "plan",   label: "Planning",         icon: "calendar" },
-    { id: "equip",  label: "Équipements",      icon: "package" },
-    { id: "load",   label: "Charge",           icon: "users" },
-    { id: "stock",  label: "Stock",            icon: "boxes" },
-    { id: "prov",   label: "Prestataires",     icon: "truck" },
-    { id: "report", label: "Rapports",         icon: "file-text" },
-    { id: "hist",   label: "Historique",       icon: "history" },
-    { id: "reco",   label: "Recommandations",  icon: "lightbulb" },
-    { id: "map",    label: "Carte",            icon: "map-pin" },
-    { id: "admin",  label: "Administration",   icon: "users-cog" },
+    { id: "dash",   label: "Dashboard",       icon: "activity" },
+    { id: "ot",     label: "Interventions",   icon: "clipboard-list" },
+    { id: "plan",   label: "Planning",        icon: "calendar" },
+    { id: "equip",  label: "Équipements",     icon: "package" },
+    { id: "stock",  label: "Stock",           icon: "boxes" },
+    { id: "prov",   label: "Prestataires",    icon: "truck" },
+    { id: "report", label: "Rapports",        icon: "file-text" },
+    { id: "hist",   label: "Historique",      icon: "history" },
+    { id: "reco",   label: "Recommandations", icon: "lightbulb" },
+    { id: "map",    label: "Carte",           icon: "map-pin" },
+    { id: "admin",  label: "Administration",  icon: "users-cog" },
   ];
 
   const visibleNav = NAV.filter(n => allowed.includes(n.id));
-  // Correction : L'onglet "account" (Sécurité) est TOUJOURS autorisé pour tout le monde
   const activeId = (tab === "account" || allowed.includes(tab)) ? tab : (visibleNav[0]?.id || "dash");
+
+  function planOtFromReco(reco) {
+    setTab("ot");
+  }
 
   function renderActive() {
     switch (activeId) {
-      case "admin":  return <AdminModule user={user} lang={lang} setLang={setLang} showToast={showToast} />;
-      case "equip":  return <EquipmentModule equipments={equipments} lang={lang} setLang={setLang} />;
-      case "ot":     return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} user={user} lang={lang} setLang={setLang} />;
-      case "plan":   return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} users={users} lang={lang} setLang={setLang} />;
-      case "load":   return <WorkloadModule ots={ots} users={users} lang={lang} setLang={setLang} sessionUser={user} />;
-      case "stock":  return <StockModule user={user} lang={lang} />;
-      case "prov":   return <ProvidersModule user={user} lang={lang} />;
-      case "report": return <ReportsModule ots={ots} users={users} lang={lang} user={user} />;
-      case "hist":   return <HistoryModule ots={ots} equipments={equipments} users={users} lang={lang} user={user} />;
-      case "dash":   return <DashboardModule ots={ots} equipments={equipments} lang={lang} />;
-      case "reco":   return <RecommendationsModule ots={ots} lang={lang} />;
-      case "map":    return <MapModule equipments={equipments} ots={ots} lang={lang} setLang={setLang} />;
-      case "account":return <AccountModule user={user} lang={lang} onUserUpdate={setUser} showToast={showToast} />;
-      default:       return <DashboardModule ots={ots} equipments={equipments} lang={lang} />;
+      case "admin":   return <AdminModule user={user} lang={lang} showToast={showToast} />;
+      case "ot":      return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} parts={parts} setParts={setParts} showToast={showToast} />;
+      case "plan":    return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} showToast={showToast} />;
+      case "equip":   return <EquipmentModule equipments={equipments} />;
+      case "stock":   return <StockModule parts={parts} setParts={setParts} showToast={showToast} />;
+      case "prov":    return <ProvidersModule ots={ots} showToast={showToast} />;
+      case "report":  return <ReportsModule ots={ots} />;
+      case "hist":    return <HistoryModule equipments={equipments} ots={ots} />;
+      case "reco":    return <RecommendationsModule ots={ots} onPlanOtFromReco={planOtFromReco} />;
+      case "map":     return <MapModule equipments={equipments} ots={ots} />;
+      case "dash":    return <DashboardModule ots={ots} equipments={equipments} lang={lang} />;
+      case "account": return <AccountModule user={user} showToast={showToast} />;
+      default:        return <DashboardModule ots={ots} equipments={equipments} lang={lang} />;
     }
   }
 
@@ -2091,41 +1636,63 @@ function App() {
           <Icon name="layout-grid" size={16} />
           <span className="nav-brand-title">GMAO CIMKO</span>
         </div>
+
         {visibleNav.map(item => (
           <button key={item.id} className={`nav-btn ${activeId === item.id ? "active" : ""}`} onClick={() => setTab(item.id)}>
             <Icon name={item.icon} size={13} /> {item.label}
           </button>
         ))}
+
         <button className={`nav-btn ${activeId === "account" ? "active" : ""}`} onClick={() => setTab("account")} title="Mon compte">
           <Icon name="shield-check" size={13} /> Sécurité
         </button>
+
         <div className="nav-user">
           <div className="nav-user-info">
             <div className="nav-user-name">{user.nom}</div>
-            <div className="nav-user-role">{role[lang]} · {user.dept || "global"}</div>
+            <div className="nav-user-role">{ROLE_META[user.role]?.fr || user.role}</div>
           </div>
-          <NavBell unread={notifs.unread} onOpen={() => { setNotifOpen(true); loadNotifications(); }} />
-          <button className="icon-btn" onClick={handleLogout} style={{ background: "rgba(255,255,255,0.12)", color: "white" }} title="Se déconnecter">
+          <button className="icon-btn" onClick={() => Api.logout().then(() => setUser(null))} style={{ background: "rgba(255,255,255,0.12)", color: "white" }} title="Déconnexion">
             <Icon name="log-out" size={14} />
           </button>
-          <div className="nav-lang">
-            <button className={lang === "fr" ? "active" : ""} onClick={() => setLang("fr")}>FR</button>
-            <button className={lang === "en" ? "active" : ""} onClick={() => setLang("en")}>EN</button>
-          </div>
         </div>
       </nav>
-      {notifOpen && (
-        <NotificationsPanel
-          items={notifs.items}
-          onClose={() => setNotifOpen(false)}
-          onReadAll={async () => { await Api.post("/api/notifications/read-all").catch(() => null); loadNotifications(); }}
-        />
-      )}
+
       <div>{renderActive()}</div>
+    </div>
+  );
+}
+
+function EquipmentModule({ equipments }) {
+  const [q, setQ] = useState("");
+  const filtered = equipments.filter(e => (e.tag + " " + e.name).toLowerCase().includes(q.toLowerCase()));
+
+  return (
+    <div className="module">
+      <div className="module-header">
+        <div className="module-title-block"><div className="title">Parc Équipements de l'Usine</div><div className="sub">{equipments.length} machines inventoriées</div></div>
+      </div>
+      <div className="toolbar">
+        <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher par tag ou machine…" value={q} onChange={e=>setQ(e.target.value)} /></div>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Tag</th><th>Désignation</th><th>Zone</th><th>Criticité</th></tr></thead>
+          <tbody>
+            {filtered.map(e => (
+              <tr key={e.id}>
+                <td className="mono" style={{ fontWeight: 600, color: COLORS.primaire }}>{e.tag}</td>
+                <td>{e.name}</td>
+                <td>Zone {String(e.zoneId).replace("z","")}</td>
+                <td><span className="badge" style={{ background: e.criticality==="critique"?"#FBE9E7":"#EEF2F4", color: e.criticality==="critique"?COLORS.danger:"inherit" }}>{e.criticality}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(<App />);
-
