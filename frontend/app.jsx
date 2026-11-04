@@ -6,6 +6,37 @@
 
 const { useState, useEffect, useMemo, useRef } = React;
 
+// Convertisseur sécurisé : garantit qu'une donnée est toujours un tableau
+const toArr = (v, key) => {
+  if (Array.isArray(v)) return v;
+  if (key && Array.isArray(v?.[key])) return v[key];
+  if (Array.isArray(v?.data)) return v.data;
+  if (Array.isArray(v?.items)) return v.items;
+  if (Array.isArray(v?.list)) return v.list;
+  return [];
+};
+
+class ErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { hasError: false, error: null }; }
+  static getDerivedStateFromError(error) { return { hasError: true, error }; }
+  componentDidCatch(error, info) { console.error("Erreur GMAO :", error, info); }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ padding: 40, maxWidth: 600, margin: "40px auto", background: "white", borderRadius: 14, boxShadow: "0 10px 30px rgba(0,0,0,0.15)", border: "1px solid #E3E8EC" }}>
+          <h2 style={{ color: "#C0392B", marginTop: 0 }}>Incident d'affichage</h2>
+          <p style={{ color: "#5B6B7A" }}>Une anomalie est survenue lors du rendu de la page :</p>
+          <pre style={{ background: "#FBE9E7", padding: 12, borderRadius: 8, fontSize: 12, overflowX: "auto" }}>{String(this.state.error)}</pre>
+          <button className="btn primary" onClick={() => window.location.reload()} style={{ marginTop: 14 }}>
+            Recharger la GMAO
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const Api = {
   base: "",
   accessToken: null,
@@ -126,7 +157,6 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
 .barlow { font-family: 'Barlow', sans-serif; font-weight: 700; letter-spacing: 0.01em; }
 .app { min-height: 100vh; }
 
-/* Page de connexion */
 .auth-bg {
   min-height: 100vh;
   background: linear-gradient(135deg, rgba(14, 58, 92, 0.88) 0%, rgba(23, 85, 130, 0.82) 60%, rgba(15, 108, 151, 0.85) 130%),
@@ -144,17 +174,8 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
   max-width: 440px;
   box-shadow: 0 24px 60px rgba(0,0,0,0.35);
 }
-.auth-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-.auth-logo-img {
-  height: 48px;
-  max-width: 130px;
-  object-fit: contain;
-}
+.auth-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.auth-logo-img { height: 48px; max-width: 130px; object-fit: contain; }
 .auth-title { font-family: 'Barlow', sans-serif; font-weight: 800; font-size: 18px; color: #0E3A5C; }
 .auth-sub { font-size: 11.5px; color: #5B6B7A; margin-top: 1px; }
 .auth-error { display: flex; align-items: center; gap: 8px; background: #FBE9E7; color: #C0392B; font-size: 12.5px; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 500; }
@@ -164,7 +185,6 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
 .auth-submit:hover { background: #0E3A5C; }
 .auth-note { font-size: 11px; color: #93A2AF; text-align: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid #EEF2F4; line-height: 1.5; }
 
-/* Navigation */
 .nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: linear-gradient(120deg, #0a2d47 0%, #0E3A5C 100%); padding: 8px 20px; position: sticky; top: 0; z-index: 100; border-bottom: 1px solid rgba(255,255,255,0.13); }
 .nav-brand { display: flex; align-items: center; gap: 10px; margin-right: 8px; color: white; }
 .nav-brand-logo { height: 26px; background: white; padding: 2px 6px; border-radius: 6px; object-fit: contain; }
@@ -180,7 +200,6 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
 .nav-lang button { border: none; background: transparent; color: #CFE6F3; padding: 4px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
 .nav-lang button.active { background: white; color: #175582; }
 
-/* Modules */
 .module { padding: 22px 28px; }
 .module-header { background: linear-gradient(120deg, #0E3A5C 0%, #175582 65%, #0F6C97 130%); border-radius: 14px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; color: white; flex-wrap: wrap; gap: 10px; }
 .module-title-block .title { font-family: 'Barlow'; font-weight: 800; font-size: 16px; }
@@ -192,18 +211,13 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
 .module-stats .stat-num.danger { color: #FF8A7A; }
 .module-stats .stat-num.ok { color: #B9F0D2; }
 .module-stats .stat-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #a9d2e6; }
-.layout-2 { display: grid; grid-template-columns: 220px 1fr; gap: 20px; margin-top: 18px; align-items: start; }
-.side { background: white; border: 1px solid ${COLORS.border}; border-radius: 14px; padding: 16px; }
-.side-heading { font-family: 'Barlow'; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11.5px; color: #7C8A97; margin: 4px 0 14px; font-weight: 700; }
-.side-sub { font-size: 10.5px; color: #93A2AF; margin: 14px 0 8px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
-.filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.filter-pills.col { flex-direction: column; }
-.filter-pill { font-size: 12px; font-weight: 500; padding: 8px 11px; border-radius: 8px; border: 1px solid ${COLORS.border}; background: #F8FBFC; color: #5B6B7A; cursor: pointer; }
-.filter-pill.is-active { background: #175582; color: white; border-color: #175582; }
-.filter-pill.danger.is-active { background: #C0392B; border-color: #C0392B; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; margin-top: 14px; }
 .toolbar .search { display: flex; align-items: center; gap: 8px; background: white; border: 1px solid ${COLORS.border}; border-radius: 8px; padding: 8px 12px; flex: 1; min-width: 200px; color: #93A2AF; }
 .toolbar .search input { background: none; border: none; outline: none; color: #1B2A38; font-size: 13.5px; width: 100%; }
+.filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-pill { font-size: 12px; font-weight: 500; padding: 8px 11px; border-radius: 8px; border: 1px solid ${COLORS.border}; background: #F8FBFC; color: #5B6B7A; cursor: pointer; }
+.filter-pill.is-active { background: #175582; color: white; border-color: #175582; }
+.filter-pill.danger.is-active { background: #C0392B; border-color: #C0392B; }
 .btn { display: flex; align-items: center; gap: 6px; border: none; padding: 9px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .btn.primary { background: #175582; color: white; }
 .btn.primary:hover { background: #0E3A5C; }
@@ -243,7 +257,7 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .chart-card { background: white; border: 1px solid ${COLORS.border}; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
 .chart-title { font-family: 'Barlow'; font-weight: 700; font-size: 14px; color: #0E3A5C; margin-bottom: 4px; }
 .chart-grid-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
-@media(max-width: 980px){ .chart-grid-2{ grid-template-columns: 1fr; } .layout-2 { grid-template-columns: 1fr; } }
+@media(max-width: 980px){ .chart-grid-2{ grid-template-columns: 1fr; } }
 .card-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .zone-card { background: white; border: 1px solid ${COLORS.border}; border-radius: 12px; padding: 16px; cursor: pointer; }
 .map-flow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
@@ -404,7 +418,7 @@ function AuthScreen({ onLogin }) {
 }
 
 // =====================================================================
-// 2) Module Administration
+// 2) Module Administration (Anti-crash garanti)
 // =====================================================================
 function AdminModule({ user, showToast }) {
   const [q, setQ] = useState("");
@@ -414,11 +428,15 @@ function AdminModule({ user, showToast }) {
   const [users, setUsers] = useState([]);
 
   useEffect(() => {
-    Api.get("/api/users").then(setUsers).catch(e => showToast(e.message, "error"));
+    Api.get("/api/users")
+      .then(res => setUsers(toArr(res, "users")))
+      .catch(e => showToast(e.message, "error"));
   }, []);
 
-  const filtered = users.filter(u => {
-    const okQ = (u.nom + " " + u.matricule + " " + u.email).toLowerCase().includes(q.toLowerCase());
+  const safeUsers = toArr(users);
+  const filtered = safeUsers.filter(u => {
+    if (!u) return false;
+    const okQ = ((u.nom || "") + " " + (u.matricule || "") + " " + (u.email || "")).toLowerCase().includes(q.toLowerCase());
     const okD = deptF === "all" || u.dept === deptF || (deptF === "_global" && !u.dept);
     return okQ && okD;
   });
@@ -435,12 +453,12 @@ function AdminModule({ user, showToast }) {
           actif: true, password: chosenPwd
         });
         const finalPwd = u.temporaryPassword || chosenPwd;
-        setUsers([...users, { ...u, actif: true }]);
+        setUsers([...safeUsers, { ...u, actif: true }]);
         setForm(null);
         setCreatedSummary({ nom: form.nom, matricule: form.matricule, email: form.email, password: finalPwd });
       } else {
         const u = await Api.put("/api/users/" + form.id, { ...form, dept: form.role === "gestionnaire" ? null : form.dept });
-        setUsers(users.map(x => x.id === u.id ? u : x));
+        setUsers(safeUsers.map(x => x.id === u.id ? u : x));
         showToast("Compte mis à jour !");
         setForm(null);
       }
@@ -451,21 +469,21 @@ function AdminModule({ user, showToast }) {
     if (!confirm(`Supprimer définitivement le compte de ${u.nom} (${u.matricule}) ?`)) return;
     try {
       await Api.del("/api/users/" + u.id);
-      setUsers(users.filter(x => x.id !== u.id));
+      setUsers(safeUsers.filter(x => x.id !== u.id));
       showToast("Compte supprimé !");
     } catch (e) { alert("Erreur : " + e.message); }
   }
 
   async function toggleActif(u) {
     const updated = await Api.put("/api/users/" + u.id, { ...u, actif: !u.actif });
-    setUsers(users.map(x => x.id === u.id ? updated : x));
+    setUsers(safeUsers.map(x => x.id === u.id ? updated : x));
   }
 
   return (
     <div className="module">
       <div className="module-header">
         <div className="module-title-block"><div className="title">Administration & Rôles</div><div className="sub">Gestion des accès agents et techniciens</div></div>
-        <div className="module-stats"><div className="stat"><div className="stat-num">{users.length}</div><div className="stat-label">comptes</div></div><div className="stat"><div className="stat-num ok">{users.filter(u=>u.actif).length}</div><div className="stat-label">actifs</div></div></div>
+        <div className="module-stats"><div className="stat"><div className="stat-num">{safeUsers.length}</div><div className="stat-label">comptes</div></div><div className="stat"><div className="stat-num ok">{safeUsers.filter(u=>u?.actif).length}</div><div className="stat-label">actifs</div></div></div>
       </div>
 
       <div className="toolbar">
@@ -566,12 +584,14 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, showToast }
   const [detail, setDetail] = useState(null);
   const [form, setForm] = useState(null);
 
-  const filtered = useMemo(() => ots.filter(o => {
-    const okQ = (o.number + " " + (o.equipmentTag||"") + " " + (o.equipmentName||"")).toLowerCase().includes(q.toLowerCase());
+  const safeOts = toArr(ots);
+  const filtered = useMemo(() => safeOts.filter(o => {
+    if (!o) return false;
+    const okQ = ((o.number || "") + " " + (o.equipmentTag||"") + " " + (o.equipmentName||"")).toLowerCase().includes(q.toLowerCase());
     const okS = statusF === "all" || o.status === statusF;
     const okT = typeF === "all" || o.type === typeF;
     return okQ && okS && okT;
-  }), [ots, q, statusF, typeF]);
+  }), [safeOts, q, statusF, typeF]);
 
   function nextStatus(s) { 
     return { cree:"planifie", planifie:"en_cours", en_cours:"attente_pieces", attente_pieces:"termine", termine:"cloture" }[s] || s; 
@@ -581,7 +601,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, showToast }
     const ns = nextStatus(ot.status);
     try {
       const updated = await Api.put("/api/ots/" + ot.id, { ...ot, status: ns });
-      setOts(ots.map(o => o.id === ot.id ? updated : o));
+      setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
       showToast("Statut avancé : " + ns);
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
@@ -590,7 +610,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, showToast }
   async function saveRca(ot, rca) {
     try {
       const updated = await Api.put("/api/ots/" + ot.id, { ...ot, rca, status: "termine" });
-      setOts(ots.map(o => o.id === ot.id ? updated : o));
+      setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
       showToast("Rapport d'intervention enregistré !");
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
@@ -599,7 +619,8 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, showToast }
   async function consumePart(ot, partId, qty) {
     try {
       await Api.post("/api/ots/" + ot.id + "/consume-part", { partId, qty: Number(qty || 1) });
-      setParts(parts.map(p => p.id === partId ? { ...p, qty: Math.max(0, p.qty - Number(qty || 1)) } : p));
+      const safeParts = toArr(parts);
+      setParts(safeParts.map(p => p.id === partId ? { ...p, qty: Math.max(0, p.qty - Number(qty || 1)) } : p));
       showToast("Pièce consommée et stock déduit avec succès !");
     } catch (e) {
       alert("Impossible de consommer la pièce : " + e.message);
@@ -619,7 +640,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, showToast }
         tasks: [], partsUsed: [], rca: null
       };
       const o = await Api.post("/api/ots", payload);
-      setOts([o, ...ots]);
+      setOts([o, ...safeOts]);
       showToast("OT créé avec succès : " + o.number);
       setForm(null);
     } catch (e) { alert("Erreur lors de la création de l'OT : " + e.message); }
@@ -630,12 +651,12 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, showToast }
       <div className="module-header">
         <div className="module-title-block">
           <div className="title">Interventions & Ordres de Travail (OT)</div>
-          <div className="sub">{ots.length} interventions enregistrées</div>
+          <div className="sub">{safeOts.length} interventions enregistrées</div>
         </div>
         <div className="module-stats">
-          <div className="stat"><div className="stat-num">{ots.length}</div><div className="stat-label">total</div></div>
-          <div className="stat"><div className="stat-num warn">{ots.filter(o => o.status==="cree"||o.status==="planifie").length}</div><div className="stat-label">à traiter</div></div>
-          <div className="stat"><div className="stat-num ok">{ots.filter(o => o.status==="cloture").length}</div><div className="stat-label">clôturés</div></div>
+          <div className="stat"><div className="stat-num">{safeOts.length}</div><div className="stat-label">total</div></div>
+          <div className="stat"><div className="stat-num warn">{safeOts.filter(o => o?.status==="cree"||o?.status==="planifie").length}</div><div className="stat-label">à traiter</div></div>
+          <div className="stat"><div className="stat-num ok">{safeOts.filter(o => o?.status==="cloture").length}</div><div className="stat-label">clôturés</div></div>
         </div>
       </div>
 
@@ -670,8 +691,8 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, showToast }
         </table>
       </div>
 
-      {detail && <OTDrawer ot={detail} users={users} parts={parts} onConsumePart={consumePart} onClose={()=>setDetail(null)} onAdvance={()=>advance(detail)} onSaveRca={rca => saveRca(detail, rca)} />}
-      {form && <OTCreateModal form={form} equipments={equipments} users={users} onClose={()=>setForm(null)} onCreate={createOt} />}
+      {detail && <OTDrawer ot={detail} users={toArr(users)} parts={toArr(parts)} onConsumePart={consumePart} onClose={()=>setDetail(null)} onAdvance={()=>advance(detail)} onSaveRca={rca => saveRca(detail, rca)} />}
+      {form && <OTCreateModal form={form} equipments={toArr(equipments)} users={toArr(users)} onClose={()=>setForm(null)} onCreate={createOt} />}
     </div>
   );
 }
@@ -683,9 +704,12 @@ function OTCreateModal({ form, equipments, users, onClose, onCreate }) {
   const [supF, setSupF] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
+  const safeEquips = toArr(equipments);
+  const safeUsers = toArr(users);
+
   function onSelectEquipment(tag) {
     setSelectedTag(tag);
-    const eq = equipments.find(e => e.tag === tag);
+    const eq = safeEquips.find(e => e.tag === tag);
     if (eq) {
       setF(prev => ({
         ...prev, tag: eq.tag, equipment: eq.tag, equipmentName: eq.name,
@@ -700,7 +724,7 @@ function OTCreateModal({ form, equipments, users, onClose, onCreate }) {
       setErrorMsg("Veuillez sélectionner un équipement dans la liste.");
       return;
     }
-    const technicians = users.filter(u => u.role === "technicien" && u.actif);
+    const technicians = safeUsers.filter(u => u?.role === "technicien" && u?.actif);
     const tech = techF || technicians[0]?.id;
     const sup = supF || "K. Muya";
     onCreate({ ...f, technicianId: tech, superviseur: sup });
@@ -729,8 +753,8 @@ function OTCreateModal({ form, equipments, users, onClose, onCreate }) {
       <div className="field">
         <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Équipement concerné :</span>
         <select value={selectedTag} onChange={e=>onSelectEquipment(e.target.value)} required>
-          <option value="">-- Choisissez une machine dans la liste ({equipments.length} disponibles) --</option>
-          {equipments.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name} (Zone {String(e.zoneId).replace("z","")})</option>)}
+          <option value="">-- Choisissez une machine dans la liste ({safeEquips.length} disponibles) --</option>
+          {safeEquips.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name} (Zone {String(e.zoneId).replace("z","")})</option>)}
         </select>
       </div>
       <div className="field"><span>Description des travaux</span>
@@ -740,13 +764,13 @@ function OTCreateModal({ form, equipments, users, onClose, onCreate }) {
         <div className="field"><span>Technicien assigné</span>
           <select value={techF} onChange={e=>setTechF(e.target.value)}>
             <option value="">Auto (Premier technicien disponible)</option>
-            {users.filter(u=>u.role==="technicien" && u.actif).map(u => <option key={u.id} value={u.id}>{u.nom} ({u.matricule})</option>)}
+            {safeUsers.filter(u=>u?.role==="technicien" && u?.actif).map(u => <option key={u.id} value={u.id}>{u.nom} ({u.matricule})</option>)}
           </select>
         </div>
         <div className="field"><span>Superviseur</span>
           <select value={supF} onChange={e=>setSupF(e.target.value)}>
             <option value="">Auto (Superviseur de zone)</option>
-            {users.filter(u=>u.role==="superviseur" && u.actif).map(u => <option key={u.id} value={u.nom}>{u.nom}</option>)}
+            {safeUsers.filter(u=>u?.role==="superviseur" && u?.actif).map(u => <option key={u.id} value={u.nom}>{u.nom}</option>)}
           </select>
         </div>
       </div>
@@ -767,7 +791,9 @@ function OTDrawer({ ot, users, parts, onConsumePart, onClose, onAdvance, onSaveR
     { key:"termine", label:"Terminé" }, { key:"cloture", label:"Clôturé" }
   ];
   const idx = STEPS.findIndex(s => s.key === ot.status);
-  const tech = users.find(u => u.id === ot.technicianId);
+  const safeUsers = toArr(users);
+  const safeParts = toArr(parts);
+  const tech = safeUsers.find(u => u.id === ot.technicianId);
 
   return (
     <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · créé le ${ot.createdOn}`} onClose={onClose}
@@ -797,7 +823,7 @@ function OTDrawer({ ot, users, parts, onConsumePart, onClose, onAdvance, onSaveR
         <div style={{ display: "flex", gap: 8 }}>
           <select value={selectedPart} onChange={e=>setSelectedPart(e.target.value)} style={{ flex: 1, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }}>
             <option value="">-- Choisir une pièce en stock --</option>
-            {parts.map(p => <option key={p.id} value={p.id}>{p.ref} - {p.name} (Dispo: {p.qty})</option>)}
+            {safeParts.map(p => <option key={p.id} value={p.id}>{p.ref} - {p.name} (Dispo: {p.qty})</option>)}
           </select>
           <input type="number" min="1" value={partQty} onChange={e=>setPartQty(e.target.value)} style={{ width: 60, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }} />
           <button className="btn primary tiny" onClick={()=>{ if (selectedPart) onConsumePart(ot, selectedPart, partQty); }}>Déduire</button>
@@ -830,10 +856,12 @@ function PlanningModule({ ots, setOts, equipments, showToast }) {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
 
-  const monthTasks = useMemo(() => ots.filter(o => {
+  const safeOts = toArr(ots);
+  const monthTasks = useMemo(() => safeOts.filter(o => {
+    if (!o?.createdOn) return false;
     const d = new Date(o.createdOn);
     return d.getFullYear() === year && d.getMonth() === month && o.type === "preventif";
-  }), [ots, year, month]);
+  }), [safeOts, year, month]);
 
   const byDay = useMemo(() => {
     const m = {};
@@ -852,7 +880,7 @@ function PlanningModule({ ots, setOts, equipments, showToast }) {
         dept: "electrique", zoneCode: data.zoneCode || "100",
         createdOn: data.date, tasks: [], partsUsed: [], rca: null
       });
-      setOts([o, ...ots]);
+      setOts([o, ...safeOts]);
       showToast("Tâche planifiée avec succès !");
       setForm(null);
     } catch (e) { alert("Erreur : " + e.message); }
@@ -896,7 +924,7 @@ function PlanningModule({ ots, setOts, equipments, showToast }) {
         </div>
       </div>
 
-      {form && <PlanTaskModal form={form} equipments={equipments} onClose={()=>setForm(null)} onCreate={createTask} />}
+      {form && <PlanTaskModal form={form} equipments={toArr(equipments)} onClose={()=>setForm(null)} onCreate={createTask} />}
       {detail && (
         <Drawer eyebrow="Intervention Planifiée" title={detail.equipmentName} subtitle={detail.equipmentTag} onClose={()=>setDetail(null)}>
           <div style={{ marginTop: 10 }}>Date prévue : <b>{detail.createdOn}</b></div>
@@ -912,9 +940,11 @@ function PlanTaskModal({ form, equipments, onClose, onCreate }) {
   const [selectedTag, setSelectedTag] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
+  const safeEquips = toArr(equipments);
+
   function onSelectEquipment(tag) {
     setSelectedTag(tag);
-    const eq = equipments.find(e => e.tag === tag);
+    const eq = safeEquips.find(e => e.tag === tag);
     if (eq) {
       setF(prev => ({
         ...prev, tag: eq.tag, equipment: eq.tag, equipmentName: eq.name,
@@ -941,8 +971,8 @@ function PlanTaskModal({ form, equipments, onClose, onCreate }) {
       <div className="field">
         <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Équipement à entretenir :</span>
         <select value={selectedTag} onChange={e=>onSelectEquipment(e.target.value)} required>
-          <option value="">-- Choisissez la machine ({equipments.length} disponibles) --</option>
-          {equipments.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name}</option>)}
+          <option value="">-- Choisissez la machine ({safeEquips.length} disponibles) --</option>
+          {safeEquips.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name}</option>)}
         </select>
       </div>
       <div className="field"><span>Type de maintenance</span>
@@ -972,14 +1002,15 @@ function StockModule({ parts, setParts, showToast }) {
   const [form, setForm] = useState(null);
   const [moveForm, setMoveForm] = useState(null);
 
-  const filtered = parts.filter(p => (p.ref + " " + p.name).toLowerCase().includes(q.toLowerCase()));
-  const lowStockCount = parts.filter(p => p.qty <= p.threshold).length;
+  const safeParts = toArr(parts);
+  const filtered = safeParts.filter(p => p && ((p.ref || "") + " " + (p.name || "")).toLowerCase().includes(q.toLowerCase()));
+  const lowStockCount = safeParts.filter(p => p && p.qty <= p.threshold).length;
 
   async function createPart() {
     if (!form.ref || !form.name) return alert("La référence et la désignation sont obligatoires.");
     try {
       const p = await Api.post("/api/parts", { ...form, qty: Number(form.qty || 0), price: Number(form.price || 0) });
-      setParts([...parts, p]);
+      setParts([...safeParts, p]);
       showToast("Nouvelle pièce enregistrée au stock !");
       setForm(null);
     } catch (e) { alert("Erreur : " + e.message); }
@@ -990,7 +1021,7 @@ function StockModule({ parts, setParts, showToast }) {
     if (type === "sortie" && Number(qty) > part.qty) return alert(`Stock insuffisant (${part.qty} disponibles).`);
     try {
       const updated = await Api.post("/api/parts/" + part.id + "/movement", { type, qty: Number(qty), reason });
-      setParts(parts.map(x => x.id === updated.id ? { ...x, qty: updated.qty } : x));
+      setParts(safeParts.map(x => x.id === updated.id ? { ...x, qty: updated.qty } : x));
       setDetail({ ...part, qty: updated.qty });
       showToast("Mouvement de stock enregistré avec succès !");
       setMoveForm(null);
@@ -1000,9 +1031,9 @@ function StockModule({ parts, setParts, showToast }) {
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">Stock & Magasin Pièces de Rechange</div><div className="sub">{parts.length} références gérées</div></div>
+        <div className="module-title-block"><div className="title">Stock & Magasin Pièces de Rechange</div><div className="sub">{safeParts.length} références gérées</div></div>
         <div className="module-stats">
-          <div className="stat"><div className="stat-num">{parts.length}</div><div className="stat-label">articles</div></div>
+          <div className="stat"><div className="stat-num">{safeParts.length}</div><div className="stat-label">articles</div></div>
           <div className="stat"><div className="stat-num warn">{lowStockCount}</div><div className="stat-label">en alerte stock bas</div></div>
         </div>
       </div>
@@ -1101,16 +1132,17 @@ function ProvidersModule({ ots, showToast }) {
   const [selectedOtToLink, setSelectedOtToLink] = useState("");
 
   useEffect(() => {
-    Api.get("/api/providers").then(setProviders).catch(()=>{});
+    Api.get("/api/providers").then(res => setProviders(toArr(res, "providers"))).catch(()=>{});
   }, []);
 
-  const filtered = providers.filter(p => (p.name || "").toLowerCase().includes(q.toLowerCase()));
+  const safeProviders = toArr(providers);
+  const filtered = safeProviders.filter(p => p && (p.name || "").toLowerCase().includes(q.toLowerCase()));
 
   async function create(p) {
     if (!p.name) return alert("Le nom du prestataire est obligatoire.");
     try {
       const np = await Api.post("/api/providers", p);
-      setProviders([...providers, np]);
+      setProviders([...safeProviders, np]);
       showToast("Sous-traitant enregistré !");
       setForm(null);
     } catch(e) { alert("Erreur : " + e.message); }
@@ -1120,7 +1152,7 @@ function ProvidersModule({ ots, showToast }) {
     if (!otNumber) return;
     try {
       const updated = await Api.post("/api/providers/" + detail.id + "/link-ot", { otNumber });
-      setProviders(providers.map(p => p.id === detail.id ? updated : p));
+      setProviders(safeProviders.map(p => p.id === detail.id ? updated : p));
       setDetail(updated);
       showToast("OT rattaché au contrat avec succès !");
       setSelectedOtToLink("");
@@ -1131,7 +1163,7 @@ function ProvidersModule({ ots, showToast }) {
     <div className="module">
       <div className="module-header">
         <div className="module-title-block"><div className="title">Prestataires & Sous-Traitants Extérieurs</div><div className="sub">Suivi des contrats et des OTs délégués</div></div>
-        <div className="module-stats"><div className="stat"><div className="stat-num ok">{providers.filter(p=>p.contractStatus==="actif").length}</div><div className="stat-label">contrats actifs</div></div></div>
+        <div className="module-stats"><div className="stat"><div className="stat-num ok">{safeProviders.filter(p=>p?.contractStatus==="actif").length}</div><div className="stat-label">contrats actifs</div></div></div>
       </div>
 
       <div className="toolbar">
@@ -1174,7 +1206,7 @@ function ProvidersModule({ ots, showToast }) {
             <div style={{ marginTop:14, display:"flex", gap:6 }}>
               <select value={selectedOtToLink} onChange={e=>setSelectedOtToLink(e.target.value)} style={{ flex:1, padding:7, borderRadius:6, border:"1px solid #D3DBE1" }}>
                 <option value="">-- Choisir un OT à rattacher à ce prestataire --</option>
-                {ots.map(o => <option key={o.id} value={o.number}>{o.number} - {o.equipmentName}</option>)}
+                {toArr(ots).map(o => <option key={o.id} value={o.number}>{o.number} - {o.equipmentName}</option>)}
               </select>
               <button className="btn primary tiny" onClick={()=>linkOt(selectedOtToLink)}><Icon name="link" size={13} /> Lier</button>
             </div>
@@ -1210,7 +1242,8 @@ function ProvidersModule({ ots, showToast }) {
 // 7) Module Rapports
 // =====================================================================
 function ReportsModule({ ots }) {
-  const reports = ots.filter(ot => ot.rca);
+  const safeOts = toArr(ots);
+  const reports = safeOts.filter(ot => ot?.rca);
   const [detail, setDetail] = useState(null);
 
   return (
@@ -1256,9 +1289,12 @@ function HistoryModule({ equipments, ots }) {
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState(null);
 
-  const meta = equipments.map(e => {
-    const entries = ots.filter(o => o.equipmentTag === e.tag || o.tag === e.tag);
-    const urgentCount = entries.filter(o => o.type === "urgent" || o.type === "correctif").length;
+  const safeEquips = toArr(equipments);
+  const safeOts = toArr(ots);
+
+  const meta = safeEquips.map(e => {
+    const entries = safeOts.filter(o => o && (o.equipmentTag === e.tag || o.tag === e.tag));
+    const urgentCount = entries.filter(o => o && (o.type === "urgent" || o.type === "correctif")).length;
     return { ...e, entries, isRecurring: urgentCount >= 3 };
   });
 
@@ -1312,16 +1348,18 @@ function HistoryModule({ equipments, ots }) {
 // 9) Module Recommandations
 // =====================================================================
 function RecommendationsModule({ ots, onPlanOtFromReco }) {
+  const safeOts = toArr(ots);
   const autoRecos = useMemo(() => {
     const counts = {};
-    ots.forEach(o => {
+    safeOts.forEach(o => {
+      if (!o) return;
       const tag = o.equipmentTag || o.tag;
       if (tag && (o.type === "urgent" || o.type === "correctif")) {
         counts[tag] = (counts[tag] || 0) + 1;
       }
     });
     return Object.entries(counts).filter(([_, count]) => count >= 2).map(([tag, count]) => {
-      const sample = ots.find(o => (o.equipmentTag || o.tag) === tag);
+      const sample = safeOts.find(o => o && (o.equipmentTag || o.tag) === tag);
       return {
         id: "auto-" + tag,
         tag,
@@ -1331,7 +1369,7 @@ function RecommendationsModule({ ots, onPlanOtFromReco }) {
         desc: "Cet équipement dépasse le seuil de tolérance. Une révision complète est recommandée."
       };
     });
-  }, [ots]);
+  }, [safeOts]);
 
   return (
     <div className="module">
@@ -1361,7 +1399,7 @@ function RecommendationsModule({ ots, onPlanOtFromReco }) {
 }
 
 // =====================================================================
-// 10) Module Carte de l'Usine CIMKO (avec camion citerne logistique)
+// 10) Module Carte de l'Usine CIMKO
 // =====================================================================
 function MapModule({ equipments, ots }) {
   const ZONES = [
@@ -1373,6 +1411,8 @@ function MapModule({ equipments, ots }) {
     { code: "600", name: "Stockage & Expédition" },
   ];
   const [selected, setSelected] = useState(null);
+  const safeEquips = toArr(equipments);
+  const safeOts = toArr(ots);
 
   return (
     <div className="module">
@@ -1397,8 +1437,8 @@ function MapModule({ equipments, ots }) {
 
       <div className="map-flow" style={{ marginTop: 10 }}>
         {ZONES.map((z, i) => {
-          const zoneEquips = equipments.filter(e => String(e.zoneId).replace("z","") === z.code);
-          const hasAlert = zoneEquips.some(e => ots.some(o => (o.equipmentTag===e.tag||o.tag===e.tag) && o.type==="urgent" && o.status!=="cloture"));
+          const zoneEquips = safeEquips.filter(e => String(e.zoneId).replace("z","") === z.code);
+          const hasAlert = zoneEquips.some(e => safeOts.some(o => (o.equipmentTag===e.tag||o.tag===e.tag) && o.type==="urgent" && o.status!=="cloture"));
           return (
             <React.Fragment key={z.code}>
               <div className={`flow-box ${hasAlert ? "alert" : ""}`} onClick={()=>setSelected({ ...z, list: zoneEquips })}>
@@ -1433,10 +1473,11 @@ function MapModule({ equipments, ots }) {
 // 11) Module Dashboard (avec bannière usine et sac de ciment CIMKO)
 // =====================================================================
 function DashboardModule({ ots, equipments }) {
-  const totalOt = ots.length;
-  const preventif = ots.filter(o => o.type === "preventif").length;
-  const correctif = ots.filter(o => o.type === "correctif").length;
-  const urgent = ots.filter(o => o.type === "urgent").length;
+  const safeOts = toArr(ots);
+  const totalOt = safeOts.length;
+  const preventif = safeOts.filter(o => o?.type === "preventif").length;
+  const correctif = safeOts.filter(o => o?.type === "correctif").length;
+  const urgent = safeOts.filter(o => o?.type === "urgent").length;
 
   const mtbf = preventif > 0 ? Math.round(700 / (correctif + urgent || 1)) : 420;
   const availability = totalOt > 0 ? (97.8 - (urgent * 0.4)).toFixed(1) : 97.8;
@@ -1455,7 +1496,6 @@ function DashboardModule({ ots, equipments }) {
 
   return (
     <div className="module">
-      {/* Bannière de l'Usine CIMKO avec camion et sac de ciment */}
       <div style={{ background: "white", border: "1px solid " + COLORS.border, borderRadius: 14, overflow: "hidden", marginBottom: 20, display: "grid", gridTemplateColumns: "1.6fr 1fr", alignItems: "stretch" }}>
         <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
@@ -1595,7 +1635,7 @@ function App() {
   const [lang, setLang] = useState("fr");
   const [user, setUser] = useState(null);
   const [booted, setBooted] = useState(false);
-  const [tab, setTab] = useState(null);
+  const [tab, setTab] = useState("dash");
   const [users, setUsers] = useState([]);
   const [equipments, setEquipments] = useState([]);
   const [ots, setOts] = useState([]);
@@ -1606,9 +1646,12 @@ function App() {
   const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 3000); };
 
   useEffect(() => {
-    Api.onAuthLost = () => { setUser(null); setTab(null); };
+    Api.onAuthLost = () => { setUser(null); setTab("dash"); };
     Api.refresh().then(res => {
-      if (res?.user) setUser(res.user);
+      if (res?.user) {
+        setUser(res.user);
+        setTab("dash");
+      }
       setBooted(true);
     }).catch(() => setBooted(true));
   }, []);
@@ -1622,8 +1665,12 @@ function App() {
         Api.get("/api/parts").catch(()=>[]),
         Api.get("/api/notifications").catch(()=>[])
       ]).then(([dir, eq, list, pts, ntf]) => {
-        setUsers(dir); setEquipments(eq); setOts(list); setParts(pts); setNotifs(ntf);
-      });
+        setUsers(toArr(dir, "users"));
+        setEquipments(toArr(eq, "equipments"));
+        setOts(toArr(list, "ots"));
+        setParts(toArr(pts, "parts"));
+        setNotifs(toArr(ntf, "notifications"));
+      }).catch(e => console.error("Chargement données :", e));
     }
   }, [user?.id]);
 
@@ -1631,7 +1678,11 @@ function App() {
   if (!user) return (
     <>
       <style>{globalCSS}</style>
-      <AuthScreen onLogin={u => { setUser(u); setTab((u.allowedModules || [])[0] || "dash"); }} />
+      <AuthScreen onLogin={u => {
+        const mods = u.allowedModules || [];
+        setUser(u);
+        setTab(mods.includes("dash") ? "dash" : (mods[0] || "dash"));
+      }} />
     </>
   );
 
@@ -1653,7 +1704,8 @@ function App() {
 
   const visibleNav = NAV.filter(n => allowed.includes(n.id));
   const activeId = (tab === "account" || allowed.includes(tab)) ? tab : (visibleNav[0]?.id || "dash");
-  const unreadNotifs = notifs.filter(n => !n.read).length;
+  const safeNotifs = toArr(notifs);
+  const unreadNotifs = safeNotifs.filter(n => n && !n.read).length;
 
   function planOtFromReco(reco) {
     setTab("ot");
@@ -1702,7 +1754,7 @@ function App() {
           <Icon name="shield-check" size={13} /> Sécurité
         </button>
 
-        {/* Espace Notifications (Cloche + Compteur) */}
+        {/* Espace Notifications */}
         <div style={{ position: "relative" }}>
           <button 
             className="icon-btn" 
@@ -1726,17 +1778,17 @@ function App() {
                   className="btn tiny secondary" 
                   onClick={() => {
                     Api.post("/api/notifications/read-all").catch(()=>{});
-                    setNotifs(notifs.map(n => ({ ...n, read: true })));
+                    setNotifs(safeNotifs.map(n => ({ ...n, read: true })));
                   }}
                 >
                   Tout marquer lu
                 </button>
               </div>
               <div style={{ maxHeight: 240, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
-                {notifs.length === 0 ? (
+                {safeNotifs.length === 0 ? (
                   <div style={{ fontSize: 12, color: "#93A2AF", textAlign: "center", padding: 12 }}>Aucune notification récente.</div>
                 ) : (
-                  notifs.map(n => (
+                  safeNotifs.map(n => (
                     <div key={n.id} style={{ background: n.read ? "#F8FBFC" : "#E4F5FB", padding: "8px 10px", borderRadius: 6, fontSize: 12 }}>
                       <div style={{ fontWeight: 700, color: COLORS.primaire }}>{n.title}</div>
                       <div style={{ color: COLORS.muted, fontSize: 11.5 }}>{n.body}</div>
@@ -1773,12 +1825,13 @@ function App() {
 
 function EquipmentModule({ equipments }) {
   const [q, setQ] = useState("");
-  const filtered = equipments.filter(e => (e.tag + " " + e.name).toLowerCase().includes(q.toLowerCase()));
+  const safeEquips = toArr(equipments);
+  const filtered = safeEquips.filter(e => e && ((e.tag || "") + " " + (e.name || "")).toLowerCase().includes(q.toLowerCase()));
 
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">Parc Équipements de l'Usine</div><div className="sub">{equipments.length} machines inventoriées</div></div>
+        <div className="module-title-block"><div className="title">Parc Équipements de l'Usine</div><div className="sub">{safeEquips.length} machines inventoriées</div></div>
       </div>
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder="Rechercher par tag ou machine…" value={q} onChange={e=>setQ(e.target.value)} /></div>
@@ -1803,4 +1856,8 @@ function EquipmentModule({ equipments }) {
 }
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(<App />);
+root.render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>
+);
