@@ -115,6 +115,7 @@ const COLORS = {
   violet: "#7A5AC8", text: "#1B2A38", muted: "#5B6B7A", subtle: "#93A2AF",
   border: "#E3E8EC", borderLight: "#EEF2F4",
   bg: "#F4F6F8", panel: "#FFFFFF",
+  zones: { "100": "#175582", "200": "#00A5D5", "300": "#7A5AC8", "400": "#C0392B", "500": "#1E8E5A", "600": "#C8801B", "700": "#5B6B7A", "800": "#4B5A68" },
 };
 
 const globalCSS = `
@@ -123,222 +124,144 @@ html,body,#root { height: 100%; }
 body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COLORS.bg}; color: ${COLORS.text}; font-size: 13.5px; }
 .mono { font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.02em; }
 .barlow { font-family: 'Barlow', sans-serif; font-weight: 700; letter-spacing: 0.01em; }
+.app { min-height: 100vh; }
 
-/* Écran de connexion moderne en 2 colonnes */
-.auth-wrapper {
+/* Page de connexion */
+.auth-bg {
   min-height: 100vh;
+  background: linear-gradient(135deg, rgba(14, 58, 92, 0.88) 0%, rgba(23, 85, 130, 0.82) 60%, rgba(15, 108, 151, 0.85) 130%),
+              url('/assets/usine.jpg') center/cover no-repeat;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #072238 0%, #0E3A5C 60%, #175582 100%);
-  padding: 24px;
+  padding: 20px;
 }
-.auth-container {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  max-width: 900px;
-  width: 100%;
+.auth-card {
   background: white;
-  border-radius: 20px;
-  overflow: hidden;
-  box-shadow: 0 30px 80px rgba(0,0,0,0.45);
-}
-@media(max-width: 768px) {
-  .auth-container { grid-template-columns: 1fr; }
-  .auth-hero-side { display: none; }
-}
-.auth-hero-side {
-  position: relative;
-  background: #0E3A5C;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 32px;
-  color: white;
-  overflow: hidden;
-}
-.auth-hero-bg {
-  position: absolute;
-  inset: 0;
+  border-radius: 18px;
+  padding: 28px 30px;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.42;
+  max-width: 440px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.35);
 }
-.auth-hero-content {
-  position: relative;
-  z-index: 2;
-}
-.auth-hero-motto {
-  display: inline-block;
-  background: rgba(0, 165, 213, 0.25);
-  border: 1px solid #00A5D5;
-  color: #CFE6F3;
-  padding: 4px 12px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  margin-bottom: 12px;
-}
-.auth-hero-title {
-  font-family: 'Barlow', sans-serif;
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1.2;
-}
-.auth-hero-card {
-  position: relative;
-  z-index: 2;
-  background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
-  padding: 14px;
+.auth-head {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.auth-hero-thumb {
-  width: 54px;
-  height: 54px;
-  border-radius: 8px;
-  object-fit: cover;
-  background: white;
-}
-.auth-form-side {
-  padding: 40px 36px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  margin-bottom: 18px;
 }
 .auth-logo-img {
-  height: 52px;
-  max-width: 170px;
+  height: 48px;
+  max-width: 130px;
   object-fit: contain;
-  margin-bottom: 12px;
 }
-.auth-title { font-family:'Barlow',sans-serif; font-weight:800; font-size:20px; color:#0E3A5C; }
-.auth-sub { font-size: 12px; color:#5B6B7A; margin-top:2px; margin-bottom: 18px; }
-.auth-error { display:flex; align-items:center; gap:8px; background:#FBE9E7; color:#C0392B; font-size:12.5px; padding:10px 12px; border-radius:8px; margin-bottom:14px; font-weight:500; }
-.auth-field { display:flex; flex-direction:column; gap:6px; font-size:12px; color:#5B6B7A; font-weight:600; margin-bottom: 12px; }
-.auth-field input { border:1px solid #D3DBE1; background:#F8FBFC; border-radius:8px; padding:11px 12px; font-size:13.5px; outline:none; }
-.auth-submit { width:100%; background:#175582; color:white; border:none; border-radius:9px; padding:12px; font-size:13.5px; font-weight:700; cursor:pointer; margin-top: 6px; }
-.auth-submit:hover { background:#0E3A5C; }
-.auth-note { font-size: 11px; color: #93A2AF; text-align:center; margin-top: 14px; padding-top: 14px; border-top: 1px solid #EEF2F4; line-height: 1.5; }
+.auth-title { font-family: 'Barlow', sans-serif; font-weight: 800; font-size: 18px; color: #0E3A5C; }
+.auth-sub { font-size: 11.5px; color: #5B6B7A; margin-top: 1px; }
+.auth-error { display: flex; align-items: center; gap: 8px; background: #FBE9E7; color: #C0392B; font-size: 12.5px; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 500; }
+.auth-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #5B6B7A; font-weight: 600; margin-bottom: 12px; }
+.auth-field input { border: 1px solid #D3DBE1; background: #F8FBFC; border-radius: 8px; padding: 10px 12px; font-size: 13.5px; outline: none; }
+.auth-submit { width: 100%; background: #175582; color: white; border: none; border-radius: 9px; padding: 12px; font-size: 13.5px; font-weight: 700; cursor: pointer; margin-top: 4px; }
+.auth-submit:hover { background: #0E3A5C; }
+.auth-note { font-size: 11px; color: #93A2AF; text-align: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid #EEF2F4; line-height: 1.5; }
 
 /* Navigation */
-.nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; background: linear-gradient(120deg, #0a2d47 0%, #0E3A5C 100%); padding: 8px 20px; position:sticky; top:0; z-index: 100; border-bottom: 1px solid rgba(255,255,255,0.13); }
-.nav-brand { display:flex; align-items:center; gap:10px; margin-right: 12px; color: white; }
-.nav-brand-logo { height: 28px; background: white; padding: 2px 6px; border-radius: 6px; object-fit: contain; }
-.nav-brand-title { font-family:'Barlow'; font-weight: 800; font-size: 14px; letter-spacing: 0.04em; }
-.nav-btn { display:flex; align-items:center; gap:6px; background:transparent; border:none; border-radius:8px; padding: 8px 11px; font-size: 12px; font-weight: 600; cursor: pointer; color: #CFE6F3; transition: all 0.15s; white-space: nowrap; }
+.nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: linear-gradient(120deg, #0a2d47 0%, #0E3A5C 100%); padding: 8px 20px; position: sticky; top: 0; z-index: 100; border-bottom: 1px solid rgba(255,255,255,0.13); }
+.nav-brand { display: flex; align-items: center; gap: 10px; margin-right: 8px; color: white; }
+.nav-brand-logo { height: 26px; background: white; padding: 2px 6px; border-radius: 6px; object-fit: contain; }
+.nav-brand-title { font-family: 'Barlow'; font-weight: 800; font-size: 14px; letter-spacing: 0.04em; }
+.nav-btn { display: flex; align-items: center; gap: 6px; background: transparent; border: none; border-radius: 8px; padding: 8px 11px; font-size: 12px; font-weight: 600; cursor: pointer; color: #CFE6F3; transition: all 0.15s; white-space: nowrap; }
 .nav-btn:hover { background: rgba(255,255,255,0.08); color: white; }
-.nav-btn.active { background:white; color:#175582; }
-.nav-user { margin-left:auto; display:flex; align-items:center; gap:10px; color:white; }
-.nav-user-info { display:flex; flex-direction:column; align-items:flex-end; }
+.nav-btn.active { background: white; color: #175582; }
+.nav-user { margin-left: auto; display: flex; align-items: center; gap: 10px; color: white; }
+.nav-user-info { display: flex; flex-direction: column; align-items: flex-end; }
 .nav-user-name { font-size: 12px; font-weight: 600; }
 .nav-user-role { font-size: 10px; color: #9FD3EC; }
+.nav-lang { display: flex; gap: 4px; background: rgba(255,255,255,0.12); border-radius: 999px; padding: 3px; }
+.nav-lang button { border: none; background: transparent; color: #CFE6F3; padding: 4px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+.nav-lang button.active { background: white; color: #175582; }
 
 /* Modules */
 .module { padding: 22px 28px; }
-.module-header {
-  background: linear-gradient(120deg, #0E3A5C 0%, #175582 65%, #0F6C97 130%);
-  border-radius: 14px; padding: 18px 22px; display:flex; justify-content:space-between; align-items:center; color:white; flex-wrap:wrap; gap:10px;
-}
-.module-title-block .title { font-family:'Barlow'; font-weight:800; font-size: 16px; }
-.module-title-block .sub { font-size: 11.5px; color: #cfe6f3; margin-top:2px; }
-.module-stats { display:flex; gap: 22px; }
-.module-stats .stat { display:flex; flex-direction:column; align-items:flex-end; }
-.module-stats .stat-num { font-family:'Barlow'; font-size: 22px; font-weight: 800; line-height:1; }
+.module-header { background: linear-gradient(120deg, #0E3A5C 0%, #175582 65%, #0F6C97 130%); border-radius: 14px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; color: white; flex-wrap: wrap; gap: 10px; }
+.module-title-block .title { font-family: 'Barlow'; font-weight: 800; font-size: 16px; }
+.module-title-block .sub { font-size: 11.5px; color: #cfe6f3; margin-top: 2px; }
+.module-stats { display: flex; gap: 22px; }
+.module-stats .stat { display: flex; flex-direction: column; align-items: flex-end; }
+.module-stats .stat-num { font-family: 'Barlow'; font-size: 22px; font-weight: 800; line-height: 1; }
 .module-stats .stat-num.warn { color: #FBBF67; }
 .module-stats .stat-num.danger { color: #FF8A7A; }
 .module-stats .stat-num.ok { color: #B9F0D2; }
 .module-stats .stat-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #a9d2e6; }
-
-/* Dashboard Showcase */
-.dashboard-banner {
-  background: white;
-  border: 1px solid ${COLORS.border};
-  border-radius: 14px;
-  overflow: hidden;
-  margin-bottom: 20px;
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  align-items: stretch;
-}
-@media(max-width: 860px) { .dashboard-banner { grid-template-columns: 1fr; } }
-.dashboard-banner-info { padding: 22px 24px; display: flex; flex-direction: column; justify-content: center; }
-.dashboard-banner-img { width: 100%; height: 100%; min-height: 160px; max-height: 220px; object-fit: cover; }
-
-.toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom: 14px; margin-top: 14px; }
-.toolbar .search { display:flex; align-items:center; gap:8px; background:white; border:1px solid ${COLORS.border}; border-radius:8px; padding: 8px 12px; flex: 1; min-width: 200px; color:#93A2AF; }
-.toolbar .search input { background:none; border:none; outline:none; color:#1B2A38; font-size:13.5px; width:100%; }
-.filter-pills { display:flex; flex-wrap:wrap; gap:6px; }
-.filter-pill { font-size: 12px; font-weight: 500; padding: 8px 11px; border-radius: 8px; border:1px solid ${COLORS.border}; background:#F8FBFC; color:#5B6B7A; cursor:pointer; }
-.filter-pill.is-active { background:#175582; color:white; border-color:#175582; }
-.filter-pill.danger.is-active { background:#C0392B; border-color:#C0392B; }
-.btn { display:flex; align-items:center; gap:6px; border:none; padding: 9px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-.btn.primary { background:#175582; color:white; }
-.btn.primary:hover { background:#0E3A5C; }
-.btn.secondary { background:white; color:${COLORS.text}; border:1px solid #D3DBE1; }
-.btn.danger { background:#C0392B; color:white; }
+.layout-2 { display: grid; grid-template-columns: 220px 1fr; gap: 20px; margin-top: 18px; align-items: start; }
+.side { background: white; border: 1px solid ${COLORS.border}; border-radius: 14px; padding: 16px; }
+.side-heading { font-family: 'Barlow'; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11.5px; color: #7C8A97; margin: 4px 0 14px; font-weight: 700; }
+.side-sub { font-size: 10.5px; color: #93A2AF; margin: 14px 0 8px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+.filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-pills.col { flex-direction: column; }
+.filter-pill { font-size: 12px; font-weight: 500; padding: 8px 11px; border-radius: 8px; border: 1px solid ${COLORS.border}; background: #F8FBFC; color: #5B6B7A; cursor: pointer; }
+.filter-pill.is-active { background: #175582; color: white; border-color: #175582; }
+.filter-pill.danger.is-active { background: #C0392B; border-color: #C0392B; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; margin-top: 14px; }
+.toolbar .search { display: flex; align-items: center; gap: 8px; background: white; border: 1px solid ${COLORS.border}; border-radius: 8px; padding: 8px 12px; flex: 1; min-width: 200px; color: #93A2AF; }
+.toolbar .search input { background: none; border: none; outline: none; color: #1B2A38; font-size: 13.5px; width: 100%; }
+.btn { display: flex; align-items: center; gap: 6px; border: none; padding: 9px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.btn.primary { background: #175582; color: white; }
+.btn.primary:hover { background: #0E3A5C; }
+.btn.secondary { background: white; color: ${COLORS.text}; border: 1px solid #D3DBE1; }
+.btn.danger { background: #C0392B; color: white; }
 .btn.tiny { padding: 5px 9px; font-size: 11px; }
 
-.table-wrap { background:white; border:1px solid ${COLORS.border}; border-radius: 14px; overflow:hidden; }
-table { width:100%; border-collapse: collapse; }
-table th { text-align:left; font-size: 11px; text-transform:uppercase; letter-spacing:0.06em; color:#93A2AF; padding: 12px 14px; border-bottom: 1px solid ${COLORS.border}; background:#FAFBFC; font-weight:600; }
+.table-wrap { background: white; border: 1px solid ${COLORS.border}; border-radius: 14px; overflow: hidden; }
+table { width: 100%; border-collapse: collapse; }
+table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #93A2AF; padding: 12px 14px; border-bottom: 1px solid ${COLORS.border}; background: #FAFBFC; font-weight: 600; }
 table td { padding: 11px 14px; border-bottom: 1px solid ${COLORS.borderLight}; font-size: 13.5px; }
-table tr:last-child td { border-bottom:none; }
-table tr.clickable:hover { background:#F8FBFC; cursor:pointer; }
+table tr:last-child td { border-bottom: none; }
+table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .badge { font-size: 11px; padding: 4px 10px; border-radius: 999px; font-weight: 600; display: inline-flex; }
-.badge.ok { background:#E4F5EC; color:#1E8E5A; }
-.badge.warn { background:#FBEFDD; color:#C8801B; }
-.badge.danger { background:#FBE9E7; color:#C0392B; }
-.badge.info { background:#E4F5FB; color:#175582; }
-.badge.muted { background:#EEF2F4; color:#5B6B7A; }
-
-.overlay { position: fixed; inset: 0; background: rgba(14,58,92,0.78); display: flex; align-items:center; justify-content:center; z-index: 200; padding: 20px; }
-.modal { background:white; border-radius: 16px; padding: 22px; width: 100%; max-width: 480px; display:flex; flex-direction:column; gap: 14px; max-height: 90vh; overflow-y: auto; }
-.modal-head { display:flex; align-items:center; justify-content:space-between; }
-.modal-head h2 { font-family:'Barlow'; font-size: 19px; font-weight: 800; margin: 0; color:#175582; }
-.drawer { background:white; border-radius: 16px; width: 100%; max-width: 540px; max-height: 92vh; display:flex; flex-direction:column; overflow:hidden; }
-.drawer-head { display:flex; justify-content:space-between; align-items:flex-start; padding: 20px 22px 14px; border-bottom: 1px solid ${COLORS.borderLight}; }
+.badge.ok { background: #E4F5EC; color: #1E8E5A; }
+.badge.warn { background: #FBEFDD; color: #C8801B; }
+.badge.danger { background: #FBE9E7; color: #C0392B; }
+.badge.info { background: #E4F5FB; color: #175582; }
+.badge.muted { background: #EEF2F4; color: #5B6B7A; }
+.overlay { position: fixed; inset: 0; background: rgba(14,58,92,0.78); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 20px; }
+.modal { background: white; border-radius: 16px; padding: 22px; width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 14px; max-height: 90vh; overflow-y: auto; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; }
+.modal-head h2 { font-family: 'Barlow'; font-size: 19px; font-weight: 800; margin: 0; color: #175582; }
+.drawer { background: white; border-radius: 16px; width: 100%; max-width: 540px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
+.drawer-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 22px 14px; border-bottom: 1px solid ${COLORS.borderLight}; }
 .drawer-body { padding: 18px 22px; overflow-y: auto; }
-.field { display:flex; flex-direction:column; gap:6px; font-size: 12.5px; color:#5B6B7A; font-weight: 600; }
-.field input, .field select, .field textarea { background:#F8FBFC; border:1px solid #D3DBE1; border-radius:7px; padding: 9px 11px; color:#1B2A38; font-size: 13.5px; outline:none; }
-.field-row { display:flex; gap:10px; }
-.field-row .field { flex:1; }
-.icon-btn { background:transparent; border:none; color:#93A2AF; cursor:pointer; padding: 6px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #5B6B7A; font-weight: 600; }
+.field input, .field select, .field textarea { background: #F8FBFC; border: 1px solid #D3DBE1; border-radius: 7px; padding: 9px 11px; color: #1B2A38; font-size: 13.5px; outline: none; }
+.field-row { display: flex; gap: 10px; }
+.field-row .field { flex: 1; }
+.icon-btn { background: transparent; border: none; color: #93A2AF; cursor: pointer; padding: 6px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
 
-.kpi-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
-.kpi-card { background:white; border:1px solid ${COLORS.border}; border-radius: 14px; padding: 16px; display:flex; align-items:center; gap: 12px; }
-.kpi-icon { width: 38px; height: 38px; border-radius: 9px; background:#E4F5FB; color:#175582; display:flex; align-items:center; justify-content:center; flex-shrink: 0; }
-.kpi-val { font-family:'Barlow'; font-size: 24px; font-weight:800; color:#0E3A5C; line-height:1; }
-
-.chart-card { background:white; border:1px solid ${COLORS.border}; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
-.chart-title { font-family:'Barlow'; font-weight:700; font-size: 14px; color:#0E3A5C; margin-bottom: 4px; }
-.chart-grid-2 { display:grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
-@media(max-width: 980px){ .chart-grid-2{ grid-template-columns: 1fr; } }
-.card-list { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.zone-card { background:white; border:1px solid ${COLORS.border}; border-radius: 12px; padding: 16px; cursor:pointer; }
-.map-flow { display:flex; gap: 8px; align-items:center; flex-wrap:wrap; margin-bottom: 18px; }
-.flow-box { background:white; border:1.5px solid ${COLORS.border}; border-radius: 12px; padding: 14px 12px; width: 150px; cursor:pointer; }
-.flow-box.alert { border-color:#C0392B; background:#FBF3F2; }
-.calendar { background:white; border:1px solid ${COLORS.border}; border-radius: 14px; overflow:hidden; }
-.calendar-head { display:grid; grid-template-columns: repeat(7, 1fr); background:#FAFBFC; }
-.calendar-head div { padding:10px; text-align:center; font-size: 11px; font-weight: 700; color:#93A2AF; }
-.calendar-grid { display:grid; grid-template-columns: repeat(7, 1fr); }
-.calendar-cell { min-height: 80px; border-right:1px solid ${COLORS.borderLight}; border-bottom:1px solid ${COLORS.borderLight}; padding: 6px; }
-.cal-chip { width:100%; text-align:left; background:#F4F8FA; border:none; border-left: 3px solid #175582; border-radius: 4px; padding: 3px 6px; font-size: 10px; cursor:pointer; margin-bottom:3px; }
-.stepper { display:flex; justify-content:space-between; margin: 16px 0; }
-.step { display:flex; flex-direction:column; align-items:center; gap: 6px; flex:1; position: relative; }
-.step-dot { width: 28px; height: 28px; border-radius:50%; background:#F0F3F5; color:#93A2AF; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
-.step.done .step-dot { background:#1E8E5A; color:white; }
-.step.current .step-dot { background:#175582; color:white; }
-.reco-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-.reco-card { background:white; border:1px solid ${COLORS.border}; border-left: 3px solid ${COLORS.border}; border-radius: 12px; padding: 14px 16px; cursor:pointer; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.kpi-card { background: white; border: 1px solid ${COLORS.border}; border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 12px; }
+.kpi-icon { width: 38px; height: 38px; border-radius: 9px; background: #E4F5FB; color: #175582; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.kpi-val { font-family: 'Barlow'; font-size: 24px; font-weight: 800; color: #0E3A5C; line-height: 1; }
+.chart-card { background: white; border: 1px solid ${COLORS.border}; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+.chart-title { font-family: 'Barlow'; font-weight: 700; font-size: 14px; color: #0E3A5C; margin-bottom: 4px; }
+.chart-grid-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+@media(max-width: 980px){ .chart-grid-2{ grid-template-columns: 1fr; } .layout-2 { grid-template-columns: 1fr; } }
+.card-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.zone-card { background: white; border: 1px solid ${COLORS.border}; border-radius: 12px; padding: 16px; cursor: pointer; }
+.map-flow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+.flow-box { background: white; border: 1.5px solid ${COLORS.border}; border-radius: 12px; padding: 14px 12px; width: 150px; cursor: pointer; }
+.flow-box.alert { border-color: #C0392B; background: #FBF3F2; }
+.calendar { background: white; border: 1px solid ${COLORS.border}; border-radius: 14px; overflow: hidden; }
+.calendar-head { display: grid; grid-template-columns: repeat(7, 1fr); background: #FAFBFC; }
+.calendar-head div { padding: 10px; text-align: center; font-size: 11px; font-weight: 700; color: #93A2AF; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.calendar-cell { min-height: 80px; border-right: 1px solid ${COLORS.borderLight}; border-bottom: 1px solid ${COLORS.borderLight}; padding: 6px; }
+.cal-chip { width: 100%; text-align: left; background: #F4F8FA; border: none; border-left: 3px solid #175582; border-radius: 4px; padding: 3px 6px; font-size: 10px; cursor: pointer; margin-bottom: 3px; }
+.stepper { display: flex; justify-content: space-between; margin: 16px 0; }
+.step { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; position: relative; }
+.step-dot { width: 28px; height: 28px; border-radius: 50%; background: #F0F3F5; color: #93A2AF; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+.step.done .step-dot { background: #1E8E5A; color: white; }
+.step.current .step-dot { background: #175582; color: white; }
+.reco-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.reco-card { background: white; border: 1px solid ${COLORS.border}; border-left: 3px solid ${COLORS.border}; border-radius: 12px; padding: 14px 16px; cursor: pointer; }
 .reco-card.prio-haute { border-left-color: #C0392B; }
 `;
 
@@ -424,7 +347,7 @@ function Drawer({ eyebrow, title, subtitle, onClose, children, footer }) {
 }
 
 // =====================================================================
-// 1) Authentification avec les vraies photos CIMKO
+// 1) Authentification
 // =====================================================================
 function AuthScreen({ onLogin }) {
   const [identifier, setIdentifier] = useState("");
@@ -443,72 +366,38 @@ function AuthScreen({ onLogin }) {
   }
 
   return (
-    <div className="auth-wrapper">
+    <div className="auth-bg">
       <style>{globalCSS}</style>
-      <div className="auth-container">
-        
-        {/* Colonne Gauche : Affiche CIMKO avec le camion et le slogan */}
-        <div className="auth-hero-side">
-          <img 
-            src="/usine.jpg" 
-            alt="CIMKO Usine" 
-            className="auth-hero-bg" 
-            onError={(e) => { e.target.src = "/usine.jpeg"; }}
+      <div className="auth-card">
+        <div className="auth-head">
+          <img
+            src="/assets/logo.png"
+            alt="Logo CIMKO"
+            className="auth-logo-img"
+            onError={(e) => { e.target.src = "/logo.png"; }}
           />
-          <div className="auth-hero-content">
-            <span className="auth-hero-motto">To tonga Congo</span>
-            <div className="auth-hero-title">Cimenterie Kongo</div>
-            <p style={{ fontSize: 13, color: "#CFE6F3", marginTop: 8, lineHeight: 1.5 }}>
-              Plateforme industrielle de maintenance connectée. Usine de Songololo, Kongo Central.
-            </p>
-          </div>
-
-          <div className="auth-hero-card">
-            <img 
-              src="/ciment.jpg" 
-              alt="Sac CIMKO" 
-              className="auth-hero-thumb"
-              onError={(e) => { e.target.src = "/ciment.jpeg"; }}
-            />
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "white" }}>Ye nde. Champion !</div>
-              <div style={{ fontSize: 11, color: "#CFE6F3" }}>Ciment CEM II 32,5 R · Haute Durabilité</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Colonne Droite : Formulaire avec Logo officiel */}
-        <div className="auth-form-side">
-          <div style={{ textAlign: "center", marginBottom: 12 }}>
-            <img
-              src="/logo.png"
-              alt="CIMKO"
-              className="auth-logo-img"
-              onError={(e) => { e.target.style.display = "none"; }}
-            />
+          <div>
             <div className="auth-title">GMAO CIMKO</div>
-            <div className="auth-sub">Gestion de Maintenance Assistée par Ordinateur</div>
+            <div className="auth-sub">Cimenterie Kongo · « To tonga Congo »</div>
           </div>
-
-          {err && <div className="auth-error"><Icon name="alert-triangle" size={14} /> {err}</div>}
-          
-          <form onSubmit={submitLogin}>
-            <div className="auth-field"><span>Matricule ou email</span>
-              <input value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder="EL-0142 ou k.mbuyi@cimko.cd" required />
-            </div>
-            <div className="auth-field"><span>Mot de passe</span>
-              <div style={{ position: "relative" }}>
-                <input type={showPwd ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required style={{ paddingRight: 38 }} />
-                <button type="button" onClick={() => setShowPwd(v => !v)} style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", border: "none", background: "transparent", cursor: "pointer", color: "#93A2AF" }}>
-                  <Icon name={showPwd ? "eye-off" : "eye"} size={15} />
-                </button>
-              </div>
-            </div>
-            <button className="auth-submit" disabled={loading}><Icon name="lock" size={14} /> &nbsp;{loading ? "Connexion…" : "Se connecter"}</button>
-            <div className="auth-note">Compte de test : <b>k.mbuyi@cimko.cd</b> / <b>Cimko@2026</b></div>
-          </form>
         </div>
 
+        {err && <div className="auth-error"><Icon name="alert-triangle" size={14} /> {err}</div>}
+        <form onSubmit={submitLogin}>
+          <div className="auth-field"><span>Matricule ou email</span>
+            <input value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder="EL-0142 ou k.mbuyi@cimko.cd" required />
+          </div>
+          <div className="auth-field"><span>Mot de passe</span>
+            <div style={{ position: "relative" }}>
+              <input type={showPwd ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required style={{ paddingRight: 38 }} />
+              <button type="button" onClick={() => setShowPwd(v => !v)} style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", border: "none", background: "transparent", cursor: "pointer", color: "#93A2AF" }}>
+                <Icon name={showPwd ? "eye-off" : "eye"} size={15} />
+              </button>
+            </div>
+          </div>
+          <button className="auth-submit" disabled={loading}><Icon name="lock" size={14} /> &nbsp;{loading ? "Connexion…" : "Se connecter"}</button>
+          <div className="auth-note">Compte Gestionnaire : <b>k.mbuyi@cimko.cd</b> / <b>Cimko@2026</b></div>
+        </form>
       </div>
     </div>
   );
@@ -1492,10 +1381,10 @@ function MapModule({ equipments, ots }) {
       {/* Vitrine Logistique Usine */}
       <div style={{ background: "white", borderRadius: 14, border: "1px solid #E3E8EC", padding: 18, margin: "16px 0", display: "flex", gap: 20, alignItems: "center", flexWrap: "wrap" }}>
         <img 
-          src="/usine.jpg" 
+          src="/assets/usine.jpg" 
           alt="Flotte CIMKO" 
           style={{ width: 220, height: 120, objectFit: "cover", borderRadius: 10 }}
-          onError={(e) => { e.target.src = "/usine.jpeg"; }}
+          onError={(e) => { e.target.src = "/usine.jpg"; }}
         />
         <div style={{ flex: 1, minWidth: 240 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaire, textTransform: "uppercase" }}>Flotte Logistique & Expédition Vrac</div>
@@ -1567,8 +1456,8 @@ function DashboardModule({ ots, equipments }) {
   return (
     <div className="module">
       {/* Bannière de l'Usine CIMKO avec camion et sac de ciment */}
-      <div className="dashboard-banner">
-        <div className="dashboard-banner-info">
+      <div style={{ background: "white", border: "1px solid " + COLORS.border, borderRadius: 14, overflow: "hidden", marginBottom: 20, display: "grid", gridTemplateColumns: "1.6fr 1fr", alignItems: "stretch" }}>
+        <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
             <span className="badge info" style={{ textTransform: "uppercase", letterSpacing: "0.05em" }}>Usine de Songololo</span>
             <span style={{ fontSize: 11, color: COLORS.muted, fontWeight: 600 }}>CIMKO · « To tonga Congo »</span>
@@ -1577,7 +1466,7 @@ function DashboardModule({ ots, equipments }) {
             Supervision de Maintenance Industrielle
           </div>
           <p style={{ color: COLORS.muted, fontSize: 12.5, margin: "6px 0 12px" }}>
-            Production continue de clinker et ciment CEM II 32,5 R. Suivi de disponibilité en temps réel sur les 7 zones opérationnelles.
+            Production de clinker et ciment CEM II 32,5 R. Suivi de disponibilité et interventions en temps réel.
           </p>
           <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
             <div><span style={{ fontSize: 18, fontWeight: 800, color: COLORS.ok }}>{availability}%</span> <span style={{ fontSize: 11, color: COLORS.muted }}>Disponibilité</span></div>
@@ -1585,12 +1474,20 @@ function DashboardModule({ ots, equipments }) {
             <div><span style={{ fontSize: 18, fontWeight: 800, color: COLORS.primaire }}>{totalOt}</span> <span style={{ fontSize: 11, color: COLORS.muted }}>OTs Actifs</span></div>
           </div>
         </div>
-        <img 
-          src="/usine.jpg" 
-          alt="Usine CIMKO" 
-          className="dashboard-banner-img"
-          onError={(e) => { e.target.src = "/usine.jpeg"; }}
-        />
+        <div style={{ position: "relative", minHeight: 160 }}>
+          <img 
+            src="/assets/usine.jpg" 
+            alt="Usine CIMKO" 
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            onError={(e) => { e.target.src = "/usine.jpg"; }}
+          />
+          <img 
+            src="/assets/ciment.jpg" 
+            alt="Ciment CIMKO" 
+            style={{ position: "absolute", bottom: 10, right: 10, height: 75, borderRadius: 6, border: "2px solid white", boxShadow: "0 4px 12px rgba(0,0,0,0.25)" }}
+            onError={(e) => { e.target.src = "/ciment.jpg"; }}
+          />
+        </div>
       </div>
 
       <div className="kpi-grid">
@@ -1695,6 +1592,7 @@ function AccountModule({ user, showToast }) {
 }
 
 function App() {
+  const [lang, setLang] = useState("fr");
   const [user, setUser] = useState(null);
   const [booted, setBooted] = useState(false);
   const [tab, setTab] = useState(null);
@@ -1702,6 +1600,8 @@ function App() {
   const [equipments, setEquipments] = useState([]);
   const [ots, setOts] = useState([]);
   const [parts, setParts] = useState([]);
+  const [notifs, setNotifs] = useState([]);
+  const [showNotifs, setShowNotifs] = useState(false);
   const [toast, setToast] = useState(null);
   const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 3000); };
 
@@ -1719,9 +1619,10 @@ function App() {
         Api.get("/api/directory").catch(()=>[]),
         Api.get("/api/equipments").catch(()=>[]),
         Api.get("/api/ots").catch(()=>[]),
-        Api.get("/api/parts").catch(()=>[])
-      ]).then(([dir, eq, list, pts]) => {
-        setUsers(dir); setEquipments(eq); setOts(list); setParts(pts);
+        Api.get("/api/parts").catch(()=>[]),
+        Api.get("/api/notifications").catch(()=>[])
+      ]).then(([dir, eq, list, pts, ntf]) => {
+        setUsers(dir); setEquipments(eq); setOts(list); setParts(pts); setNotifs(ntf);
       });
     }
   }, [user?.id]);
@@ -1752,6 +1653,7 @@ function App() {
 
   const visibleNav = NAV.filter(n => allowed.includes(n.id));
   const activeId = (tab === "account" || allowed.includes(tab)) ? tab : (visibleNav[0]?.id || "dash");
+  const unreadNotifs = notifs.filter(n => !n.read).length;
 
   function planOtFromReco(reco) {
     setTab("ot");
@@ -1782,10 +1684,10 @@ function App() {
       <nav className="nav">
         <div className="nav-brand">
           <img
-            src="/logo.png"
+            src="/assets/logo.png"
             alt="CIMKO"
             className="nav-brand-logo"
-            onError={(e) => { e.target.style.display = 'none'; }}
+            onError={(e) => { e.target.src = "/logo.png"; }}
           />
           <span className="nav-brand-title">GMAO CIMKO</span>
         </div>
@@ -1800,6 +1702,59 @@ function App() {
           <Icon name="shield-check" size={13} /> Sécurité
         </button>
 
+        {/* Espace Notifications (Cloche + Compteur) */}
+        <div style={{ position: "relative" }}>
+          <button 
+            className="icon-btn" 
+            onClick={() => setShowNotifs(!showNotifs)} 
+            style={{ position: "relative", color: "white", background: "rgba(255,255,255,0.12)", padding: "7px 9px", borderRadius: 8 }}
+            title="Notifications"
+          >
+            <Icon name="bell" size={14} />
+            {unreadNotifs > 0 && (
+              <span style={{ position: "absolute", top: -4, right: -4, background: "#C0392B", color: "white", borderRadius: "50%", padding: "1px 5px", fontSize: 9.5, fontWeight: 800 }}>
+                {unreadNotifs}
+              </span>
+            )}
+          </button>
+
+          {showNotifs && (
+            <div style={{ position: "absolute", right: 0, top: 40, width: 310, background: "white", borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,0.25)", zIndex: 500, padding: 14, color: COLORS.text }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #EEF2F4", paddingBottom: 8, marginBottom: 8 }}>
+                <b>Centre de notifications</b>
+                <button 
+                  className="btn tiny secondary" 
+                  onClick={() => {
+                    Api.post("/api/notifications/read-all").catch(()=>{});
+                    setNotifs(notifs.map(n => ({ ...n, read: true })));
+                  }}
+                >
+                  Tout marquer lu
+                </button>
+              </div>
+              <div style={{ maxHeight: 240, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+                {notifs.length === 0 ? (
+                  <div style={{ fontSize: 12, color: "#93A2AF", textAlign: "center", padding: 12 }}>Aucune notification récente.</div>
+                ) : (
+                  notifs.map(n => (
+                    <div key={n.id} style={{ background: n.read ? "#F8FBFC" : "#E4F5FB", padding: "8px 10px", borderRadius: 6, fontSize: 12 }}>
+                      <div style={{ fontWeight: 700, color: COLORS.primaire }}>{n.title}</div>
+                      <div style={{ color: COLORS.muted, fontSize: 11.5 }}>{n.body}</div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Sélecteur de Langue */}
+        <div className="nav-lang">
+          <button className={lang === "fr" ? "active" : ""} onClick={() => setLang("fr")}>FR</button>
+          <button className={lang === "en" ? "active" : ""} onClick={() => setLang("en")}>EN</button>
+        </div>
+
+        {/* Profil utilisateur & Déconnexion */}
         <div className="nav-user">
           <div className="nav-user-info">
             <div className="nav-user-name">{user.nom}</div>
