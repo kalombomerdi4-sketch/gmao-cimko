@@ -365,6 +365,7 @@ function AuthScreen({ onLogin }) {
 
   return (
     <div className="auth-bg">
+      <style>{globalCSS}</style>
       <div className="auth-card">
         <div className="auth-head">
           <div className="auth-logo"><Icon name="factory" size={22} strokeWidth={2.5} /></div>
@@ -1584,7 +1585,12 @@ function App() {
   }, [user?.id]);
 
   if (!booted) return <div style={{ padding: 40, textAlign: "center" }}>Chargement GMAO CIMKO…</div>;
-  if (!user) return <AuthScreen onLogin={u => { setUser(u); setTab((u.allowedModules || [])[0] || "dash"); }} />;
+  if (!user) return (
+    <>
+      <style>{globalCSS}</style>
+      <AuthScreen onLogin={u => { setUser(u); setTab((u.allowedModules || [])[0] || "dash"); }} />
+    </>
+  );
 
   const allowed = user.allowedModules || ["dash", "ot", "equip", "hist", "map"];
 
