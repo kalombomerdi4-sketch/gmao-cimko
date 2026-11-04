@@ -1,5 +1,6 @@
 // =====================================================================
 // GMAO CIMKO — Version Intégrée & Synchronisée (12 Modules)
+// Identité visuelle officielle CIMKO · « To tonga Congo »
 // Pile : React 18 + Recharts + Lucide + SQLite (better-sqlite3)
 // =====================================================================
 
@@ -124,20 +125,46 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
 .mono { font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.02em; }
 .barlow { font-family: 'Barlow', sans-serif; font-weight: 700; letter-spacing: 0.01em; }
 .app { min-height: 100vh; }
-.auth-bg { min-height: 100vh; background: linear-gradient(135deg, #0E3A5C 0%, #175582 60%, #0F6C97 130%); display:flex; align-items:center; justify-content:center; padding:20px; }
-.auth-card { background:white; border-radius: 18px; padding: 28px; width:100%; max-width: 440px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); }
-.auth-head { display:flex; align-items:center; gap:12px; margin-bottom: 18px; }
-.auth-logo { height: 44px; background: #F4F6F8; padding: 6px 10px; border-radius: 9px; display:flex; align-items:center; justify-content:center; color:#175582; font-weight:800; }
-.auth-title { font-family:'Barlow',sans-serif; font-weight:800; font-size:18px; color:#0E3A5C; }
-.auth-sub { font-size: 11.5px; color:#93A2AF; margin-top:1px; }
+.auth-bg {
+  min-height: 100vh;
+  background: linear-gradient(135deg, rgba(14, 58, 92, 0.90) 0%, rgba(23, 85, 130, 0.88) 60%, rgba(15, 108, 151, 0.92) 100%),
+              url('/assets/usine.jpg') center/cover no-repeat;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+.auth-card {
+  background:white;
+  border-radius: 18px;
+  padding: 32px 28px;
+  width:100%;
+  max-width: 440px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+  border: 1px solid rgba(255,255,255,0.2);
+}
+.auth-logo-wrap {
+  text-align: center;
+  margin-bottom: 20px;
+}
+.auth-logo-img {
+  height: 60px;
+  max-width: 180px;
+  object-fit: contain;
+}
+.auth-title { font-family:'Barlow',sans-serif; font-weight:800; font-size:19px; color:#0E3A5C; letter-spacing:0.02em; }
+.auth-sub { font-size: 12px; color:#5B6B7A; margin-top:2px; font-weight: 500; }
+.auth-motto { font-size: 11px; color:#175582; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 4px; }
 .auth-error { display:flex; align-items:center; gap:8px; background:#FBE9E7; color:#C0392B; font-size:12.5px; padding:10px 12px; border-radius:8px; margin-bottom:14px; font-weight:500; }
 .auth-field { display:flex; flex-direction:column; gap:6px; font-size:12px; color:#5B6B7A; font-weight:600; margin-bottom: 12px; }
 .auth-field input { border:1px solid #D3DBE1; background:#F8FBFC; border-radius:8px; padding:10px 12px; font-size:13.5px; outline:none; }
-.auth-submit { width:100%; background:#175582; color:white; border:none; border-radius:9px; padding:12px; font-size:13.5px; font-weight:700; cursor:pointer; margin-top: 4px; }
+.auth-submit { width:100%; background:#175582; color:white; border:none; border-radius:9px; padding:12px; font-size:13.5px; font-weight:700; cursor:pointer; margin-top: 4px; transition: background 0.2s; }
 .auth-submit:hover { background:#0E3A5C; }
 .auth-note { font-size: 11px; color: #93A2AF; text-align:center; margin-top: 14px; padding-top: 14px; border-top: 1px solid #EEF2F4; line-height: 1.5; }
-.nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; background: linear-gradient(120deg, #0a2d47 0%, #0E3A5C 100%); padding: 10px 20px; position:sticky; top:0; z-index: 100; border-bottom: 1px solid rgba(255,255,255,0.13); }
-.nav-brand { display:flex; align-items:center; gap:10px; margin-right: 8px; color: white; }
+
+.nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; background: linear-gradient(120deg, #0a2d47 0%, #0E3A5C 100%); padding: 8px 20px; position:sticky; top:0; z-index: 100; border-bottom: 1px solid rgba(255,255,255,0.13); }
+.nav-brand { display:flex; align-items:center; gap:10px; margin-right: 12px; color: white; }
+.nav-brand-logo { height: 28px; background: white; padding: 2px 6px; border-radius: 6px; object-fit: contain; }
 .nav-brand-title { font-family:'Barlow'; font-weight: 800; font-size: 14px; letter-spacing: 0.04em; }
 .nav-btn { display:flex; align-items:center; gap:6px; background:transparent; border:none; border-radius:8px; padding: 8px 11px; font-size: 12px; font-weight: 600; cursor: pointer; color: #CFE6F3; transition: all 0.15s; white-space: nowrap; }
 .nav-btn:hover { background: rgba(255,255,255,0.08); color: white; }
@@ -146,13 +173,16 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
 .nav-user-info { display:flex; flex-direction:column; align-items:flex-end; }
 .nav-user-name { font-size: 12px; font-weight: 600; }
 .nav-user-role { font-size: 10px; color: #9FD3EC; }
-.nav-lang { display:flex; gap:4px; background: rgba(255,255,255,0.12); border-radius:999px; padding:3px; }
-.nav-lang button { border:none; background:transparent; color:#CFE6F3; padding: 5px 10px; border-radius:999px; font-size: 11px; font-weight:700; cursor:pointer; }
-.nav-lang button.active { background:white; color:#175582; }
+
 .module { padding: 22px 28px; }
-.module-header { background: linear-gradient(120deg, #0E3A5C 0%, #175582 65%, #0F6C97 130%); border-radius: 14px; padding: 18px 22px; display:flex; justify-content:space-between; align-items:center; color:white; flex-wrap:wrap; gap:10px; }
-.module-title-block .title { font-family:'Barlow'; font-weight:800; font-size: 16px; }
-.module-title-block .sub { font-size: 11.5px; color: #cfe6f3; margin-top:2px; }
+.module-header {
+  background: linear-gradient(120deg, rgba(14, 58, 92, 0.94) 0%, rgba(23, 85, 130, 0.92) 65%, rgba(15, 108, 151, 0.95) 130%),
+              url('/assets/usine.jpg') center/cover no-repeat;
+  border-radius: 14px; padding: 20px 24px; display:flex; justify-content:space-between; align-items:center; color:white; flex-wrap:wrap; gap:10px;
+  box-shadow: 0 4px 18px rgba(14, 58, 92, 0.15);
+}
+.module-title-block .title { font-family:'Barlow'; font-weight:800; font-size: 17px; letter-spacing: 0.02em; }
+.module-title-block .sub { font-size: 12px; color: #cfe6f3; margin-top:2px; }
 .module-stats { display:flex; gap: 22px; }
 .module-stats .stat { display:flex; flex-direction:column; align-items:flex-end; }
 .module-stats .stat-num { font-family:'Barlow'; font-size: 22px; font-weight: 800; line-height:1; }
@@ -163,9 +193,7 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
 .layout-2 { display:grid; grid-template-columns: 220px 1fr; gap:20px; margin-top: 18px; align-items: start; }
 .side { background:white; border:1px solid ${COLORS.border}; border-radius:14px; padding: 16px; }
 .side-heading { font-family:'Barlow'; text-transform:uppercase; letter-spacing:0.08em; font-size:11.5px; color:#7C8A97; margin: 4px 0 14px; font-weight:700; }
-.side-sub { font-size: 10.5px; color:#93A2AF; margin: 14px 0 8px; text-transform:uppercase; letter-spacing:0.04em; font-weight:600; }
 .filter-pills { display:flex; flex-wrap:wrap; gap:6px; }
-.filter-pills.col { flex-direction:column; }
 .filter-pill { font-size: 12px; font-weight: 500; padding: 8px 11px; border-radius: 8px; border:1px solid ${COLORS.border}; background:#F8FBFC; color:#5B6B7A; cursor:pointer; }
 .filter-pill.is-active { background:#175582; color:white; border-color:#175582; }
 .filter-pill.danger.is-active { background:#C0392B; border-color:#C0392B; }
@@ -208,7 +236,6 @@ table tr.clickable:hover { background:#F8FBFC; cursor:pointer; }
 .kpi-val { font-family:'Barlow'; font-size: 24px; font-weight:800; color:#0E3A5C; line-height:1; }
 .chart-card { background:white; border:1px solid ${COLORS.border}; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
 .chart-title { font-family:'Barlow'; font-weight:700; font-size: 14px; color:#0E3A5C; margin-bottom: 4px; }
-.chart-sub { font-size: 11px; color:#93A2AF; margin-bottom: 10px; }
 .chart-grid-2 { display:grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
 @media(max-width: 980px){ .chart-grid-2{ grid-template-columns: 1fr; } .layout-2 { grid-template-columns: 1fr; } }
 .card-list { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
@@ -227,41 +254,10 @@ table tr.clickable:hover { background:#F8FBFC; cursor:pointer; }
 .step-dot { width: 28px; height: 28px; border-radius:50%; background:#F0F3F5; color:#93A2AF; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
 .step.done .step-dot { background:#1E8E5A; color:white; }
 .step.current .step-dot { background:#175582; color:white; }
-.tech-card { background:white; border:1px solid ${COLORS.border}; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
-.gauge-track { height: 9px; background:#EEF2F4; border-radius:999px; overflow:hidden; flex:1; }
-.gauge-fill { height: 100%; border-radius:999px; }
 .reco-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .reco-card { background:white; border:1px solid ${COLORS.border}; border-left: 3px solid ${COLORS.border}; border-radius: 12px; padding: 14px 16px; cursor:pointer; }
 .reco-card.prio-haute { border-left-color: #C0392B; }
-.reco-card.prio-moyenne { border-left-color: #C8801B; }
 `;
-
-const T = {
-  fr: {
-    appName: "GMAO CIMKO", company: "Cimenterie Kongo · Nyumba Ya Akiba",
-    login: "Connexion", identifier: "Matricule ou email", password: "Mot de passe",
-    signin: "Se connecter", logout: "Déconnexion",
-    m_admin: "Administration & Rôles", m_equip: "Équipements", m_ot: "Interventions (OT)",
-    m_plan: "Planning", m_load: "Charge", m_stock: "Stock", m_prov: "Prestataires",
-    m_report: "Rapports", m_hist: "Historique", m_dash: "Dashboard", m_reco: "Recommandations", m_map: "Carte",
-    st_cree: "Créé", st_planifie: "Planifié", st_en_cours: "En cours", st_attente_pieces: "Attente pièces",
-    st_termine: "Terminé", st_cloture: "Clôturé",
-    type_preventif: "Préventif", type_correctif: "Correctif", type_urgent: "Urgent",
-    pr_normale: "Normale", pr_haute: "Haute", pr_critique: "Critique",
-  },
-  en: {
-    appName: "CMMS CIMKO", company: "Cimenterie Kongo · Nyumba Ya Akiba",
-    login: "Sign in", identifier: "Badge or email", password: "Password",
-    signin: "Sign in", logout: "Sign out",
-    m_admin: "Administration", m_equip: "Equipment", m_ot: "Work Orders",
-    m_plan: "Planning", m_load: "Workload", m_stock: "Inventory", m_prov: "Providers",
-    m_report: "Reports", m_hist: "History", m_dash: "Dashboard", m_reco: "Recommendations", m_map: "Map",
-    st_cree: "Created", st_planifie: "Scheduled", st_en_cours: "In progress", st_attente_pieces: "Awaiting parts",
-    st_termine: "Completed", st_cloture: "Closed",
-    type_preventif: "Preventive", type_correctif: "Corrective", type_urgent: "Urgent",
-    pr_normale: "Normal", pr_haute: "High", pr_critique: "Critical",
-  }
-};
 
 const ROLE_META = {
   gestionnaire: { fr: "Gestionnaire", color: "#175582" },
@@ -281,23 +277,23 @@ function DeptBadge({ dept }) {
   if (!dept) return <span className="badge muted">Global</span>;
   return <span className="badge" style={{ background: DEPT_META[dept]?.soft || "#EEF2F4", color: DEPT_META[dept]?.color || "#5B6B7A" }}>{DEPT_META[dept]?.fr || dept}</span>;
 }
-function StatusBadge({ status, lang }) {
+function StatusBadge({ status }) {
   const s = {
-    cree: { color: COLORS.subtle, label: T[lang]?.st_cree || "Créé" },
-    planifie: { color: COLORS.accent, label: T[lang]?.st_planifie || "Planifié" },
-    en_cours: { color: COLORS.warn, label: T[lang]?.st_en_cours || "En cours" },
-    attente_pieces: { color: COLORS.violet, label: T[lang]?.st_attente_pieces || "Attente pièces" },
-    termine: { color: COLORS.ok, label: T[lang]?.st_termine || "Terminé" },
-    cloture: { color: COLORS.primaireDark, label: T[lang]?.st_cloture || "Clôturé" },
+    cree: { color: COLORS.subtle, label: "Créé" },
+    planifie: { color: COLORS.accent, label: "Planifié" },
+    en_cours: { color: COLORS.warn, label: "En cours" },
+    attente_pieces: { color: COLORS.violet, label: "Attente pièces" },
+    termine: { color: COLORS.ok, label: "Terminé" },
+    cloture: { color: COLORS.primaireDark, label: "Clôturé" },
   }[status] || { color: COLORS.subtle, label: status };
   return <span className="badge" style={{ background: s.color+"22", color: s.color }}>{s.label}</span>;
 }
-function TypeBadge({ type, lang }) {
+function TypeBadge({ type }) {
   const colors = { preventif: COLORS.primaire, correctif: COLORS.warn, urgent: COLORS.danger };
-  const label = T[lang]?.["type_"+type] || type;
-  return <span className="badge" style={{ background: colors[type]+"18", color: colors[type] }}>{label}</span>;
+  const labels = { preventif: "Préventif", correctif: "Correctif", urgent: "Urgent" };
+  return <span className="badge" style={{ background: colors[type]+"18", color: colors[type] }}>{labels[type] || type}</span>;
 }
-function PriorityBadge({ priority, lang }) {
+function PriorityBadge({ priority }) {
   const map = { normale: { color: COLORS.muted, label: "Normale" }, haute: { color: COLORS.warn, label: "Haute" }, critique: { color: COLORS.danger, label: "Critique" } };
   const p = map[priority] || map.normale;
   return <span className="badge" style={{ background: p.color+"22", color: p.color }}>{p.label}</span>;
@@ -345,7 +341,7 @@ function Drawer({ eyebrow, title, subtitle, onClose, children, footer }) {
 }
 
 // =====================================================================
-// 1) Authentification
+// 1) Authentification avec Identité Visuelle CIMKO
 // =====================================================================
 function AuthScreen({ onLogin }) {
   const [identifier, setIdentifier] = useState("");
@@ -367,13 +363,26 @@ function AuthScreen({ onLogin }) {
     <div className="auth-bg">
       <style>{globalCSS}</style>
       <div className="auth-card">
-        <div className="auth-head">
-          <div className="auth-logo"><Icon name="factory" size={22} strokeWidth={2.5} /></div>
-          <div>
-            <div className="auth-title">GMAO CIMKO</div>
-            <div className="auth-sub">Cimenterie Kongo · Nyumba Ya Akiba</div>
+        <div className="auth-logo-wrap">
+          <img
+            src="/assets/logo.png"
+            alt="CIMKO — Cimenterie Kongo"
+            className="auth-logo-img"
+            onError={(e) => {
+              e.target.onerror = null;
+              e.target.style.display = "none";
+              const fb = document.getElementById("auth-logo-fallback");
+              if (fb) fb.style.display = "block";
+            }}
+          />
+          <div id="auth-logo-fallback" style={{ display: "none", fontSize: 24, fontWeight: 800, color: COLORS.primaire }}>
+            CIMKO
           </div>
+          <div className="auth-title" style={{ marginTop: 8 }}>GMAO CIMKO</div>
+          <div className="auth-sub">Gestion de Maintenance Assistée par Ordinateur</div>
+          <div className="auth-motto">« To tonga Congo »</div>
         </div>
+
         {err && <div className="auth-error"><Icon name="alert-triangle" size={14} /> {err}</div>}
         <form onSubmit={submitLogin}>
           <div className="auth-field"><span>Matricule ou email</span>
@@ -388,7 +397,7 @@ function AuthScreen({ onLogin }) {
             </div>
           </div>
           <button className="auth-submit" disabled={loading}><Icon name="lock" size={14} /> &nbsp;{loading ? "Connexion…" : "Se connecter"}</button>
-          <div className="auth-note">Compte Gestionnaire démo : <b>k.mbuyi@cimko.cd</b> / <b>Cimko@2026</b></div>
+          <div className="auth-note">Usine de Songololo · Démo : <b>k.mbuyi@cimko.cd</b> / <b>Cimko@2026</b></div>
         </form>
       </div>
     </div>
@@ -396,9 +405,9 @@ function AuthScreen({ onLogin }) {
 }
 
 // =====================================================================
-// 2) Module Administration (Comptes, mot de passe direct & suppression)
+// 2) Module Administration
 // =====================================================================
-function AdminModule({ user, lang, showToast }) {
+function AdminModule({ user, showToast }) {
   const [q, setQ] = useState("");
   const [deptF, setDeptF] = useState("all");
   const [form, setForm] = useState(null);
@@ -507,9 +516,8 @@ function AdminModule({ user, lang, showToast }) {
           </div>
           {form._new && (
             <div className="field">
-              <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Mot de passe initial pour l'employé :</span>
+              <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Mot de passe initial :</span>
               <input value={form.password || ""} onChange={e=>setForm({...form, password: e.target.value})} placeholder="Cimko123" required />
-              <span style={{ fontSize: 11, color: COLORS.muted }}>Vous pourrez lui communiquer ce mot de passe simple. Il pourra le changer ensuite.</span>
             </div>
           )}
           <div className="field-row">
@@ -535,7 +543,7 @@ function AdminModule({ user, lang, showToast }) {
           <button className="btn primary" onClick={()=>setCreatedSummary(null)}>J'ai bien noté les accès</button>
         }>
           <div style={{ background: "#E4F5EC", border: "1px solid #1E8E5A", borderRadius: 8, padding: 14 }}>
-            <div style={{ fontSize: 13, marginBottom: 8 }}>Voici les accès de connexion à transmettre à l'employé (cette fenêtre reste affichée) :</div>
+            <div style={{ fontSize: 13, marginBottom: 8 }}>Accès à transmettre à l'employé :</div>
             <div style={{ display: "grid", gridTemplateColumns: "90px 1fr", gap: 6, fontSize: 13 }}>
               <b>Nom :</b> <div>{createdSummary.nom}</div>
               <b>Matricule :</b> <div className="mono">{createdSummary.matricule}</div>
@@ -543,13 +551,6 @@ function AdminModule({ user, lang, showToast }) {
               <b>Mot de passe :</b> <div className="mono" style={{ fontSize: 17, fontWeight: 800, color: "#175582" }}>{createdSummary.password}</div>
             </div>
           </div>
-          <button type="button" className="btn secondary" style={{ width: "100%", justifyContent: "center", marginTop: 8 }}
-            onClick={() => {
-              navigator.clipboard.writeText(`Identifiants GMAO CIMKO:\nMatricule: ${createdSummary.matricule}\nEmail: ${createdSummary.email}\nMot de passe: ${createdSummary.password}`);
-              alert("Identifiants copiés dans le presse-papier !");
-            }}>
-            <Icon name="copy" size={13} /> Copier les identifiants
-          </button>
         </Modal>
       )}
     </div>
@@ -557,7 +558,7 @@ function AdminModule({ user, lang, showToast }) {
 }
 
 // =====================================================================
-// 3) Module Interventions (OT) avec consommation directe de pièces
+// 3) Module Interventions (OT)
 // =====================================================================
 function OTModule({ ots, setOts, equipments, users, parts, setParts, showToast }) {
   const [q, setQ] = useState("");
@@ -596,7 +597,6 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, showToast }
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
 
-  // Consommer une pièce de rechange et déduire le stock automatiquement
   async function consumePart(ot, partId, qty) {
     try {
       await Api.post("/api/ots/" + ot.id + "/consume-part", { partId, qty: Number(qty || 1) });
@@ -661,15 +661,14 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, showToast }
               <tr key={o.id} className="clickable" onClick={()=>setDetail(o)}>
                 <td className="mono" style={{ color: COLORS.primaire, fontWeight: 600 }}>{o.number}</td>
                 <td><b>{o.equipmentName}</b><div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>{o.equipmentTag}</div></td>
-                <td><TypeBadge type={o.type} lang="fr" /></td>
-                <td><PriorityBadge priority={o.priority} lang="fr" /></td>
-                <td><StatusBadge status={o.status} lang="fr" /></td>
+                <td><TypeBadge type={o.type} /></td>
+                <td><PriorityBadge priority={o.priority} /></td>
+                <td><StatusBadge status={o.status} /></td>
                 <td className="mono" style={{ fontSize: 12 }}>{o.createdOn}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        {filtered.length === 0 && <div className="empty">Aucun OT trouvé.</div>}
       </div>
 
       {detail && <OTDrawer ot={detail} users={users} parts={parts} onConsumePart={consumePart} onClose={()=>setDetail(null)} onAdvance={()=>advance(detail)} onSaveRca={rca => saveRca(detail, rca)} />}
@@ -775,7 +774,7 @@ function OTDrawer({ ot, users, parts, onConsumePart, onClose, onAdvance, onSaveR
     <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · créé le ${ot.createdOn}`} onClose={onClose}
       footer={ot.status !== "cloture" && <button className="btn primary" onClick={onAdvance}>Passer à l'étape suivante <Icon name="arrow-right" size={13} /></button>}>
       <div style={{ display:"flex", gap:8, marginBottom:10 }}>
-        <TypeBadge type={ot.type} lang="fr" /><PriorityBadge priority={ot.priority} lang="fr" /><StatusBadge status={ot.status} lang="fr" />
+        <TypeBadge type={ot.type} /><PriorityBadge priority={ot.priority} /><StatusBadge status={ot.status} />
       </div>
       <p style={{ margin: "10px 0" }}>{ot.description || "Aucune description renseignée."}</p>
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, margin:"14px 0" }}>
@@ -792,7 +791,6 @@ function OTDrawer({ ot, users, parts, onConsumePart, onClose, onAdvance, onSaveR
         ))}
       </div>
 
-      {/* Synchronisation Stock directe : Consommer une pièce pour cet OT */}
       <div style={{ background: "#F8FBFC", border: "1px solid #E3E8EC", borderRadius: 8, padding: 12, margin: "16px 0" }}>
         <div style={{ fontWeight: 700, fontSize: 12.5, color: COLORS.primaire, marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
           <Icon name="boxes" size={14} /> Consommer une pièce du stock pour cette intervention :
@@ -819,7 +817,7 @@ function OTDrawer({ ot, users, parts, onConsumePart, onClose, onAdvance, onSaveR
 }
 
 // =====================================================================
-// 4) Module Planning (Sélection de machine facile & Synchronisation)
+// 4) Module Planning
 // =====================================================================
 function PlanningModule({ ots, setOts, equipments, showToast }) {
   const today = new Date();
@@ -967,7 +965,7 @@ function PlanTaskModal({ form, equipments, onClose, onCreate }) {
 }
 
 // =====================================================================
-// 5) Module Stock (Alertes seuil & Mouvements)
+// 5) Module Stock
 // =====================================================================
 function StockModule({ parts, setParts, showToast }) {
   const [q, setQ] = useState("");
@@ -1094,7 +1092,7 @@ function StockModule({ parts, setParts, showToast }) {
 }
 
 // =====================================================================
-// 6) Module Prestataires (Liaison OT directe par menu déroulant)
+// 6) Module Prestataires
 // =====================================================================
 function ProvidersModule({ ots, showToast }) {
   const [providers, setProviders] = useState([]);
@@ -1174,7 +1172,6 @@ function ProvidersModule({ ots, showToast }) {
               </div>
             }
 
-            {/* Menu déroulant pour lier un vrai OT sans taper */}
             <div style={{ marginTop:14, display:"flex", gap:6 }}>
               <select value={selectedOtToLink} onChange={e=>setSelectedOtToLink(e.target.value)} style={{ flex:1, padding:7, borderRadius:6, border:"1px solid #D3DBE1" }}>
                 <option value="">-- Choisir un OT à rattacher à ce prestataire --</option>
@@ -1211,7 +1208,7 @@ function ProvidersModule({ ots, showToast }) {
 }
 
 // =====================================================================
-// 7) Module Rapports (Validation hiérarchique)
+// 7) Module Rapports
 // =====================================================================
 function ReportsModule({ ots }) {
   const reports = ots.filter(ot => ot.rca);
@@ -1237,7 +1234,7 @@ function ReportsModule({ ots }) {
             ))}
           </tbody>
         </table>
-        {reports.length === 0 && <div className="empty">Aucun rapport validé pour le moment. Remplissez le rapport d'un OT pour le voir ici.</div>}
+        {reports.length === 0 && <div style={{ padding: 20, textAlign: "center", color: "#93A2AF" }}>Aucun rapport validé pour le moment. Remplissez le rapport d'un OT pour le voir ici.</div>}
       </div>
 
       {detail && (
@@ -1254,7 +1251,7 @@ function ReportsModule({ ots }) {
 }
 
 // =====================================================================
-// 8) Module Historique (Timeline & Détection pannes récurrentes)
+// 8) Module Historique
 // =====================================================================
 function HistoryModule({ equipments, ots }) {
   const [q, setQ] = useState("");
@@ -1294,14 +1291,14 @@ function HistoryModule({ equipments, ots }) {
       {detail && (
         <Drawer eyebrow="Historique des travaux" title={detail.name} subtitle={detail.tag} onClose={()=>setDetail(null)}>
           <div style={{ display:"flex", flexDirection:"column", gap:10, marginTop:10 }}>
-            {detail.entries.length === 0 ? <div className="empty">Aucune intervention sur cette machine.</div> :
+            {detail.entries.length === 0 ? <div style={{ padding: 20, textAlign: "center", color: "#93A2AF" }}>Aucune intervention sur cette machine.</div> :
               detail.entries.map(e => (
                 <div key={e.id} style={{ background:"#F8FBFC", padding:10, borderRadius:8, borderLeft:`3px solid ${e.type==="urgent"?COLORS.danger:COLORS.primaire}` }}>
                   <div style={{ display:"flex", justifyContent:"space-between" }}>
                     <b>{e.number}</b> <span className="mono" style={{ fontSize:11 }}>{e.createdOn}</span>
                   </div>
                   <div style={{ fontSize:12.5, margin:"4px 0" }}>{e.description || "Entretien."}</div>
-                  <StatusBadge status={e.status} lang="fr" />
+                  <StatusBadge status={e.status} />
                 </div>
               ))
             }
@@ -1313,10 +1310,9 @@ function HistoryModule({ equipments, ots }) {
 }
 
 // =====================================================================
-// 9) Module Recommandations (Génération d'OT en 1 clic)
+// 9) Module Recommandations
 // =====================================================================
 function RecommendationsModule({ ots, onPlanOtFromReco }) {
-  // Détection automatique en direct depuis les vrais OTs
   const autoRecos = useMemo(() => {
     const counts = {};
     ots.forEach(o => {
@@ -1359,7 +1355,7 @@ function RecommendationsModule({ ots, onPlanOtFromReco }) {
             </button>
           </div>
         ))}
-        {autoRecos.length === 0 && <div className="empty">Aucune alerte de panne récurrente actuellement. L'usine tourne bien !</div>}
+        {autoRecos.length === 0 && <div style={{ padding: 20, textAlign: "center", color: "#93A2AF" }}>Aucune alerte de panne récurrente actuellement. L'usine tourne bien !</div>}
       </div>
     </div>
   );
@@ -1381,7 +1377,7 @@ function MapModule({ equipments, ots }) {
 
   return (
     <div className="module">
-      <div className="module-header"><div className="module-title-block"><div className="title">Carte & Localisation des Lignes de Production</div><div className="sub">Cimenterie Kongo · Nyumba Ya Akiba</div></div></div>
+      <div className="module-header"><div className="module-title-block"><div className="title">Carte & Localisation des Lignes de Production</div><div className="sub">Cimenterie Kongo · Songololo</div></div></div>
       <div className="map-flow" style={{ marginTop: 20 }}>
         {ZONES.map((z, i) => {
           const zoneEquips = equipments.filter(e => String(e.zoneId).replace("z","") === z.code);
@@ -1417,9 +1413,9 @@ function MapModule({ equipments, ots }) {
 }
 
 // =====================================================================
-// 11) Module Dashboard (Calculs dynamiques)
+// 11) Module Dashboard (Indicateurs & Bannière CIMKO)
 // =====================================================================
-function DashboardModule({ ots, equipments, lang }) {
+function DashboardModule({ ots, equipments }) {
   const totalOt = ots.length;
   const preventif = ots.filter(o => o.type === "preventif").length;
   const correctif = ots.filter(o => o.type === "correctif").length;
@@ -1443,7 +1439,10 @@ function DashboardModule({ ots, equipments, lang }) {
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">Dashboard & KPIs Industriels</div><div className="sub">Indicateurs de performance de maintenance</div></div>
+        <div className="module-title-block">
+          <div className="title">Dashboard & KPIs Industriels — CIMKO</div>
+          <div className="sub">Cimenterie Kongo (Songololo) · « To tonga Congo »</div>
+        </div>
         <div className="module-stats">
           <div className="stat"><div className="stat-num">{totalOt}</div><div className="stat-label">OT total</div></div>
           <div className="stat"><div className="stat-num ok">{availability}%</div><div className="stat-label">Disponibilité</div></div>
@@ -1552,7 +1551,6 @@ function AccountModule({ user, showToast }) {
 }
 
 function App() {
-  const [lang, setLang] = useState("fr");
   const [user, setUser] = useState(null);
   const [booted, setBooted] = useState(false);
   const [tab, setTab] = useState(null);
@@ -1617,7 +1615,7 @@ function App() {
 
   function renderActive() {
     switch (activeId) {
-      case "admin":   return <AdminModule user={user} lang={lang} showToast={showToast} />;
+      case "admin":   return <AdminModule user={user} showToast={showToast} />;
       case "ot":      return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} parts={parts} setParts={setParts} showToast={showToast} />;
       case "plan":    return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} showToast={showToast} />;
       case "equip":   return <EquipmentModule equipments={equipments} />;
@@ -1627,9 +1625,9 @@ function App() {
       case "hist":    return <HistoryModule equipments={equipments} ots={ots} />;
       case "reco":    return <RecommendationsModule ots={ots} onPlanOtFromReco={planOtFromReco} />;
       case "map":     return <MapModule equipments={equipments} ots={ots} />;
-      case "dash":    return <DashboardModule ots={ots} equipments={equipments} lang={lang} />;
+      case "dash":    return <DashboardModule ots={ots} equipments={equipments} />;
       case "account": return <AccountModule user={user} showToast={showToast} />;
-      default:        return <DashboardModule ots={ots} equipments={equipments} lang={lang} />;
+      default:        return <DashboardModule ots={ots} equipments={equipments} />;
     }
   }
 
@@ -1639,7 +1637,12 @@ function App() {
       <ToastArea msg={toast} onClear={() => setToast(null)} />
       <nav className="nav">
         <div className="nav-brand">
-          <Icon name="layout-grid" size={16} />
+          <img
+            src="/assets/logo.png"
+            alt="CIMKO"
+            className="nav-brand-logo"
+            onError={(e) => { e.target.style.display = 'none'; }}
+          />
           <span className="nav-brand-title">GMAO CIMKO</span>
         </div>
 
