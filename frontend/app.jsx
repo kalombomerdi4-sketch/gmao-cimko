@@ -1,4 +1,3 @@
-
 // =====================================================================
 // GMAO CIMKO — Version Intégrée & Synchronisée (12 Modules)
 // Identité officielle CIMKO · Moteur Métier & API connectées
@@ -7,6 +6,7 @@
 
 const { useState, useEffect, useMemo, useRef } = React;
 
+// Convertisseur sécurisé pour éviter tout crash sur les listes
 const toArr = (v, key) => {
   if (Array.isArray(v)) return v;
   if (key && Array.isArray(v?.[key])) return v[key];
@@ -410,7 +410,6 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .badge.danger { background: #FBE9E7; color: #C0392B; }
 .badge.info { background: #E4F5FB; color: #175582; }
 .badge.muted { background: #EEF2F4; color: #5B6B7A; }
-
 .overlay { position: fixed; inset: 0; background: rgba(14,58,92,0.78); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 20px; }
 .modal { background: white; border-radius: 16px; padding: 22px; width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 14px; max-height: 90vh; overflow-y: auto; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; }
@@ -431,7 +430,7 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .chart-card { background: white; border: 1px solid ${COLORS.border}; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
 .chart-title { font-family: 'Barlow'; font-weight: 700; font-size: 14px; color: #0E3A5C; margin-bottom: 4px; }
 .chart-grid-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
-@media(max-width: 980px){ .chart-grid-2{ grid-template-columns: 1fr; } }
+@media(max-width: 980px){ .chart-grid-2{ grid-template-columns: 1fr; } .layout-2 { grid-template-columns: 1fr; } }
 .card-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .zone-card { background: white; border: 1px solid ${COLORS.border}; border-radius: 12px; padding: 16px; cursor: pointer; }
 .map-flow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
@@ -539,7 +538,7 @@ function Drawer({ eyebrow, title, subtitle, onClose, children, footer }) {
 }
 
 // =====================================================================
-// 1) Authentification (Épurée sans image de camion)
+// 1) Authentification
 // =====================================================================
 function AuthScreen({ onLogin, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
@@ -778,7 +777,6 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
     return okQ && okS && okT;
   }), [safeOts, q, statusF, typeF]);
 
-  // Workflow direct d'usine : cree ➔ planifie ➔ en_cours ➔ termine ➔ cloture
   function getDirectNextStatus(s) { 
     return { cree: "planifie", planifie: "en_cours", en_cours: "termine", attente_pieces: "termine", termine: "cloture" }[s] || s; 
   }
@@ -801,7 +799,6 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
 
-  // Enregistre la consommation de pièce en base ET dans la fiche OT
   async function consumePart(ot, partId, qty) {
     try {
       const amount = Number(qty || 1);
@@ -810,7 +807,6 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
       if (!targetPart) return alert("Pièce introuvable.");
       if (targetPart.qty < amount) return alert(`Stock insuffisant (${targetPart.qty} dispo).`);
 
-      // 1. Mouvement de stock
       await Api.post(`/api/parts/${partId}/movement`, {
         type: "sortie",
         qty: amount,
@@ -818,11 +814,9 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
         ot_number: ot.number
       });
 
-      // 2. Mise à jour de l'OT
       const newPartsUsed = [...(ot.partsUsed || []), { ref: targetPart.ref, name: targetPart.name, qty: amount }];
       const updatedOt = await Api.put("/api/ots/" + ot.id, { ...ot, partsUsed: newPartsUsed });
 
-      // 3. Mise à jour des états React
       setParts(safeParts.map(p => p.id === partId ? { ...p, qty: Math.max(0, p.qty - amount) } : p));
       setOts(safeOts.map(o => o.id === ot.id ? updatedOt : o));
       setDetail(updatedOt);
@@ -1051,7 +1045,6 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
         ))}
       </div>
 
-      {/* Pièces déjà consommées sur cet OT */}
       {(ot.partsUsed || []).length > 0 && (
         <div style={{ background: "#EEF2F4", borderRadius: 8, padding: 10, margin: "12px 0" }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.text, marginBottom: 4 }}>Pièces utilisées :</div>
@@ -1064,7 +1057,6 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
         </div>
       )}
 
-      {/* Ajout de pièce de rechange */}
       <div style={{ background: "#F8FBFC", border: "1px solid #E3E8EC", borderRadius: 8, padding: 12, margin: "14px 0" }}>
         <div style={{ fontWeight: 700, fontSize: 12.5, color: COLORS.primaire, marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
           <Icon name="boxes" size={14} /> {t.consumePart} :
@@ -1480,7 +1472,7 @@ function ProvidersModule({ ots, lang = "fr", showToast }) {
 }
 
 // =====================================================================
-// 7) Module Rapports (Tiroir interactif)
+// 7) Module Rapports
 // =====================================================================
 function ReportsModule({ ots, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
@@ -1524,7 +1516,7 @@ function ReportsModule({ ots, lang = "fr" }) {
 }
 
 // =====================================================================
-// 8) Module Historique (Timeline interactive)
+// 8) Module Historique
 // =====================================================================
 function HistoryModule({ equipments, ots, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
@@ -1583,7 +1575,7 @@ function HistoryModule({ equipments, ots, lang = "fr" }) {
 }
 
 // =====================================================================
-// 9) Module Recommandations (Création d'OT Pré-remplie)
+// 9) Module Recommandations
 // =====================================================================
 function RecommendationsModule({ ots, lang = "fr", onPlanOtFromReco }) {
   const t = I18N[lang] || I18N.fr;
@@ -2021,7 +2013,6 @@ function App() {
   const safeNotifs = toArr(notifs);
   const unreadNotifs = safeNotifs.filter(n => n && !n.read).length;
 
-  // Pré-remplit l'OT depuis une recommandation automatique
   function planOtFromReco(reco) {
     setPrefillOt({
       type: "preventif",
@@ -2151,4 +2142,3 @@ root.render(
     <App />
   </ErrorBoundary>
 );
-
