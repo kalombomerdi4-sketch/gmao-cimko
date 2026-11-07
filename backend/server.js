@@ -152,7 +152,11 @@ const server = app.listen(config.port, config.host, () => {
 
 function shutdown(signal) {
   server.close(() => {
-    try { db.close(); } catch {}
+    try {
+      db.close();
+    } catch (e) {
+      /* ignore */
+    }
     process.exit(0);
   });
 }
@@ -160,4 +164,3 @@ process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
 export default app;
-```
