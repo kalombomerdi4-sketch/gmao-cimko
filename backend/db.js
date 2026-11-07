@@ -239,7 +239,7 @@ ensureColumns("ots", {
   history: "TEXT",
   closedAt: "TEXT",
   closedBy: "TEXT",
-  signature_tech: "TEXT", // Migration pour signature tactile
+  signature_tech: "TEXT",
   createdBy: "TEXT",
   created_at: "TEXT",
   updated_at: "TEXT",
