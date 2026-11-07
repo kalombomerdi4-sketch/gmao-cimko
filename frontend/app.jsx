@@ -1,15 +1,17 @@
 // =====================================================================
-// GMAO CIMKO — Version Industrielle Avancée v4.0
+// GMAO CIMKO — Version Industrielle Avancée v4.0 (PARTIE 1 / 2)
 // PDF Officiel Réel + Registre Excel NYA-PLN-FRM-003.00 + Gantt + Organigramme
 // =====================================================================
 
 const { useState, useEffect, useMemo, useRef } = React;
 
+// Récupération sécurisée de Recharts depuis window
 const {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer, ComposedChart
 } = window.Recharts || Recharts || {};
 
+// Convertisseur sécurisé pour garantir un tableau sur toutes les réponses
 const toArr = (v, key) => {
   if (Array.isArray(v)) return v;
   if (key && Array.isArray(v?.[key])) return v[key];
@@ -793,7 +795,6 @@ function PrintableCimkoReport({ report, users, onClose }) {
   const safeUsers = toArr(users);
   const dept = report?.dept || "electrique";
 
-  // Recherche des vrais responsables du département de la machine
   const techUser = safeUsers.find(u => u.id === report?.technicianId || u.nom === report?.technician) ||
     safeUsers.find(u => u.role === "technicien" && (u.dept === dept || !u.dept)) ||
     { nom: "Technicien Assigné", matricule: "EL-0201", role: "technicien" };
@@ -808,7 +809,6 @@ function PrintableCimkoReport({ report, users, onClose }) {
     safeUsers.find(u => u.role === "gestionnaire") ||
     { nom: "Tshibangu Kabeya", matricule: "EL-0089", role: "manager" };
 
-  // Récupère l'avatar du technicien enregistré en local
   const techAvatar = techUser?.avatar || localStorage.getItem("cimko_avatar_" + techUser?.id) || "/assets/logo.png";
 
   const handleAddImage = (e) => {
@@ -831,7 +831,6 @@ function PrintableCimkoReport({ report, users, onClose }) {
         <button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> {isFr ? "Imprimer / Exporter PDF" : "Print / Export PDF"}</button>
       </>}>
 
-      {/* Barre d'outils du rapport : Langue et Ajout de photos */}
       <div className="no-print" style={{ background: "#EEF2F4", padding: "10px 14px", borderRadius: 8, display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontSize: 12, fontWeight: 700 }}>Langue du document :</span>
@@ -846,7 +845,6 @@ function PrintableCimkoReport({ report, users, onClose }) {
         </label>
       </div>
 
-      {/* DOCUMENT IMPRIMABLE A4 STRICTEMENT CONFORME AU PDF OFFICIEL CIMKO */}
       <div id="cimko-pdf-print-area" style={{ background: "white", padding: 24, border: "1px solid #000", fontFamily: "'Times New Roman', serif", color: "#000", lineHeight: 1.35 }}>
 
         {/* CADRE 1 : EN-TÊTE + SIGNATAIRES RÉELS (PAGE 1) */}
@@ -863,7 +861,6 @@ function PrintableCimkoReport({ report, users, onClose }) {
             </div>
           </div>
 
-          {/* Photo de l'équipement au centre */}
           <div style={{ textAlign: "center", padding: "16px", background: "#FAFAFA", borderBottom: "2px solid #000" }}>
             {images[0] ? (
               <img src={images[0]} alt="Machine" style={{ maxHeight: 170, maxWidth: "100%", objectFit: "contain", borderRadius: 4 }} />
@@ -874,10 +871,9 @@ function PrintableCimkoReport({ report, users, onClose }) {
             )}
           </div>
 
-          {/* LES 4 SIGNATAIRES RÉELS DU DÉPARTEMENT AVEC PHOTO DU TECHNICIEN */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", fontSize: 10.5 }}>
             
-            {/* 1. PREPARED BY (Technicien réel avec photo de profil) */}
+            {/* 1. PREPARED BY */}
             <div style={{ borderRight: "1px solid #000", padding: 8 }}>
               <div style={{ fontWeight: "bold", borderBottom: "1px solid #999", paddingBottom: 3 }}>
                 {isFr ? "Rédigé par" : "Prepared By"}
@@ -896,7 +892,7 @@ function PrintableCimkoReport({ report, users, onClose }) {
               <div style={{ fontSize: 9.5 }}><b>Date :</b> {report?.createdOn || "—"}</div>
             </div>
 
-            {/* 2. REVIEWED BY 1 (Superviseur réel) */}
+            {/* 2. REVIEWED BY 1 */}
             <div style={{ borderRight: "1px solid #000", padding: 8 }}>
               <div style={{ fontWeight: "bold", borderBottom: "1px solid #999", paddingBottom: 3 }}>
                 {isFr ? "Vérifié par (Sup.)" : "Reviewed By"}
@@ -908,7 +904,7 @@ function PrintableCimkoReport({ report, users, onClose }) {
               <div style={{ fontSize: 9.5 }}><b>Date :</b> —</div>
             </div>
 
-            {/* 3. REVIEWED BY 2 (Deputy Manager réel) */}
+            {/* 3. REVIEWED BY 2 */}
             <div style={{ borderRight: "1px solid #000", padding: 8 }}>
               <div style={{ fontWeight: "bold", borderBottom: "1px solid #999", paddingBottom: 3 }}>
                 {isFr ? "Contrôlé par (D.M)" : "Reviewed By"}
@@ -920,7 +916,7 @@ function PrintableCimkoReport({ report, users, onClose }) {
               <div style={{ fontSize: 9.5 }}><b>Date :</b> —</div>
             </div>
 
-            {/* 4. APPROVED BY (Manager H.O.D réel) */}
+            {/* 4. APPROVED BY */}
             <div style={{ padding: 8 }}>
               <div style={{ fontWeight: "bold", borderBottom: "1px solid #999", paddingBottom: 3 }}>
                 {isFr ? "Approuvé par (H.O.D)" : "Approved By"}
@@ -937,7 +933,7 @@ function PrintableCimkoReport({ report, users, onClose }) {
 
         <div className="pdf-page-break" />
 
-        {/* SECTION 1 : CONTEXTE, ENJEUX ET OBJECTIFS */}
+        {/* SECTION 1 : CONTEXTE ET OBJECTIFS */}
         <div style={{ marginTop: 18 }}>
           <h3 style={{ fontSize: 13, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 4 }}>
             1. {isFr ? "Contexte, Enjeux et Objectifs Techniques" : "Context, Challenges, and Objectives"}
@@ -955,7 +951,7 @@ function PrintableCimkoReport({ report, users, onClose }) {
           </ul>
         </div>
 
-        {/* SECTION 2 : PIÈCES CONSOMMÉES ET STANDARDS */}
+        {/* SECTION 2 : PIÈCES ET MATÉRIEL */}
         <div style={{ marginTop: 18 }}>
           <h3 style={{ fontSize: 13, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 4 }}>
             2. {isFr ? "Pièces de Rechange Consommées & Matériel" : "Parts Consumed & Standards Used"}
@@ -988,7 +984,7 @@ function PrintableCimkoReport({ report, users, onClose }) {
           </table>
         </div>
 
-        {/* SECTION 3 : CONSTAT TECHNIQUE ET ANALYSE DES CAUSES (RCA) */}
+        {/* SECTION 3 : CONSTAT RCA */}
         <div style={{ marginTop: 18 }}>
           <h3 style={{ fontSize: 13, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 4 }}>
             3. {isFr ? "Constat Technique & Analyse des Causes Racines (RCA)" : "Technical Findings & Root Cause Analysis (RCA)"}
@@ -1005,7 +1001,7 @@ function PrintableCimkoReport({ report, users, onClose }) {
           </div>
         </div>
 
-        {/* SECTION 4 : PREUVES PHOTOGRAPHIQUES (MULTIPLE IMAGES) */}
+        {/* SECTION 4 : PHOTOS TERRAIN */}
         {images.length > 1 && (
           <div style={{ marginTop: 22 }}>
             <h3 style={{ fontSize: 13, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 4 }}>
@@ -1022,7 +1018,7 @@ function PrintableCimkoReport({ report, users, onClose }) {
           </div>
         )}
 
-        {/* SECTION 5 : ATTESTATION DE CONFORMITÉ & CLÔTURE */}
+        {/* SECTION 5 : ATTESTATION FINALE */}
         <div style={{ marginTop: 22, borderTop: "2px solid #000", paddingTop: 8 }}>
           <div style={{ fontSize: 11, fontWeight: "bold", textTransform: "uppercase" }}>
             {isFr ? "DÉCLARATION DE CONFORMITÉ INDUSTRIELLE :" : "CERTIFICATION STATEMENT :"}
@@ -1048,7 +1044,6 @@ function exportToExactExcelRegister(ots, equipments, selectedDept = "electrique"
 
   const deptTitle = selectedDept === "mecanique" ? "MECHANICAL" : "ELECTRICAL";
 
-  // En-têtes conformes au tableau de l'usine
   const tableHeaders = [
     "Nos", "Area Code", "Eqpt No", "Eqpt Name", "Problem faced",
     "Coorective Action", "Task received from/Department", "Date fault/task is",
@@ -1056,7 +1051,6 @@ function exportToExactExcelRegister(ots, equipments, selectedDept = "electrique"
     "Feedback from department Date"
   ];
 
-  // Construction du HTML compatible Excel (.xls) avec couleurs et bordures réelles
   let html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
   <head>
     <meta charset="utf-8">
@@ -1072,14 +1066,12 @@ function exportToExactExcelRegister(ots, equipments, selectedDept = "electrique"
   </head>
   <body>
     <table>
-      <!-- LIGNE 1 : LOGO + TITRE OFFICIEL + RÉFÉRENCE FORMULAIRE -->
       <tr>
         <td colspan="2" style="font-weight:bold; font-size:14pt; color:#175582;">CIMKO</td>
         <td colspan="8" class="header-title">${deptTitle} MAINTENANCE REGISTER RECORD</td>
         <td colspan="3" class="header-ref">NYA-PLN-FRM-003.00</td>
       </tr>
       <tr><td colspan="13"></td></tr>
-      <!-- LIGNE 2 : LES 13 COLONNES OFFICIELLES -->
       <tr>
         ${tableHeaders.map((h, i) => `<th class="${i === 12 ? 'col-header-blue' : 'col-header'}">${h}</th>`).join('')}
       </tr>
@@ -1143,7 +1135,6 @@ function OrgChartModal({ users, onClose }) {
     return u.dept === selectedDept || !u.dept;
   });
 
-  // Tri par niveau hiérarchique : 0 (Gestionnaire) ➔ 1 (Manager/Deputy) ➔ 2 (Assistant) ➔ 3 (Sup/Ing) ➔ 4 (Tech)
   const byLevel = [0, 1, 2, 3, 4].map(lvl =>
     filtered.filter(u => (ROLE_META[u.role]?.level ?? 4) === lvl)
   );
@@ -1195,7 +1186,15 @@ function OrgChartModal({ users, onClose }) {
 }
 
 // =====================================================================
-// 1) Authentification
+// FIN DE LA PARTIE 1 / 2
+// (Ne copiez rien de plus pour l'instant)
+// =====================================================================
+// =====================================================================
+// PARTIE 2 / 2 (À COLLER DIRECTEMENT SOUS LA PARTIE 1)
+// =====================================================================
+
+// =====================================================================
+// 1) Authentification (Épurée sans image de camion)
 // =====================================================================
 function AuthScreen({ onLogin, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
@@ -1325,7 +1324,7 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
           <div className="title">{t.admin}</div>
           <div className="sub">Gestion des profils et organigramme de maintenance</div>
         </div>
-        <div style={{ display: "flex", gap: 10 }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button className="btn secondary" onClick={() => setShowOrgChart(true)} style={{ background: "white", color: COLORS.primaire }}>
             <Icon name="git-pull-request" size={14} /> Organigramme Départemental
           </button>
@@ -1853,7 +1852,7 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
 function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const today = new Date();
-  const [viewMode, setViewMode] = useState("calendar"); // 'calendar' | 'gantt'
+  const [viewMode, setViewMode] = useState("calendar");
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
   const [form, setForm] = useState(null);
@@ -1911,7 +1910,6 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
           <div className="sub">{t.planSub} · {currentMonths[month]} {year}</div>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          {/* Bascule Calendrier / Gantt */}
           <div className="nav-lang" style={{ background: "rgba(255,255,255,0.2)", padding: 2 }}>
             <button className={viewMode === "calendar" ? "active" : ""} onClick={() => setViewMode("calendar")}>
               <Icon name="calendar" size={12} /> Calendrier
@@ -1937,7 +1935,6 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
         </div>
       </div>
 
-      {/* VUE 1 : CALENDRIER */}
       {viewMode === "calendar" && (
         <div className="calendar">
           <div className="calendar-head">{weekdays.map(w => <div key={w}>{w}</div>)}</div>
@@ -1960,7 +1957,6 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
         </div>
       )}
 
-      {/* VUE 2 : DIAGRAMME DE GANTT */}
       {viewMode === "gantt" && (
         <div className="gantt-wrap">
           <div className="gantt-header">
@@ -1978,7 +1974,7 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
           ) : (
             monthTasks.map(task => {
               const startDay = new Date(task.createdOn).getDate();
-              const duration = 2; // Durée par défaut
+              const duration = 2;
               const leftPercent = ((startDay - 1) / daysInMonth) * 100;
               const widthPercent = Math.max(3.5, (duration / daysInMonth) * 100);
               const barColor = task.status === "cloture" ? COLORS.primaireDark : (task.status === "termine" ? COLORS.ok : (task.status === "en_cours" ? COLORS.warn : COLORS.primaire));
@@ -2049,7 +2045,7 @@ function PlanTaskModal({ form, equipments, lang = "fr", onClose, onCreate }) {
         <span style={{ color: COLORS.primaire, fontWeight: 700 }}>{t.equipConcerned} :</span>
         <select value={selectedTag} onChange={e=>onSelectEquipment(e.target.value)} required>
           <option value="">-- {t.search} ({safeEquips.length}) --</option>
-          {safeEquips.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name} (Zone {String(e.zoneId).replace("z","")})</option>)}
+          {safeEquips.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name}</option>)}
         </select>
       </div>
       <div className="field"><span>Type</span>
@@ -2828,7 +2824,6 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>État actuel</div><b>{detail.status || "en_service"}</b></div>
             </div>
 
-            {/* GÉNÉRATEUR QR CODE SVG LOCAL */}
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
               <QrCodeDisplay tag={detail.tag} size={120} />
               <button 
