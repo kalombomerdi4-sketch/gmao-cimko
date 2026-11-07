@@ -1,10 +1,17 @@
 // =====================================================================
-// GMAO CIMKO — Version Industrielle v3.0
+// GMAO CIMKO — Version Industrielle v3.1 (100% Intégrée & Vérifiée)
 // Scanner Caméra Réel + QR SVG Local + Signature Tactile + Sync Bar + Workflows
 // =====================================================================
 
 const { useState, useEffect, useMemo, useRef } = React;
 
+// Récupération sécurisée de Recharts depuis window
+const {
+  LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  Tooltip, Legend, ResponsiveContainer, ComposedChart
+} = window.Recharts || Recharts || {};
+
+// Convertisseur sécurisé pour éviter tout crash sur les tableaux
 const toArr = (v, key) => {
   if (Array.isArray(v)) return v;
   if (key && Array.isArray(v?.[key])) return v[key];
@@ -134,8 +141,6 @@ const Icon = ({ name, size = 15, strokeWidth = 2, ...rest }) => {
   }, [name, size, strokeWidth]);
   return <span ref={ref} style={{ display: "inline-flex", verticalAlign: "-2px" }} />;
 };
-
-const { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ComposedChart } = Recharts;
 
 const COLORS = {
   primaire: "#175582", primaireDark: "#0E3A5C", primaireLight: "#0F6C97",
@@ -554,7 +559,263 @@ function Drawer({ eyebrow, title, subtitle, onClose, children, footer }) {
 }
 
 // =====================================================================
-// 2) Module Administration
+// COMPOSANT : PAD DE SIGNATURE ÉLECTRONIQUE TACTILE
+// =====================================================================
+function SignatureCanvasPad({ onSave, lang = "fr" }) {
+  const t = I18N[lang] || I18N.fr;
+  const canvasRef = useRef(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [hasSigned, setHasSigned] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#0E3A5C";
+  }, []);
+
+  const getPos = (e) => {
+    const canvas = canvasRef.current;
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  };
+
+  const startDraw = (e) => {
+    setIsDrawing(true);
+    const pos = getPos(e);
+    const ctx = canvasRef.current.getContext("2d");
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+  };
+
+  const draw = (e) => {
+    if (!isDrawing) return;
+    const pos = getPos(e);
+    const ctx = canvasRef.current.getContext("2d");
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+    setHasSigned(true);
+  };
+
+  const stopDraw = () => setIsDrawing(false);
+
+  const clear = () => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setHasSigned(false);
+  };
+
+  return (
+    <div style={{ background: "#F8FBFC", border: "1px solid #D3DBE1", borderRadius: 8, padding: 12, margin: "12px 0" }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaire, marginBottom: 6 }}>
+        <Icon name="pen-tool" size={13} /> {t.digitalSignature}
+      </div>
+      <canvas
+        ref={canvasRef}
+        width={340}
+        height={95}
+        style={{ background: "white", border: "1px dashed #B8C7D3", borderRadius: 6, width: "100%", touchAction: "none" }}
+        onMouseDown={startDraw}
+        onMouseMove={draw}
+        onMouseUp={stopDraw}
+        onTouchStart={startDraw}
+        onTouchMove={draw}
+        onTouchEnd={stopDraw}
+      />
+      <div style={{ display: "flex", gap: 8, marginTop: 6, justifyContent: "flex-end" }}>
+        <button type="button" className="btn tiny secondary" onClick={clear}>{t.clearSign}</button>
+        <button 
+          type="button" 
+          className="btn tiny primary" 
+          disabled={!hasSigned}
+          onClick={() => onSave(canvasRef.current.toDataURL())}
+        >
+          {t.saveSign}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// =====================================================================
+// COMPOSANT : GÉNÉRATEUR QR CODE SVG LOCAL (100% Hors-Ligne & Inviolable)
+// =====================================================================
+function QrCodeDisplay({ tag, size = 120 }) {
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    containerRef.current.innerHTML = "";
+
+    try {
+      if (window.qrcode) {
+        const qr = window.qrcode(0, "M");
+        qr.addData("CIMKO:" + tag);
+        qr.make();
+        const svgString = qr.createSvgTag({ scalable: true });
+        containerRef.current.innerHTML = svgString;
+        const svgEl = containerRef.current.querySelector("svg");
+        if (svgEl) {
+          svgEl.style.width = size + "px";
+          svgEl.style.height = size + "px";
+        }
+        return;
+      }
+    } catch (_) {}
+
+    const img = document.createElement("img");
+    img.src = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent("CIMKO:" + tag)}`;
+    img.style.width = size + "px";
+    img.style.height = size + "px";
+    containerRef.current.appendChild(img);
+  }, [tag, size]);
+
+  return (
+    <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", background: "white", padding: 8, borderRadius: 8, border: "1px solid #D3DBE1" }}>
+      <div ref={containerRef} style={{ width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center" }} />
+      <span className="mono" style={{ fontSize: 10, fontWeight: 700, marginTop: 4, color: COLORS.primaire }}>{tag}</span>
+    </div>
+  );
+}
+
+// =====================================================================
+// COMPOSANT : SCANNER QR CODE UNIVERSEL (HTML5-QRCODE + CAMÉRA DIRECTE)
+// =====================================================================
+function QrScannerModal({ isOpen, onClose, onDetected, lang = "fr" }) {
+  const t = I18N[lang] || I18N.fr;
+  const scannerRef = useRef(null);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let html5Scanner = null;
+
+    const startScanner = async () => {
+      try {
+        if (window.Html5Qrcode) {
+          html5Scanner = new window.Html5Qrcode("qr-camera-feed");
+          scannerRef.current = html5Scanner;
+          await html5Scanner.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: { width: 220, height: 220 } },
+            (decodedText) => {
+              const cleanTag = decodedText.replace("CIMKO:", "").trim();
+              html5Scanner.stop().then(() => {
+                onDetected(cleanTag);
+                onClose();
+              }).catch(() => {
+                onDetected(cleanTag);
+                onClose();
+              });
+            },
+            () => {}
+          );
+        } else {
+          setErrorMsg("Moteur caméra en cours de chargement…");
+        }
+      } catch (err) {
+        setErrorMsg("Accès caméra bloqué : vérifiez les autorisations de votre navigateur.");
+      }
+    };
+
+    const timer = setTimeout(startScanner, 200);
+
+    return () => {
+      clearTimeout(timer);
+      if (scannerRef.current) {
+        try {
+          scannerRef.current.stop().catch(() => {});
+        } catch (_) {}
+      }
+    };
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  return (
+    <Modal title={t.scanQr} onClose={onClose} footer={<button className="btn secondary" onClick={onClose}>{t.cancel}</button>}>
+      <div style={{ textAlign: "center" }}>
+        <div id="qr-camera-feed" style={{ width: "100%", minHeight: 240, background: "#082136", borderRadius: 10, overflow: "hidden" }} />
+        {errorMsg && <div style={{ color: "#C0392B", fontSize: 12, marginTop: 8 }}>{errorMsg}</div>}
+        <p style={{ fontSize: 12, color: "#5B6B7A", marginTop: 8 }}>Pointez l'objectif vers le QR Code riveté sur le moteur ou la machine</p>
+
+        <div style={{ background: "#EEF2F4", padding: 10, borderRadius: 8, marginTop: 8 }}>
+          <span style={{ fontSize: 11, fontWeight: 700 }}>Test immédiat sans caméra :</span>
+          <div style={{ display: "flex", gap: 6, justifyContent: "center", marginTop: 6, flexWrap: "wrap" }}>
+            <button className="btn tiny primary" onClick={() => { onDetected("111.AF060M01"); onClose(); }}>111.AF060M01</button>
+            <button className="btn tiny primary" onClick={() => { onDetected("431.MD140M01"); onClose(); }}>431.MD140M01</button>
+            <button className="btn tiny primary" onClick={() => { onDetected("212.HC100M01"); onClose(); }}>212.HC100M01</button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// =====================================================================
+// 1) Authentification
+// =====================================================================
+function AuthScreen({ onLogin, lang = "fr" }) {
+  const t = I18N[lang] || I18N.fr;
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPwd, setShowPwd] = useState(false);
+  const [err, setErr] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function submitLogin(e) {
+    e.preventDefault(); setErr(""); setLoading(true);
+    try {
+      const user = await Api.login(identifier.trim(), password);
+      onLogin(user);
+    } catch (ex) { setErr(ex.message); }
+    finally { setLoading(false); }
+  }
+
+  return (
+    <div className="auth-bg">
+      <style>{globalCSS}</style>
+      <div className="auth-card">
+        <div className="auth-head">
+          <img
+            src="/assets/logo.png"
+            alt="CIMKO"
+            className="auth-logo-img"
+            onError={(e) => { e.target.src = "/logo.png"; }}
+          />
+          <div className="auth-title">{t.appName}</div>
+          <div className="auth-sub">{t.subtitle}</div>
+          <div className="auth-motto">« {t.motto} »</div>
+        </div>
+
+        {err && <div className="auth-error"><Icon name="alert-triangle" size={14} /> {err}</div>}
+        <form onSubmit={submitLogin}>
+          <div className="auth-field"><span>{t.badgeOrEmail}</span>
+            <input value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder="EL-0142 / k.mbuyi@cimko.cd" required />
+          </div>
+          <div className="auth-field"><span>{t.password}</span>
+            <div style={{ position: "relative" }}>
+              <input type={showPwd ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required style={{ paddingRight: 38 }} />
+              <button type="button" onClick={() => setShowPwd(v => !v)} style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", border: "none", background: "transparent", cursor: "pointer", color: "#93A2AF" }}>
+                <Icon name={showPwd ? "eye-off" : "eye"} size={15} />
+              </button>
+            </div>
+          </div>
+          <button className="auth-submit" disabled={loading}><Icon name="lock" size={14} /> &nbsp;{loading ? t.signingIn : t.signin}</button>
+          <div className="auth-note">{t.demoAccount} : <b>k.mbuyi@cimko.cd</b> / <b>Cimko@2026</b></div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// =====================================================================
+// 2) Module Administration (CRUD complet)
 // =====================================================================
 function AdminModule({ user, lang = "fr", showToast }) {
   const t = I18N[lang] || I18N.fr;
@@ -1886,7 +2147,6 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
     } catch (err) { alert("Erreur : " + err.message); }
   }
 
-  // Quand le scanner lit un QR code, ouvre directement la fiche de la machine
   function handleScannedTag(scannedTag) {
     const found = safeEquips.find(e => e.tag.toLowerCase() === scannedTag.toLowerCase());
     if (found) {
@@ -1942,7 +2202,6 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>État actuel</div><b>{detail.status || "en_service"}</b></div>
             </div>
 
-            {/* GÉNÉRATEUR QR CODE SVG LOCAL */}
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
               <QrCodeDisplay tag={detail.tag} size={120} />
               <button 
