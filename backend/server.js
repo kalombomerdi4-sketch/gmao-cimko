@@ -9,8 +9,7 @@ import rateLimit from "express-rate-limit";
 import path from "node:path";
 import fs from "node:fs";
 import { config } from "./config.js";
-import { db, shape, seedIfEmpty } from "./db.js";
-import { HttpError } from "./validate.js";
+import { db, seedIfEmpty } from "./db.js";
 
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/users.routes.js";
