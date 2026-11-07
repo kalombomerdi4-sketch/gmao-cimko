@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS ots (
   history TEXT,
   closedAt TEXT,
   closedBy TEXT,
+  signature_tech TEXT,
   createdBy TEXT,
   created_at TEXT,
   updated_at TEXT
@@ -238,6 +239,7 @@ ensureColumns("ots", {
   history: "TEXT",
   closedAt: "TEXT",
   closedBy: "TEXT",
+  signature_tech: "TEXT", // Migration pour signature tactile
   createdBy: "TEXT",
   created_at: "TEXT",
   updated_at: "TEXT",
@@ -340,6 +342,7 @@ export const shape = {
       rca,
       comments: jsonArray(row.comments),
       history: jsonArray(row.history),
+      signature_tech: row.signature_tech || null,
       closedAt: row.closedAt || null,
       closedBy: row.closedBy || null,
     };
