@@ -2,16 +2,26 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>GMAO CIMKO — Application intégrée</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>GMAO CIMKO — Cimenterie Kongo</title>
 
-<!-- React 18, ReactDOM et PropTypes (indispensable pour Recharts) -->
+<!-- React 18, ReactDOM et PropTypes -->
 <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script crossorigin src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
 
-<!-- Version stable certifiée de Babel 7 (corrige le bug Cannot use import statement) -->
+<!-- Babel Standalone -->
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+
+<!-- Lucide Icons & Recharts -->
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+
+<!-- MOTEUR QR CODE UNIVERSEL (Génération SVG locale 100% hors-ligne) -->
+<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
+
+<!-- MOTEUR SCANNER CAMÉRA UNIVERSEL (Compatible iOS Safari & Android Chrome) -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -21,10 +31,6 @@
 </head>
 <body>
 <div id="root"></div>
-
-<!-- Lucide et Recharts -->
-<script src="https://unpkg.com/lucide@latest"></script>
-<script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
 
 <!-- Application principale -->
 <script type="text/babel" data-presets="react" src="./app.jsx"></script>
