@@ -1,17 +1,15 @@
 // =====================================================================
-// GMAO CIMKO — Version Industrielle v3.2 (Complète & Certifiée)
-// Scanner Caméra Réel + QR SVG Local + Signature Tactile + Sync Bar + Workflows
+// GMAO CIMKO — Version Industrielle v3.5
+// PDF officiel CIMKO (Intervention Report) + Export Excel NYA-PLN-FRM-003.00
 // =====================================================================
 
 const { useState, useEffect, useMemo, useRef } = React;
 
-// Récupération sécurisée de Recharts depuis window
 const {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer, ComposedChart
 } = window.Recharts || Recharts || {};
 
-// Convertisseur sécurisé pour garantir un tableau sur toutes les réponses
 const toArr = (v, key) => {
   if (Array.isArray(v)) return v;
   if (key && Array.isArray(v?.[key])) return v[key];
@@ -435,7 +433,7 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .modal { background: white; border-radius: 16px; padding: 22px; width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 14px; max-height: 90vh; overflow-y: auto; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; }
 .modal-head h2 { font-family: 'Barlow'; font-size: 19px; font-weight: 800; margin: 0; color: #175582; }
-.drawer { background: white; border-radius: 16px; width: 100%; max-width: 560px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
+.drawer { background: white; border-radius: 16px; width: 100%; max-width: 580px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
 .drawer-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 22px 14px; border-bottom: 1px solid ${COLORS.borderLight}; }
 .drawer-body { padding: 18px 22px; overflow-y: auto; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #5B6B7A; font-weight: 600; }
@@ -471,6 +469,18 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .reco-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .reco-card { background: white; border: 1px solid ${COLORS.border}; border-left: 3px solid ${COLORS.border}; border-radius: 12px; padding: 14px 16px; cursor: pointer; }
 .reco-card.prio-haute { border-left-color: #C0392B; }
+
+/* Styles pour Impression PDF du Rapport CIMKO */
+@media print {
+  body * { visibility: hidden; }
+  #cimko-pdf-print-area, #cimko-pdf-print-area * { visibility: visible; }
+  #cimko-pdf-print-area {
+    position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 20px;
+    background: white !important; color: black !important;
+  }
+  .no-print { display: none !important; }
+  .pdf-page-break { page-break-after: always; }
+}
 `;
 
 const ROLE_META = {
@@ -525,10 +535,10 @@ function ToastArea({ msg, onClear }) {
     </div>
   );
 }
-function Modal({ title, onClose, children, footer }) {
+function Modal({ title, onClose, children, footer, maxWidth = 480 }) {
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal" onClick={e=>e.stopPropagation()}>
+      <div className="modal" style={{ maxWidth }} onClick={e=>e.stopPropagation()}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose}><Icon name="x" size={16} /></button>
@@ -643,7 +653,7 @@ function SignatureCanvasPad({ onSave, lang = "fr" }) {
 }
 
 // =====================================================================
-// COMPOSANT : GÉNÉRATEUR QR CODE SVG LOCAL (100% Hors-Ligne & Inviolable)
+// COMPOSANT : GÉNÉRATEUR QR CODE SVG LOCAL (100% Hors-Ligne)
 // =====================================================================
 function QrCodeDisplay({ tag, size = 120 }) {
   const containerRef = useRef(null);
@@ -684,7 +694,7 @@ function QrCodeDisplay({ tag, size = 120 }) {
 }
 
 // =====================================================================
-// COMPOSANT : SCANNER QR CODE UNIVERSEL (HTML5-QRCODE + CAMÉRA DIRECTE)
+// COMPOSANT : SCANNER QR CODE UNIVERSEL (HTML5-QRCODE)
 // =====================================================================
 function QrScannerModal({ isOpen, onClose, onDetected, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
@@ -758,6 +768,266 @@ function QrScannerModal({ isOpen, onClose, onDetected, lang = "fr" }) {
 }
 
 // =====================================================================
+// COMPOSANT : MODÈLE D'IMPRESSION DU RAPPORT PDF OFFICIEL CIMKO
+// =====================================================================
+function PrintableCimkoReport({ report, onClose }) {
+  const [images, setImages] = useState(report?.images || []);
+
+  const handleAddImage = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        setImages([...images, ev.target.result]);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  return (
+    <Modal title="Rapport d'Intervention Officiel (Format CIMKO)" maxWidth={850} onClose={onClose}
+      footer={<>
+        <button className="btn secondary" onClick={onClose}>Fermer</button>
+        <button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> Imprimer / Exporter PDF</button>
+      </>}>
+      
+      {/* Bouton d'ajout d'images pour techniciens */}
+      <div className="no-print" style={{ background: "#EEF2F4", padding: "10px 14px", borderRadius: 8, display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+        <span style={{ fontSize: 12, fontWeight: 600 }}>Ajouter des photos terrain au rapport (afficheur, machine...) :</span>
+        <label className="btn tiny secondary" style={{ cursor: "pointer" }}>
+          <Icon name="camera" size={13} /> Joindre une photo
+          <input type="file" accept="image/*" onChange={handleAddImage} style={{ display: "none" }} />
+        </label>
+      </div>
+
+      {/* DOCUMENT A4 IMPRIMABLE CONFORME AU PDF OFFICIEL CIMKO */}
+      <div id="cimko-pdf-print-area" style={{ background: "white", padding: 24, border: "1px solid #D3DBE1", fontFamily: "serif", color: "#111", lineHeight: 1.4 }}>
+        
+        {/* PAGE 1 : EN-TÊTE ET SIGNATAIRES */}
+        <div style={{ border: "2px solid #000", marginBottom: 20 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "140px 1fr 140px", borderBottom: "2px solid #000", alignItems: "center", textAlign: "center" }}>
+            <div style={{ padding: 10, borderRight: "2px solid #000" }}>
+              <img src="/assets/logo.png" alt="CIMKO" style={{ height: 42, objectFit: "contain" }} onError={(e)=>{e.target.src="/logo.png";}} />
+            </div>
+            <div style={{ padding: 10, fontSize: 18, fontWeight: "bold", letterSpacing: "0.05em", textTransform: "uppercase" }}>
+              INTERVENTION REPORT
+            </div>
+            <div style={{ padding: 10, borderLeft: "2px solid #000", fontSize: 12, fontWeight: "bold" }}>
+              {report?.closedAt ? report.closedAt.slice(0, 10) : new Date().toISOString().slice(0, 10)}
+            </div>
+          </div>
+
+          {/* Photo principale de l'équipement */}
+          <div style={{ textAlign: "center", padding: "20px 10px", background: "#FAFAFA", borderBottom: "2px solid #000" }}>
+            {images[0] ? (
+              <img src={images[0]} alt="Machine" style={{ maxHeight: 180, objectFit: "contain", borderRadius: 4 }} />
+            ) : (
+              <div style={{ height: 140, display: "flex", alignItems: "center", justifyContent: "center", color: "#888", fontStyle: "italic", border: "1px dashed #ccc", margin: "0 40px" }}>
+                [ Photo de l'équipement / Afficheur digital ]
+              </div>
+            )}
+          </div>
+
+          {/* Tableau des signataires conforme Page 1 */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", fontSize: 11 }}>
+            <div style={{ borderRight: "1px solid #000", padding: 8 }}>
+              <div style={{ fontWeight: "bold", borderBottom: "1px solid #ccc", paddingBottom: 4 }}>Prepared By</div>
+              <div style={{ marginTop: 6 }}><b>Name :</b> {report?.technician || "MERDI KADIMA"}</div>
+              <div><b>Title :</b> INST. ENGINEER</div>
+              <div style={{ height: 40, marginTop: 6 }}>
+                {report?.signature_tech && <img src={report.signature_tech} alt="Sign" style={{ height: 35 }} />}
+              </div>
+              <div><b>Date :</b> {report?.createdOn || "—"}</div>
+            </div>
+
+            <div style={{ borderRight: "1px solid #000", padding: 8 }}>
+              <div style={{ fontWeight: "bold", borderBottom: "1px solid #ccc", paddingBottom: 4 }}>Reviewed By</div>
+              <div style={{ marginTop: 6 }}><b>Name :</b> {report?.superviseur || "BABAR ALI"}</div>
+              <div><b>Title :</b> INST. SUPERVISOR</div>
+              <div style={{ height: 40, marginTop: 6 }} />
+              <div><b>Date :</b> —</div>
+            </div>
+
+            <div style={{ borderRight: "1px solid #000", padding: 8 }}>
+              <div style={{ fontWeight: "bold", borderBottom: "1px solid #ccc", paddingBottom: 4 }}>Reviewed By</div>
+              <div style={{ marginTop: 6 }}><b>Name :</b> GALVANI LUFINGU</div>
+              <div><b>Title :</b> D.M</div>
+              <div style={{ height: 40, marginTop: 6 }} />
+              <div><b>Date :</b> —</div>
+            </div>
+
+            <div style={{ padding: 8 }}>
+              <div style={{ fontWeight: "bold", borderBottom: "1px solid #ccc", paddingBottom: 4 }}>Approved By</div>
+              <div style={{ marginTop: 6 }}><b>Name :</b> ASIM SHAHZAD</div>
+              <div><b>Title :</b> H.O.D</div>
+              <div style={{ height: 40, marginTop: 6 }} />
+              <div><b>Date :</b> —</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="pdf-page-break" />
+
+        {/* SECTION 1 : CONTEXTE ET OBJECTIFS */}
+        <div style={{ marginTop: 20 }}>
+          <h3 style={{ fontSize: 14, textTransform: "uppercase", borderBottom: "1px solid #000", paddingBottom: 4 }}>
+            1. Context, Challenges, and Objectives
+          </h3>
+          <p style={{ fontSize: 12 }}>
+            As part of the preventive and corrective maintenance program of the <b>CIMKO Songololo Plant</b>, 
+            the technical team intervened on equipment <b>{report?.equipmentTag} ({report?.equipmentName})</b>.
+          </p>
+          <ul style={{ fontSize: 12, paddingLeft: 20 }}>
+            <li><b>Work Order Ref :</b> {report?.number}</li>
+            <li><b>Intervention Scope :</b> {report?.description || "Metrological control, functional verification and calibration"}</li>
+            <li><b>Target Department :</b> {report?.dept || "Electrical & Instrumentation"}</li>
+          </ul>
+        </div>
+
+        {/* SECTION 2 : PIÈCES ET MATÉRIEL UTILISÉ */}
+        <div style={{ marginTop: 20 }}>
+          <h3 style={{ fontSize: 14, textTransform: "uppercase", borderBottom: "1px solid #000", paddingBottom: 4 }}>
+            2. Parts Consumed & Standards Used
+          </h3>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, marginTop: 8 }}>
+            <thead>
+              <tr style={{ background: "#f2f2f2" }}>
+                <th style={{ border: "1px solid #000", padding: 6 }}>Description / Ref</th>
+                <th style={{ border: "1px solid #000", padding: 6, textAlign: "center" }}>Quantity</th>
+                <th style={{ border: "1px solid #000", padding: 6 }}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(report?.partsUsed || []).length > 0 ? (
+                report.partsUsed.map((p, idx) => (
+                  <tr key={idx}>
+                    <td style={{ border: "1px solid #000", padding: 6 }}>{p.ref} - {p.name || "Pièce détachée"}</td>
+                    <td style={{ border: "1px solid #000", padding: 6, textAlign: "center" }}>{p.qty}</td>
+                    <td style={{ border: "1px solid #000", padding: 6 }}>Consommé</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td style={{ border: "1px solid #000", padding: 6 }}>Standards de test métrologique / Outillage étalonné</td>
+                  <td style={{ border: "1px solid #000", padding: 6, textAlign: "center" }}>1 ensemble</td>
+                  <td style={{ border: "1px solid #000", padding: 6 }}>Conforme</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* SECTION 3 : RÉSULTATS DES TESTS ET ANALYSE (RCA) */}
+        <div style={{ marginTop: 20 }}>
+          <h3 style={{ fontSize: 14, textTransform: "uppercase", borderBottom: "1px solid #000", paddingBottom: 4 }}>
+            3. Technical Findings & Root Cause Analysis (RCA)
+          </h3>
+          <div style={{ fontSize: 12, display: "grid", gridTemplateColumns: "150px 1fr", gap: 8, marginTop: 8 }}>
+            <b>Observed Symptom :</b> <div>{report?.rca?.symptom || "Dérive métrologique / Anomalie de fonctionnement"}</div>
+            <b>Root Cause :</b> <div>{report?.rca?.cause || "Usure naturelle des composants et contraintes opérationnelles"}</div>
+            <b>Remedy Applied :</b> <div>{report?.rca?.remedy || "Réglage complet, étalonnage du zéro et du span, essais en charge"}</div>
+          </div>
+        </div>
+
+        {/* SECTION 4 : GALERIE DE PHOTOS TERRAIN */}
+        {images.length > 1 && (
+          <div style={{ marginTop: 24 }}>
+            <h3 style={{ fontSize: 14, textTransform: "uppercase", borderBottom: "1px solid #000", paddingBottom: 4 }}>
+              4. Photographic Evidence & Visual Checks
+            </h3>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 12, marginTop: 10 }}>
+              {images.slice(1).map((imgUrl, i) => (
+                <div key={i} style={{ border: "1px solid #ccc", padding: 4, textAlign: "center" }}>
+                  <img src={imgUrl} alt={`Preuve ${i+1}`} style={{ maxHeight: 150, maxWidth: "100%", objectFit: "contain" }} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* SECTION 5 : CERTIFICATION FINALE */}
+        <div style={{ marginTop: 24, borderTop: "2px solid #000", paddingTop: 10 }}>
+          <div style={{ fontSize: 11, fontWeight: "bold", textTransform: "uppercase" }}>CERTIFICATION STATEMENT :</div>
+          <p style={{ fontSize: 11, fontStyle: "italic", margin: "4px 0" }}>
+            The maintenance and instrumentation team certifies that equipment <b>{report?.equipmentTag}</b> meets 
+            all operational tolerances and is fully fit for industrial production at CIMKO plant.
+          </p>
+        </div>
+
+      </div>
+    </Modal>
+  );
+}
+
+// =====================================================================
+// FONCTION D'EXPORT EXCEL CONFORME AU REGISTRE NYA-PLN-FRM-003.00
+// =====================================================================
+function exportToExcelRegister(ots, equipments) {
+  const safeOts = toArr(ots);
+  const safeEq = toArr(equipments);
+
+  // Colonnes conformes à la capture d'écran de l'usine
+  const headers = [
+    "Nos",
+    "Area Code",
+    "Eqpt No",
+    "Eqpt Name",
+    "Problem faced",
+    "Coorective Action",
+    "Task received from/Department",
+    "Date fault/task is",
+    "Target Date if problem",
+    "Fault status",
+    "Comment",
+    "Responsible",
+    "Feedback from department Date"
+  ];
+
+  const rows = safeOts.map((o, idx) => {
+    const eq = safeEq.find(e => e.tag === o.equipmentTag);
+    const areaCode = o.zoneCode || (eq ? String(eq.zoneId).replace("z","") : "100");
+    const problem = (o.description || o.rca?.symptom || "").replace(/[\n,;]/g, " ");
+    const action = (o.rca?.remedy || "").replace(/[\n,;]/g, " ");
+    const dept = o.dept === "electrique" ? "Electrical" : "Mechanical";
+    const status = o.status === "cloture" ? "Closed" : (o.status === "en_cours" ? "Ongoing" : o.status);
+    const comment = (o.rca?.cause || "").replace(/[\n,;]/g, " ");
+    const responsible = o.technicianId || o.superviseur || "Inst. Team";
+    const feedbackDate = o.closedAt ? o.closedAt.slice(0, 10) : "";
+
+    return [
+      idx + 1,
+      areaCode,
+      `"${o.equipmentTag}"`,
+      `"${o.equipmentName}"`,
+      `"${problem}"`,
+      `"${action}"`,
+      `"${dept}"`,
+      o.createdOn || "",
+      o.dueDate || "",
+      `"${status}"`,
+      `"${comment}"`,
+      `"${responsible}"`,
+      feedbackDate
+    ].join(",");
+  });
+
+  // En-tête officiel du formulaire NYA-PLN-FRM-003.00
+  const csvContent = "\uFEFF" + 
+    `"CIMKO - ELECTRICAL MAINTENANCE REGISTER RECORD",,,,,,,,,,,"NYA-PLN-FRM-003.00"\n` +
+    headers.join(",") + "\n" +
+    rows.join("\n");
+
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.setAttribute("href", url);
+  link.setAttribute("download", `CIMKO_REGISTER_NYA-PLN-FRM-003.00_${new Date().toISOString().slice(0,10)}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+// =====================================================================
 // 1) Authentification
 // =====================================================================
 function AuthScreen({ onLogin, lang = "fr" }) {
@@ -815,9 +1085,9 @@ function AuthScreen({ onLogin, lang = "fr" }) {
 }
 
 // =====================================================================
-// 2) Module Administration (CRUD complet)
+// 2) Module Administration
 // =====================================================================
-function AdminModule({ user, lang = "fr", showToast }) {
+function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const [q, setQ] = useState("");
   const [deptF, setDeptF] = useState("all");
@@ -860,6 +1130,7 @@ function AdminModule({ user, lang = "fr", showToast }) {
         showToast("Compte mis à jour !");
         setForm(null);
       }
+      triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
   }
 
@@ -869,12 +1140,14 @@ function AdminModule({ user, lang = "fr", showToast }) {
       await Api.del("/api/users/" + u.id);
       setUsers(safeUsers.filter(x => x.id !== u.id));
       showToast("Compte supprimé !");
+      triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
   }
 
   async function toggleActif(u) {
     const updated = await Api.put("/api/users/" + u.id, { ...u, actif: !u.actif });
     setUsers(safeUsers.map(x => x.id === u.id ? updated : x));
+    triggerRefresh();
   }
 
   return (
@@ -976,7 +1249,7 @@ function AdminModule({ user, lang = "fr", showToast }) {
 // =====================================================================
 // 3) Module Interventions (OT)
 // =====================================================================
-function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr", prefillForm = null, showToast }) {
+function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr", prefillForm = null, showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const [q, setQ] = useState("");
   const [statusF, setStatusF] = useState("all");
@@ -1008,6 +1281,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
       showToast("Statut : " + (t["st_" + targetStatus] || targetStatus));
+      triggerRefresh();
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
 
@@ -1017,6 +1291,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
       showToast("Rapport validé !");
+      triggerRefresh();
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
 
@@ -1042,6 +1317,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
       setOts(safeOts.map(o => o.id === ot.id ? updatedOt : o));
       setDetail(updatedOt);
       showToast("Pièce déduite et liée à l'OT !");
+      triggerRefresh();
     } catch (e) {
       alert("Erreur consommation pièce : " + e.message);
     }
@@ -1071,6 +1347,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
       setOts([o, ...safeOts]);
       showToast("OT créé avec succès : " + o.number);
       setForm(null);
+      triggerRefresh();
     } catch (e) { alert("Erreur création OT : " + e.message); }
   }
 
@@ -1144,6 +1421,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
             const updated = await Api.put("/api/ots/" + detail.id, { ...detail, tasks: newTasks });
             setOts(safeOts.map(o => o.id === detail.id ? updated : o));
             setDetail(updated);
+            triggerRefresh();
           }}
         />
       )}
@@ -1240,6 +1518,7 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
   const [selectedPart, setSelectedPart] = useState("");
   const [partQty, setPartQty] = useState(1);
   const [lotoChecked, setLotoChecked] = useState(false);
+  const [showPdf, setShowPdf] = useState(false);
 
   const STEPS = [
     { key:"cree", label: t.st_cree }, { key:"planifie", label: t.st_planifie },
@@ -1253,18 +1532,25 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
 
   return (
     <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · ${ot.createdOn}`} onClose={onClose}
-      footer={ot.status !== "cloture" && (
-        <div style={{ display: "flex", gap: 8, width: "100%", justifyContent: "flex-end" }}>
-          {ot.status === "en_cours" && (
-            <button className="btn secondary" onClick={onSetWaitingParts} style={{ color: COLORS.violet }}>
-              <Icon name="clock" size={13} /> {t.st_attente_pieces}
-            </button>
-          )}
-          <button className="btn primary" onClick={onAdvanceDirect}>
-            Étape suivante <Icon name="arrow-right" size={13} />
+      footer={
+        <div style={{ display: "flex", gap: 8, width: "100%", justifyContent: "space-between" }}>
+          <button className="btn secondary" onClick={() => setShowPdf(true)}>
+            <Icon name="file-text" size={13} /> Rapport PDF CIMKO
           </button>
+          <div style={{ display: "flex", gap: 8 }}>
+            {ot.status === "en_cours" && (
+              <button className="btn secondary" onClick={onSetWaitingParts} style={{ color: COLORS.violet }}>
+                <Icon name="clock" size={13} /> {t.st_attente_pieces}
+              </button>
+            )}
+            {ot.status !== "cloture" && (
+              <button className="btn primary" onClick={onAdvanceDirect}>
+                Étape suivante <Icon name="arrow-right" size={13} />
+              </button>
+            )}
+          </div>
         </div>
-      )}>
+      }>
       <div style={{ display:"flex", gap:8, marginBottom:10 }}>
         <TypeBadge type={ot.type} lang={lang} /><PriorityBadge priority={ot.priority} lang={lang} /><StatusBadge status={ot.status} lang={lang} />
       </div>
@@ -1356,6 +1642,8 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
         <div className="field"><span>{t.remedy}</span><textarea value={rcaRemedy} rows={2} onChange={e=>setRcaRemedy(e.target.value)} /></div>
         <button className="btn primary" style={{ marginTop: 10 }} onClick={()=>onSaveRca({ symptom:rcaSymptom, cause:rcaCause, remedy:rcaRemedy })}><Icon name="save" size={13} /> {t.validateRca}</button>
       </div>
+
+      {showPdf && <PrintableCimkoReport report={ot} onClose={() => setShowPdf(false)} />}
     </Drawer>
   );
 }
@@ -1363,7 +1651,7 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
 // =====================================================================
 // 4) Module Planning
 // =====================================================================
-function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast }) {
+function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
@@ -1411,6 +1699,7 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast }) {
       setOts([o, ...safeOts]);
       showToast("Intervention planifiée !");
       setForm(null);
+      triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
   }
 
@@ -1516,7 +1805,7 @@ function PlanTaskModal({ form, equipments, lang = "fr", onClose, onCreate }) {
 // =====================================================================
 // 5) Module Stock
 // =====================================================================
-function StockModule({ parts, setParts, lang = "fr", showToast }) {
+function StockModule({ parts, setParts, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState(null);
@@ -1534,6 +1823,7 @@ function StockModule({ parts, setParts, lang = "fr", showToast }) {
       setParts([...safeParts, p]);
       showToast("Article créé au stock !");
       setForm(null);
+      triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
   }
 
@@ -1545,6 +1835,7 @@ function StockModule({ parts, setParts, lang = "fr", showToast }) {
       setDetail({ ...part, qty: updated.qty });
       showToast("Mouvement enregistré !");
       setMoveForm(null);
+      triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
   }
 
@@ -1638,7 +1929,7 @@ function StockModule({ parts, setParts, lang = "fr", showToast }) {
 // =====================================================================
 // 6) Module Prestataires
 // =====================================================================
-function ProvidersModule({ ots, lang = "fr", showToast }) {
+function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const [providers, setProviders] = useState([]);
   const [q, setQ] = useState("");
@@ -1660,6 +1951,7 @@ function ProvidersModule({ ots, lang = "fr", showToast }) {
       setProviders([...safeProviders, p]);
       showToast("Sous-traitant enregistré !");
       setForm(null);
+      triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
   }
 
@@ -1671,6 +1963,7 @@ function ProvidersModule({ ots, lang = "fr", showToast }) {
       setDetail(updated);
       setSelectedOt("");
       showToast("OT rattaché au contrat !");
+      triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
   }
 
@@ -1750,51 +2043,63 @@ function ProvidersModule({ ots, lang = "fr", showToast }) {
 }
 
 // =====================================================================
-// 7) Module Rapports
+// 7) Module Rapports avec Visualisation & Extraction PDF CIMKO
 // =====================================================================
 function ReportsModule({ ots, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
   const safeOts = toArr(ots);
-  const reports = safeOts.filter(ot => ot?.rca);
-  const [detail, setDetail] = useState(null);
+  const reports = safeOts.filter(ot => ot?.rca || ot?.status === "cloture");
+  const [selectedReport, setSelectedReport] = useState(null);
 
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">{t.report}</div><div className="sub">{reports.length} rapports techniques clôturés</div></div>
+        <div className="module-title-block">
+          <div className="title">{t.report}</div>
+          <div className="sub">{reports.length} rapports techniques d'intervention</div>
+        </div>
       </div>
+
       <div className="table-wrap" style={{ marginTop: 16 }}>
         <table>
-          <thead><tr><th>OT</th><th>{t.equip}</th><th>{t.symptom}</th><th>{t.cause}</th><th>{t.remedy}</th></tr></thead>
+          <thead>
+            <tr>
+              <th>OT</th>
+              <th>{t.equip}</th>
+              <th>{t.symptom}</th>
+              <th>{t.cause}</th>
+              <th>{t.remedy}</th>
+              <th style={{ textAlign: "right" }}>Actions</th>
+            </tr>
+          </thead>
           <tbody>
             {reports.map(r => (
-              <tr key={r.id} className="clickable" onClick={()=>setDetail(r)}>
+              <tr key={r.id}>
                 <td className="mono" style={{ fontWeight: 600, color: COLORS.primaire }}>{r.number}</td>
-                <td><b>{r.equipmentName}</b></td>
-                <td>{r.rca?.symptom || "—"}</td>
+                <td><b>{r.equipmentName}</b><div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>{r.equipmentTag}</div></td>
+                <td>{r.rca?.symptom || r.description || "—"}</td>
                 <td>{r.rca?.cause || "—"}</td>
                 <td>{r.rca?.remedy || "—"}</td>
+                <td style={{ textAlign: "right" }}>
+                  <button className="btn primary tiny" onClick={() => setSelectedReport(r)}>
+                    <Icon name="file-text" size={13} /> Générer PDF
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      {detail && (
-        <Drawer eyebrow="Rapport d'intervention clôturé" title={detail.equipmentName} subtitle={detail.number} onClose={()=>setDetail(null)}>
-          <div style={{ background: "#F8FBFC", padding: 14, borderRadius: 8 }}>
-            <div><b>{t.symptom} :</b> {detail.rca?.symptom}</div>
-            <div style={{ margin: "8px 0" }}><b>{t.cause} :</b> {detail.rca?.cause}</div>
-            <div><b>{t.remedy} :</b> {detail.rca?.remedy}</div>
-          </div>
-        </Drawer>
+      {selectedReport && (
+        <PrintableCimkoReport report={selectedReport} onClose={() => setSelectedReport(null)} />
       )}
     </div>
   );
 }
 
 // =====================================================================
-// 8) Module Historique
+// 8) Module Historique avec Export Registre Excel (NYA-PLN-FRM-003.00)
 // =====================================================================
 function HistoryModule({ equipments, ots, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
@@ -1814,11 +2119,23 @@ function HistoryModule({ equipments, ots, lang = "fr" }) {
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">{t.hist}</div><div className="sub">Suivi chronologique des interventions</div></div>
+        <div className="module-title-block">
+          <div className="title">{t.hist}</div>
+          <div className="sub">Registre d'historique maintenance et pannes</div>
+        </div>
+        <button 
+          className="btn secondary" 
+          onClick={() => exportToExcelRegister(ots, equipments)}
+          style={{ background: "white", color: COLORS.primaire, fontWeight: 700 }}
+        >
+          <Icon name="download" size={14} /> Exporter Registre Excel (NYA-PLN-FRM-003.00)
+        </button>
       </div>
+
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder={t.search} value={q} onChange={e=>setQ(e.target.value)} /></div>
       </div>
+
       <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
         {filtered.map(eq => (
           <div key={eq.id} className="clickable" style={{ background:"white", border:"1px solid #E3E8EC", borderLeft:`4px solid ${eq.isRecurring?COLORS.danger:COLORS.primaire}`, borderRadius:10, padding:"12px 16px" }} onClick={()=>setDetail(eq)}>
@@ -1971,7 +2288,7 @@ function MapModule({ equipments, ots, onSelectEquip, lang = "fr" }) {
 }
 
 // =====================================================================
-// 11) Module Dashboard
+// 11) Module Dashboard (Calculs Réactifs en temps réel)
 // =====================================================================
 function DashboardModule({ ots, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
@@ -2114,7 +2431,7 @@ function AccountModule({ user, lang = "fr", showToast }) {
 // =====================================================================
 // Équipements Interactifs (QR Code SVG + Scanner Caméra + Action directe)
 // =====================================================================
-function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang = "fr", showToast }) {
+function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState(targetEquip);
@@ -2135,6 +2452,7 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
       setEquipments([e, ...safeEquips]);
       showToast("Équipement ajouté !");
       setForm(null);
+      triggerRefresh();
     } catch (err) { alert("Erreur : " + err.message); }
   }
 
@@ -2144,6 +2462,7 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
       setEquipments(safeEquips.map(x => x.id === eq.id ? updated : x));
       setDetail(updated);
       showToast("Statut machine mis à jour !");
+      triggerRefresh();
     } catch (err) { alert("Erreur : " + err.message); }
   }
 
@@ -2256,7 +2575,7 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
 }
 
 // =====================================================================
-// Racine App (avec Bandeau Sync + QR Code + Notifications)
+// Racine App (avec Détection Réactive et Synchronisation Réseau)
 // =====================================================================
 function App() {
   const [lang, setLang] = useState("fr");
@@ -2299,6 +2618,7 @@ function App() {
     }).catch(() => setBooted(true));
   }, []);
 
+  // Fonction de chargement globale et réactive
   const loadData = () => {
     if (!user) return;
     Promise.all([
@@ -2374,12 +2694,12 @@ function App() {
 
   function renderActive() {
     switch (activeId) {
-      case "admin":   return <AdminModule user={user} lang={lang} showToast={showToast} />;
-      case "ot":      return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} parts={parts} setParts={setParts} lang={lang} prefillForm={prefillOt} showToast={showToast} />;
-      case "plan":    return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} lang={lang} showToast={showToast} />;
-      case "equip":   return <EquipmentModule equipments={equipments} setEquipments={setEquipments} targetEquip={targetEquip} lang={lang} showToast={showToast} />;
-      case "stock":   return <StockModule parts={parts} setParts={setParts} lang={lang} showToast={showToast} />;
-      case "prov":    return <ProvidersModule ots={ots} lang={lang} showToast={showToast} />;
+      case "admin":   return <AdminModule user={user} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "ot":      return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} parts={parts} setParts={setParts} lang={lang} prefillForm={prefillOt} showToast={showToast} triggerRefresh={loadData} />;
+      case "plan":    return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "equip":   return <EquipmentModule equipments={equipments} setEquipments={setEquipments} targetEquip={targetEquip} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "stock":   return <StockModule parts={parts} setParts={setParts} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "prov":    return <ProvidersModule ots={ots} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "report":  return <ReportsModule ots={ots} lang={lang} />;
       case "hist":    return <HistoryModule equipments={equipments} ots={ots} lang={lang} />;
       case "reco":    return <RecommendationsModule ots={ots} lang={lang} onPlanOtFromReco={planOtFromReco} />;
@@ -2430,7 +2750,6 @@ function App() {
           <Icon name="shield-check" size={13} /> {t.security}
         </button>
 
-        {/* Espace Notifications */}
         <div style={{ position: "relative" }}>
           <button 
             className="icon-btn" 
@@ -2503,4 +2822,3 @@ root.render(
     <App />
   </ErrorBoundary>
 );
-
