@@ -1,6 +1,6 @@
 // =====================================================================
-// GMAO CIMKO — Version Industrielle v3.5
-// PDF officiel CIMKO (Intervention Report) + Export Excel NYA-PLN-FRM-003.00
+// GMAO CIMKO — Version Industrielle Avancée v4.0
+// PDF Officiel Réel + Registre Excel NYA-PLN-FRM-003.00 + Gantt + Organigramme
 // =====================================================================
 
 const { useState, useEffect, useMemo, useRef } = React;
@@ -387,6 +387,7 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
 .nav-user-info { display: flex; flex-direction: column; align-items: flex-end; }
 .nav-user-name { font-size: 12px; font-weight: 600; }
 .nav-user-role { font-size: 10px; color: #9FD3EC; }
+.nav-user-avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 1.5px solid white; background: #0E3A5C; }
 .nav-lang { display: flex; gap: 4px; background: rgba(255,255,255,0.12); border-radius: 999px; padding: 3px; }
 .nav-lang button { border: none; background: transparent; color: #CFE6F3; padding: 4px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
 .nav-lang button.active { background: white; color: #175582; }
@@ -470,7 +471,21 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .reco-card { background: white; border: 1px solid ${COLORS.border}; border-left: 3px solid ${COLORS.border}; border-radius: 12px; padding: 14px 16px; cursor: pointer; }
 .reco-card.prio-haute { border-left-color: #C0392B; }
 
-/* Styles pour Impression PDF du Rapport CIMKO */
+/* Gantt Timeline Styles */
+.gantt-wrap { background: white; border: 1px solid ${COLORS.border}; border-radius: 14px; overflow-x: auto; }
+.gantt-header { display: flex; background: #FAFBFC; border-bottom: 1px solid ${COLORS.border}; min-width: 900px; }
+.gantt-row { display: flex; border-bottom: 1px solid ${COLORS.borderLight}; min-width: 900px; align-items: center; }
+.gantt-task-col { width: 240px; min-width: 240px; padding: 10px 12px; border-right: 1px solid ${COLORS.border}; font-weight: 600; }
+.gantt-timeline-col { flex: 1; display: grid; grid-template-columns: repeat(31, 1fr); position: relative; height: 38px; align-items: center; }
+.gantt-bar { position: absolute; height: 20px; border-radius: 4px; display: flex; align-items: center; padding: 0 6px; color: white; font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+
+/* Organigramme Tree Styles */
+.org-tree { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 20px; }
+.org-level { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+.org-card { background: white; border: 1px solid #D3DBE1; border-top: 3px solid #175582; border-radius: 10px; padding: 10px 14px; width: 175px; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+.org-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; margin-bottom: 6px; border: 2px solid #E3E8EC; }
+
+/* Impression A4 du Rapport CIMKO */
 @media print {
   body * { visibility: hidden; }
   #cimko-pdf-print-area, #cimko-pdf-print-area * { visibility: visible; }
@@ -484,16 +499,17 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 `;
 
 const ROLE_META = {
-  gestionnaire: { fr: "Gestionnaire", en: "Manager", color: "#175582" },
-  manager:      { fr: "Manager", en: "Manager", color: "#175582" },
-  deputy:       { fr: "Deputy Manager", en: "Deputy Manager", color: "#175582" },
-  assistant:    { fr: "Assistant Manager", en: "Assistant Manager", color: "#0F6C97" },
-  superviseur:  { fr: "Superviseur", en: "Supervisor", color: "#00A5D5" },
-  technicien:   { fr: "Technicien", en: "Technician", color: "#7A5AC8" },
-  ingenieur:    { fr: "Ingénieur", en: "Engineer", color: "#C8801B" },
+  gestionnaire: { fr: "Gestionnaire", en: "Maintenance Manager", color: "#175582", level: 0 },
+  manager:      { fr: "Manager", en: "Manager (H.O.D)", color: "#175582", level: 1 },
+  deputy:       { fr: "Deputy Manager", en: "Deputy Manager (D.M)", color: "#175582", level: 1 },
+  assistant:    { fr: "Assistant Manager", en: "Assistant Manager", color: "#0F6C97", level: 2 },
+  superviseur:  { fr: "Superviseur", en: "Supervisor", color: "#00A5D5", level: 3 },
+  ingenieur:    { fr: "Ingénieur", en: "Engineer", color: "#C8801B", level: 3 },
+  technicien:   { fr: "Technicien", en: "Technician", color: "#7A5AC8", level: 4 },
 };
+
 const DEPT_META = {
-  electrique: { fr: "Électrique", en: "Electrical", color: "#C8801B", soft: "#FBEFDD" },
+  electrique: { fr: "Électrique & Instrumentation", en: "Electrical & Instrumentation", color: "#C8801B", soft: "#FBEFDD" },
   mecanique:  { fr: "Mécanique", en: "Mechanical", color: "#4B5A68", soft: "#EAEDF0" },
 };
 
@@ -535,7 +551,7 @@ function ToastArea({ msg, onClear }) {
     </div>
   );
 }
-function Modal({ title, onClose, children, footer, maxWidth = 480 }) {
+function Modal({ title, onClose, children, footer, maxWidth = 520 }) {
   return (
     <div className="overlay" onClick={onClose}>
       <div className="modal" style={{ maxWidth }} onClick={e=>e.stopPropagation()}>
@@ -768,10 +784,32 @@ function QrScannerModal({ isOpen, onClose, onDetected, lang = "fr" }) {
 }
 
 // =====================================================================
-// COMPOSANT : MODÈLE D'IMPRESSION DU RAPPORT PDF OFFICIEL CIMKO
+// COMPOSANT : RAPPORT PDF OFFICIEL CIMKO (DYNAMIQUE, BILINGUE & VRAIS NOMS)
 // =====================================================================
-function PrintableCimkoReport({ report, onClose }) {
+function PrintableCimkoReport({ report, users, onClose }) {
+  const [reportLang, setReportLang] = useState("fr");
   const [images, setImages] = useState(report?.images || []);
+
+  const safeUsers = toArr(users);
+  const dept = report?.dept || "electrique";
+
+  // Recherche des vrais responsables du département de la machine
+  const techUser = safeUsers.find(u => u.id === report?.technicianId || u.nom === report?.technician) ||
+    safeUsers.find(u => u.role === "technicien" && (u.dept === dept || !u.dept)) ||
+    { nom: "Technicien Assigné", matricule: "EL-0201", role: "technicien" };
+
+  const supUser = safeUsers.find(u => u.role === "superviseur" && u.dept === dept) ||
+    { nom: "Kabongo Muya", matricule: "EL-0155", role: "superviseur" };
+
+  const deputyUser = safeUsers.find(u => u.role === "deputy" && u.dept === dept) ||
+    { nom: "Nsimba Kanku", matricule: "EL-0104", role: "deputy" };
+
+  const managerUser = safeUsers.find(u => u.role === "manager" && u.dept === dept) ||
+    safeUsers.find(u => u.role === "gestionnaire") ||
+    { nom: "Tshibangu Kabeya", matricule: "EL-0089", role: "manager" };
+
+  // Récupère l'avatar du technicien enregistré en local
+  const techAvatar = techUser?.avatar || localStorage.getItem("cimko_avatar_" + techUser?.id) || "/assets/logo.png";
 
   const handleAddImage = (e) => {
     const file = e.target.files[0];
@@ -784,173 +822,215 @@ function PrintableCimkoReport({ report, onClose }) {
     }
   };
 
+  const isFr = reportLang === "fr";
+
   return (
-    <Modal title="Rapport d'Intervention Officiel (Format CIMKO)" maxWidth={850} onClose={onClose}
+    <Modal title={isFr ? "Rapport d'Intervention Officiel CIMKO" : "Official CIMKO Intervention Report"} maxWidth={880} onClose={onClose}
       footer={<>
-        <button className="btn secondary" onClick={onClose}>Fermer</button>
-        <button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> Imprimer / Exporter PDF</button>
+        <button className="btn secondary" onClick={onClose}>{isFr ? "Fermer" : "Close"}</button>
+        <button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> {isFr ? "Imprimer / Exporter PDF" : "Print / Export PDF"}</button>
       </>}>
-      
-      {/* Bouton d'ajout d'images pour techniciens */}
-      <div className="no-print" style={{ background: "#EEF2F4", padding: "10px 14px", borderRadius: 8, display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-        <span style={{ fontSize: 12, fontWeight: 600 }}>Ajouter des photos terrain au rapport (afficheur, machine...) :</span>
-        <label className="btn tiny secondary" style={{ cursor: "pointer" }}>
-          <Icon name="camera" size={13} /> Joindre une photo
+
+      {/* Barre d'outils du rapport : Langue et Ajout de photos */}
+      <div className="no-print" style={{ background: "#EEF2F4", padding: "10px 14px", borderRadius: 8, display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 12, fontWeight: 700 }}>Langue du document :</span>
+          <div className="nav-lang" style={{ background: "white", border: "1px solid #D3DBE1" }}>
+            <button className={reportLang === "fr" ? "active" : ""} onClick={() => setReportLang("fr")}>FR</button>
+            <button className={reportLang === "en" ? "active" : ""} onClick={() => setReportLang("en")}>EN</button>
+          </div>
+        </div>
+        <label className="btn tiny primary" style={{ cursor: "pointer" }}>
+          <Icon name="camera" size={13} /> {isFr ? "Ajouter photo (afficheur, travaux…)" : "Attach Photo"}
           <input type="file" accept="image/*" onChange={handleAddImage} style={{ display: "none" }} />
         </label>
       </div>
 
-      {/* DOCUMENT A4 IMPRIMABLE CONFORME AU PDF OFFICIEL CIMKO */}
-      <div id="cimko-pdf-print-area" style={{ background: "white", padding: 24, border: "1px solid #D3DBE1", fontFamily: "serif", color: "#111", lineHeight: 1.4 }}>
-        
-        {/* PAGE 1 : EN-TÊTE ET SIGNATAIRES */}
-        <div style={{ border: "2px solid #000", marginBottom: 20 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "140px 1fr 140px", borderBottom: "2px solid #000", alignItems: "center", textAlign: "center" }}>
-            <div style={{ padding: 10, borderRight: "2px solid #000" }}>
+      {/* DOCUMENT IMPRIMABLE A4 STRICTEMENT CONFORME AU PDF OFFICIEL CIMKO */}
+      <div id="cimko-pdf-print-area" style={{ background: "white", padding: 24, border: "1px solid #000", fontFamily: "'Times New Roman', serif", color: "#000", lineHeight: 1.35 }}>
+
+        {/* CADRE 1 : EN-TÊTE + SIGNATAIRES RÉELS (PAGE 1) */}
+        <div style={{ border: "2px solid #000", marginBottom: 18 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "130px 1fr 140px", borderBottom: "2px solid #000", alignItems: "center", textAlign: "center" }}>
+            <div style={{ padding: 8, borderRight: "2px solid #000" }}>
               <img src="/assets/logo.png" alt="CIMKO" style={{ height: 42, objectFit: "contain" }} onError={(e)=>{e.target.src="/logo.png";}} />
             </div>
-            <div style={{ padding: 10, fontSize: 18, fontWeight: "bold", letterSpacing: "0.05em", textTransform: "uppercase" }}>
-              INTERVENTION REPORT
+            <div style={{ padding: 10, fontSize: 18, fontWeight: "bold", letterSpacing: "0.04em", textTransform: "uppercase" }}>
+              {isFr ? "RAPPORT D'INTERVENTION DE MAINTENANCE" : "INTERVENTION REPORT"}
             </div>
-            <div style={{ padding: 10, borderLeft: "2px solid #000", fontSize: 12, fontWeight: "bold" }}>
+            <div style={{ padding: 10, borderLeft: "2px solid #000", fontSize: 11, fontWeight: "bold" }}>
               {report?.closedAt ? report.closedAt.slice(0, 10) : new Date().toISOString().slice(0, 10)}
             </div>
           </div>
 
-          {/* Photo principale de l'équipement */}
-          <div style={{ textAlign: "center", padding: "20px 10px", background: "#FAFAFA", borderBottom: "2px solid #000" }}>
+          {/* Photo de l'équipement au centre */}
+          <div style={{ textAlign: "center", padding: "16px", background: "#FAFAFA", borderBottom: "2px solid #000" }}>
             {images[0] ? (
-              <img src={images[0]} alt="Machine" style={{ maxHeight: 180, objectFit: "contain", borderRadius: 4 }} />
+              <img src={images[0]} alt="Machine" style={{ maxHeight: 170, maxWidth: "100%", objectFit: "contain", borderRadius: 4 }} />
             ) : (
-              <div style={{ height: 140, display: "flex", alignItems: "center", justifyContent: "center", color: "#888", fontStyle: "italic", border: "1px dashed #ccc", margin: "0 40px" }}>
-                [ Photo de l'équipement / Afficheur digital ]
+              <div style={{ height: 130, display: "flex", alignItems: "center", justifyContent: "center", color: "#666", fontStyle: "italic", border: "1px dashed #bbb", margin: "0 40px" }}>
+                [ {isFr ? "Photo de l'équipement / Afficheur digital de mesure" : "Equipment / Digital display photo"} ]
               </div>
             )}
           </div>
 
-          {/* Tableau des signataires conforme Page 1 */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", fontSize: 11 }}>
+          {/* LES 4 SIGNATAIRES RÉELS DU DÉPARTEMENT AVEC PHOTO DU TECHNICIEN */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", fontSize: 10.5 }}>
+            
+            {/* 1. PREPARED BY (Technicien réel avec photo de profil) */}
             <div style={{ borderRight: "1px solid #000", padding: 8 }}>
-              <div style={{ fontWeight: "bold", borderBottom: "1px solid #ccc", paddingBottom: 4 }}>Prepared By</div>
-              <div style={{ marginTop: 6 }}><b>Name :</b> {report?.technician || "MERDI KADIMA"}</div>
-              <div><b>Title :</b> INST. ENGINEER</div>
-              <div style={{ height: 40, marginTop: 6 }}>
-                {report?.signature_tech && <img src={report.signature_tech} alt="Sign" style={{ height: 35 }} />}
+              <div style={{ fontWeight: "bold", borderBottom: "1px solid #999", paddingBottom: 3 }}>
+                {isFr ? "Rédigé par" : "Prepared By"}
               </div>
-              <div><b>Date :</b> {report?.createdOn || "—"}</div>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}>
+                <img src={techAvatar} alt="Photo" style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", border: "1px solid #666" }} />
+                <div>
+                  <div style={{ fontWeight: "bold", fontSize: 11 }}>{techUser.nom}</div>
+                  <div style={{ fontSize: 9.5, color: "#333" }}>{techUser.matricule}</div>
+                </div>
+              </div>
+              <div style={{ marginTop: 4 }}><b>Title :</b> {techUser.role?.toUpperCase() || "TECH."}</div>
+              <div style={{ height: 36, marginTop: 4 }}>
+                {report?.signature_tech && <img src={report.signature_tech} alt="Sign" style={{ height: 32 }} />}
+              </div>
+              <div style={{ fontSize: 9.5 }}><b>Date :</b> {report?.createdOn || "—"}</div>
             </div>
 
+            {/* 2. REVIEWED BY 1 (Superviseur réel) */}
             <div style={{ borderRight: "1px solid #000", padding: 8 }}>
-              <div style={{ fontWeight: "bold", borderBottom: "1px solid #ccc", paddingBottom: 4 }}>Reviewed By</div>
-              <div style={{ marginTop: 6 }}><b>Name :</b> {report?.superviseur || "BABAR ALI"}</div>
-              <div><b>Title :</b> INST. SUPERVISOR</div>
-              <div style={{ height: 40, marginTop: 6 }} />
-              <div><b>Date :</b> —</div>
+              <div style={{ fontWeight: "bold", borderBottom: "1px solid #999", paddingBottom: 3 }}>
+                {isFr ? "Vérifié par (Sup.)" : "Reviewed By"}
+              </div>
+              <div style={{ marginTop: 8, fontWeight: "bold", fontSize: 11 }}>{supUser.nom}</div>
+              <div style={{ fontSize: 9.5, color: "#333" }}>{supUser.matricule}</div>
+              <div style={{ marginTop: 4 }}><b>Title :</b> {supUser.dept ? `${supUser.dept.toUpperCase()} SUPERVISOR` : "SUPERVISOR"}</div>
+              <div style={{ height: 36, marginTop: 4 }} />
+              <div style={{ fontSize: 9.5 }}><b>Date :</b> —</div>
             </div>
 
+            {/* 3. REVIEWED BY 2 (Deputy Manager réel) */}
             <div style={{ borderRight: "1px solid #000", padding: 8 }}>
-              <div style={{ fontWeight: "bold", borderBottom: "1px solid #ccc", paddingBottom: 4 }}>Reviewed By</div>
-              <div style={{ marginTop: 6 }}><b>Name :</b> GALVANI LUFINGU</div>
-              <div><b>Title :</b> D.M</div>
-              <div style={{ height: 40, marginTop: 6 }} />
-              <div><b>Date :</b> —</div>
+              <div style={{ fontWeight: "bold", borderBottom: "1px solid #999", paddingBottom: 3 }}>
+                {isFr ? "Contrôlé par (D.M)" : "Reviewed By"}
+              </div>
+              <div style={{ marginTop: 8, fontWeight: "bold", fontSize: 11 }}>{deputyUser.nom}</div>
+              <div style={{ fontSize: 9.5, color: "#333" }}>{deputyUser.matricule}</div>
+              <div style={{ marginTop: 4 }}><b>Title :</b> DEPUTY MANAGER</div>
+              <div style={{ height: 36, marginTop: 4 }} />
+              <div style={{ fontSize: 9.5 }}><b>Date :</b> —</div>
             </div>
 
+            {/* 4. APPROVED BY (Manager H.O.D réel) */}
             <div style={{ padding: 8 }}>
-              <div style={{ fontWeight: "bold", borderBottom: "1px solid #ccc", paddingBottom: 4 }}>Approved By</div>
-              <div style={{ marginTop: 6 }}><b>Name :</b> ASIM SHAHZAD</div>
-              <div><b>Title :</b> H.O.D</div>
-              <div style={{ height: 40, marginTop: 6 }} />
-              <div><b>Date :</b> —</div>
+              <div style={{ fontWeight: "bold", borderBottom: "1px solid #999", paddingBottom: 3 }}>
+                {isFr ? "Approuvé par (H.O.D)" : "Approved By"}
+              </div>
+              <div style={{ marginTop: 8, fontWeight: "bold", fontSize: 11 }}>{managerUser.nom}</div>
+              <div style={{ fontSize: 9.5, color: "#333" }}>{managerUser.matricule}</div>
+              <div style={{ marginTop: 4 }}><b>Title :</b> H.O.D / PLANT MANAGER</div>
+              <div style={{ height: 36, marginTop: 4 }} />
+              <div style={{ fontSize: 9.5 }}><b>Date :</b> —</div>
             </div>
+
           </div>
         </div>
 
         <div className="pdf-page-break" />
 
-        {/* SECTION 1 : CONTEXTE ET OBJECTIFS */}
-        <div style={{ marginTop: 20 }}>
-          <h3 style={{ fontSize: 14, textTransform: "uppercase", borderBottom: "1px solid #000", paddingBottom: 4 }}>
-            1. Context, Challenges, and Objectives
+        {/* SECTION 1 : CONTEXTE, ENJEUX ET OBJECTIFS */}
+        <div style={{ marginTop: 18 }}>
+          <h3 style={{ fontSize: 13, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 4 }}>
+            1. {isFr ? "Contexte, Enjeux et Objectifs Techniques" : "Context, Challenges, and Objectives"}
           </h3>
-          <p style={{ fontSize: 12 }}>
-            As part of the preventive and corrective maintenance program of the <b>CIMKO Songololo Plant</b>, 
-            the technical team intervened on equipment <b>{report?.equipmentTag} ({report?.equipmentName})</b>.
+          <p style={{ fontSize: 11.5 }}>
+            {isFr 
+              ? `Dans le cadre du programme de maintenance industrielle de l'usine CIMKO Songololo, l'équipe technique est intervenue sur l'équipement référencé ${report?.equipmentTag} (${report?.equipmentName}).`
+              : `As part of the industrial maintenance schedule at CIMKO Songololo Plant, the engineering team executed field work on asset ${report?.equipmentTag} (${report?.equipmentName}).`}
           </p>
-          <ul style={{ fontSize: 12, paddingLeft: 20 }}>
-            <li><b>Work Order Ref :</b> {report?.number}</li>
-            <li><b>Intervention Scope :</b> {report?.description || "Metrological control, functional verification and calibration"}</li>
-            <li><b>Target Department :</b> {report?.dept || "Electrical & Instrumentation"}</li>
+          <ul style={{ fontSize: 11.5, paddingLeft: 18 }}>
+            <li><b>{isFr ? "N° d'Ordre de Travail" : "Work Order Ref"} :</b> {report?.number}</li>
+            <li><b>{isFr ? "Zone Usine" : "Plant Area"} :</b> Zone {report?.zoneCode || "100"}</li>
+            <li><b>{isFr ? "Département émetteur" : "Department"} :</b> {report?.dept?.toUpperCase() || "ELECTRICAL"}</li>
+            <li><b>{isFr ? "Description" : "Intervention Scope"} :</b> {report?.description || "—"}</li>
           </ul>
         </div>
 
-        {/* SECTION 2 : PIÈCES ET MATÉRIEL UTILISÉ */}
-        <div style={{ marginTop: 20 }}>
-          <h3 style={{ fontSize: 14, textTransform: "uppercase", borderBottom: "1px solid #000", paddingBottom: 4 }}>
-            2. Parts Consumed & Standards Used
+        {/* SECTION 2 : PIÈCES CONSOMMÉES ET STANDARDS */}
+        <div style={{ marginTop: 18 }}>
+          <h3 style={{ fontSize: 13, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 4 }}>
+            2. {isFr ? "Pièces de Rechange Consommées & Matériel" : "Parts Consumed & Standards Used"}
           </h3>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, marginTop: 8 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10.5, marginTop: 8 }}>
             <thead>
               <tr style={{ background: "#f2f2f2" }}>
-                <th style={{ border: "1px solid #000", padding: 6 }}>Description / Ref</th>
-                <th style={{ border: "1px solid #000", padding: 6, textAlign: "center" }}>Quantity</th>
-                <th style={{ border: "1px solid #000", padding: 6 }}>Status</th>
+                <th style={{ border: "1px solid #000", padding: 5, textAlign: "left" }}>{isFr ? "Référence / Désignation" : "Description / Part No."}</th>
+                <th style={{ border: "1px solid #000", padding: 5, textAlign: "center", width: 80 }}>{isFr ? "Quantité" : "Quantity"}</th>
+                <th style={{ border: "1px solid #000", padding: 5, width: 120 }}>{isFr ? "Statut" : "Status"}</th>
               </tr>
             </thead>
             <tbody>
               {(report?.partsUsed || []).length > 0 ? (
                 report.partsUsed.map((p, idx) => (
                   <tr key={idx}>
-                    <td style={{ border: "1px solid #000", padding: 6 }}>{p.ref} - {p.name || "Pièce détachée"}</td>
-                    <td style={{ border: "1px solid #000", padding: 6, textAlign: "center" }}>{p.qty}</td>
-                    <td style={{ border: "1px solid #000", padding: 6 }}>Consommé</td>
+                    <td style={{ border: "1px solid #000", padding: 5 }}>{p.ref} - {p.name || "Pièce magasin"}</td>
+                    <td style={{ border: "1px solid #000", padding: 5, textAlign: "center" }}>{p.qty}</td>
+                    <td style={{ border: "1px solid #000", padding: 5 }}>{isFr ? "Consommé sur stock" : "Consumed from stock"}</td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td style={{ border: "1px solid #000", padding: 6 }}>Standards de test métrologique / Outillage étalonné</td>
-                  <td style={{ border: "1px solid #000", padding: 6, textAlign: "center" }}>1 ensemble</td>
-                  <td style={{ border: "1px solid #000", padding: 6 }}>Conforme</td>
+                  <td style={{ border: "1px solid #000", padding: 5 }}>Outillage métrologique & équipements de calibration étalonnés</td>
+                  <td style={{ border: "1px solid #000", padding: 5, textAlign: "center" }}>1 lot</td>
+                  <td style={{ border: "1px solid #000", padding: 5 }}>{isFr ? "Conforme" : "Compliant"}</td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
 
-        {/* SECTION 3 : RÉSULTATS DES TESTS ET ANALYSE (RCA) */}
-        <div style={{ marginTop: 20 }}>
-          <h3 style={{ fontSize: 14, textTransform: "uppercase", borderBottom: "1px solid #000", paddingBottom: 4 }}>
-            3. Technical Findings & Root Cause Analysis (RCA)
+        {/* SECTION 3 : CONSTAT TECHNIQUE ET ANALYSE DES CAUSES (RCA) */}
+        <div style={{ marginTop: 18 }}>
+          <h3 style={{ fontSize: 13, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 4 }}>
+            3. {isFr ? "Constat Technique & Analyse des Causes Racines (RCA)" : "Technical Findings & Root Cause Analysis (RCA)"}
           </h3>
-          <div style={{ fontSize: 12, display: "grid", gridTemplateColumns: "150px 1fr", gap: 8, marginTop: 8 }}>
-            <b>Observed Symptom :</b> <div>{report?.rca?.symptom || "Dérive métrologique / Anomalie de fonctionnement"}</div>
-            <b>Root Cause :</b> <div>{report?.rca?.cause || "Usure naturelle des composants et contraintes opérationnelles"}</div>
-            <b>Remedy Applied :</b> <div>{report?.rca?.remedy || "Réglage complet, étalonnage du zéro et du span, essais en charge"}</div>
+          <div style={{ fontSize: 11.5, display: "grid", gridTemplateColumns: "170px 1fr", gap: 6, marginTop: 8 }}>
+            <b>{isFr ? "Symptôme observé" : "Observed Symptom"} :</b>
+            <div>{report?.rca?.symptom || report?.description || "Anomalie fonctionnelle détectée lors de l'exploitation"}</div>
+            
+            <b>{isFr ? "Cause racine identifiée" : "Root Cause Identified"} :</b>
+            <div>{report?.rca?.cause || "Contraintes thermiques / vibratoires en régime continu"}</div>
+            
+            <b>{isFr ? "Action corrective appliquée" : "Corrective Action Applied"} :</b>
+            <div>{report?.rca?.remedy || "Réglage, réalignement, remplacement des pièces et tests concluants"}</div>
           </div>
         </div>
 
-        {/* SECTION 4 : GALERIE DE PHOTOS TERRAIN */}
+        {/* SECTION 4 : PREUVES PHOTOGRAPHIQUES (MULTIPLE IMAGES) */}
         {images.length > 1 && (
-          <div style={{ marginTop: 24 }}>
-            <h3 style={{ fontSize: 14, textTransform: "uppercase", borderBottom: "1px solid #000", paddingBottom: 4 }}>
-              4. Photographic Evidence & Visual Checks
+          <div style={{ marginTop: 22 }}>
+            <h3 style={{ fontSize: 13, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 4 }}>
+              4. {isFr ? "Preuves Photographiques des Travaux (Avant / Après / Afficheur)" : "Photographic Evidence (Before / During / After)"}
             </h3>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 12, marginTop: 10 }}>
               {images.slice(1).map((imgUrl, i) => (
-                <div key={i} style={{ border: "1px solid #ccc", padding: 4, textAlign: "center" }}>
-                  <img src={imgUrl} alt={`Preuve ${i+1}`} style={{ maxHeight: 150, maxWidth: "100%", objectFit: "contain" }} />
+                <div key={i} style={{ border: "1px solid #999", padding: 4, textAlign: "center" }}>
+                  <img src={imgUrl} alt={`Photo ${i+1}`} style={{ maxHeight: 150, maxWidth: "100%", objectFit: "contain" }} />
+                  <div style={{ fontSize: 9.5, color: "#555", marginTop: 2 }}>{isFr ? `Figure ${i+1} : Constat terrain` : `Fig ${i+1} : Field observation`}</div>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* SECTION 5 : CERTIFICATION FINALE */}
-        <div style={{ marginTop: 24, borderTop: "2px solid #000", paddingTop: 10 }}>
-          <div style={{ fontSize: 11, fontWeight: "bold", textTransform: "uppercase" }}>CERTIFICATION STATEMENT :</div>
-          <p style={{ fontSize: 11, fontStyle: "italic", margin: "4px 0" }}>
-            The maintenance and instrumentation team certifies that equipment <b>{report?.equipmentTag}</b> meets 
-            all operational tolerances and is fully fit for industrial production at CIMKO plant.
+        {/* SECTION 5 : ATTESTATION DE CONFORMITÉ & CLÔTURE */}
+        <div style={{ marginTop: 22, borderTop: "2px solid #000", paddingTop: 8 }}>
+          <div style={{ fontSize: 11, fontWeight: "bold", textTransform: "uppercase" }}>
+            {isFr ? "DÉCLARATION DE CONFORMITÉ INDUSTRIELLE :" : "CERTIFICATION STATEMENT :"}
+          </div>
+          <p style={{ fontSize: 10.5, fontStyle: "italic", margin: "4px 0" }}>
+            {isFr
+              ? `L'équipe de maintenance certifie que l'équipement ${report?.equipmentTag} a été inspecté et réparé conformément aux normes de sécurité et de productivité de la cimenterie CIMKO Songololo.`
+              : `The engineering and maintenance team certifies that equipment ${report?.equipmentTag} has been calibrated, adjusted, and tested in accordance with CIMKO Songololo plant operational safety and reliability standards.`}
           </p>
         </div>
 
@@ -960,71 +1040,158 @@ function PrintableCimkoReport({ report, onClose }) {
 }
 
 // =====================================================================
-// FONCTION D'EXPORT EXCEL CONFORME AU REGISTRE NYA-PLN-FRM-003.00
+// COMPOSANT : EXPORT DU REGISTRE EXCEL EXACT (NYA-PLN-FRM-003.00)
 // =====================================================================
-function exportToExcelRegister(ots, equipments) {
+function exportToExactExcelRegister(ots, equipments, selectedDept = "electrique") {
   const safeOts = toArr(ots);
   const safeEq = toArr(equipments);
 
-  // Colonnes conformes à la capture d'écran de l'usine
-  const headers = [
-    "Nos",
-    "Area Code",
-    "Eqpt No",
-    "Eqpt Name",
-    "Problem faced",
-    "Coorective Action",
-    "Task received from/Department",
-    "Date fault/task is",
-    "Target Date if problem",
-    "Fault status",
-    "Comment",
-    "Responsible",
+  const deptTitle = selectedDept === "mecanique" ? "MECHANICAL" : "ELECTRICAL";
+
+  // En-têtes conformes au tableau de l'usine
+  const tableHeaders = [
+    "Nos", "Area Code", "Eqpt No", "Eqpt Name", "Problem faced",
+    "Coorective Action", "Task received from/Department", "Date fault/task is",
+    "Target Date if problem", "Fault status", "Comment", "Responsible",
     "Feedback from department Date"
   ];
 
-  const rows = safeOts.map((o, idx) => {
+  // Construction du HTML compatible Excel (.xls) avec couleurs et bordures réelles
+  let html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+  <head>
+    <meta charset="utf-8">
+    <style>
+      table { border-collapse: collapse; font-family: Arial, sans-serif; }
+      .header-title { font-size: 16pt; font-weight: bold; text-align: center; }
+      .header-ref { font-size: 11pt; font-weight: bold; text-align: right; }
+      .col-header { background-color: #6C7A82; color: #FFFFFF; font-weight: bold; font-size: 10pt; border: 1px solid #000000; text-align: center; padding: 6px; }
+      .col-header-blue { background-color: #00A5D5; color: #FFFFFF; font-weight: bold; font-size: 10pt; border: 1px solid #000000; text-align: center; padding: 6px; }
+      .data-cell { border: 1px solid #7F7F7F; font-size: 9.5pt; padding: 4px 6px; }
+      .data-cell-center { border: 1px solid #7F7F7F; font-size: 9.5pt; text-align: center; padding: 4px; }
+    </style>
+  </head>
+  <body>
+    <table>
+      <!-- LIGNE 1 : LOGO + TITRE OFFICIEL + RÉFÉRENCE FORMULAIRE -->
+      <tr>
+        <td colspan="2" style="font-weight:bold; font-size:14pt; color:#175582;">CIMKO</td>
+        <td colspan="8" class="header-title">${deptTitle} MAINTENANCE REGISTER RECORD</td>
+        <td colspan="3" class="header-ref">NYA-PLN-FRM-003.00</td>
+      </tr>
+      <tr><td colspan="13"></td></tr>
+      <!-- LIGNE 2 : LES 13 COLONNES OFFICIELLES -->
+      <tr>
+        ${tableHeaders.map((h, i) => `<th class="${i === 12 ? 'col-header-blue' : 'col-header'}">${h}</th>`).join('')}
+      </tr>
+  `;
+
+  safeOts.forEach((o, index) => {
     const eq = safeEq.find(e => e.tag === o.equipmentTag);
     const areaCode = o.zoneCode || (eq ? String(eq.zoneId).replace("z","") : "100");
-    const problem = (o.description || o.rca?.symptom || "").replace(/[\n,;]/g, " ");
-    const action = (o.rca?.remedy || "").replace(/[\n,;]/g, " ");
-    const dept = o.dept === "electrique" ? "Electrical" : "Mechanical";
-    const status = o.status === "cloture" ? "Closed" : (o.status === "en_cours" ? "Ongoing" : o.status);
-    const comment = (o.rca?.cause || "").replace(/[\n,;]/g, " ");
-    const responsible = o.technicianId || o.superviseur || "Inst. Team";
+    const problem = (o.description || o.rca?.symptom || "").replace(/[\n\r]/g, " ");
+    const action = (o.rca?.remedy || "").replace(/[\n\r]/g, " ");
+    const dept = o.dept === "mecanique" ? "Mechanical" : "Electrical";
+    const status = o.status === "cloture" ? "Closed" : (o.status === "en_cours" ? "Ongoing" : (o.status === "attente_pieces" ? "Awaiting Parts" : o.status));
+    const comment = (o.rca?.cause || "").replace(/[\n\r]/g, " ");
+    const resp = o.technicianId || o.superviseur || "Inst. Team";
     const feedbackDate = o.closedAt ? o.closedAt.slice(0, 10) : "";
 
-    return [
-      idx + 1,
-      areaCode,
-      `"${o.equipmentTag}"`,
-      `"${o.equipmentName}"`,
-      `"${problem}"`,
-      `"${action}"`,
-      `"${dept}"`,
-      o.createdOn || "",
-      o.dueDate || "",
-      `"${status}"`,
-      `"${comment}"`,
-      `"${responsible}"`,
-      feedbackDate
-    ].join(",");
+    html += `
+      <tr>
+        <td class="data-cell-center">${index + 1}</td>
+        <td class="data-cell-center">${areaCode}</td>
+        <td class="data-cell"><b>${o.equipmentTag || ""}</b></td>
+        <td class="data-cell">${o.equipmentName || ""}</td>
+        <td class="data-cell">${problem}</td>
+        <td class="data-cell">${action}</td>
+        <td class="data-cell-center">${dept}</td>
+        <td class="data-cell-center">${o.createdOn || ""}</td>
+        <td class="data-cell-center">${o.dueDate || ""}</td>
+        <td class="data-cell-center">${status}</td>
+        <td class="data-cell">${comment}</td>
+        <td class="data-cell">${resp}</td>
+        <td class="data-cell-center">${feedbackDate}</td>
+      </tr>
+    `;
   });
 
-  // En-tête officiel du formulaire NYA-PLN-FRM-003.00
-  const csvContent = "\uFEFF" + 
-    `"CIMKO - ELECTRICAL MAINTENANCE REGISTER RECORD",,,,,,,,,,,"NYA-PLN-FRM-003.00"\n` +
-    headers.join(",") + "\n" +
-    rows.join("\n");
+  html += `
+    </table>
+  </body>
+  </html>
+  `;
 
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8" });
   const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.setAttribute("href", url);
-  link.setAttribute("download", `CIMKO_REGISTER_NYA-PLN-FRM-003.00_${new Date().toISOString().slice(0,10)}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `NYA-PLN-FRM-003.00_${deptTitle}_REGISTER_${new Date().toISOString().slice(0,10)}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// =====================================================================
+// COMPOSANT : ORGANIGRAMME HIÉRARCHIQUE DES DÉPARTEMENTS
+// =====================================================================
+function OrgChartModal({ users, onClose }) {
+  const [selectedDept, setSelectedDept] = useState("all");
+  const safeUsers = toArr(users);
+
+  const filtered = safeUsers.filter(u => {
+    if (selectedDept === "all") return true;
+    return u.dept === selectedDept || !u.dept;
+  });
+
+  // Tri par niveau hiérarchique : 0 (Gestionnaire) ➔ 1 (Manager/Deputy) ➔ 2 (Assistant) ➔ 3 (Sup/Ing) ➔ 4 (Tech)
+  const byLevel = [0, 1, 2, 3, 4].map(lvl =>
+    filtered.filter(u => (ROLE_META[u.role]?.level ?? 4) === lvl)
+  );
+
+  return (
+    <Modal title="Organigramme Hiérarchique de l'Usine" maxWidth={950} onClose={onClose}
+      footer={<>
+        <button className="btn secondary" onClick={onClose}>Fermer</button>
+        <button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> Imprimer l'organigramme</button>
+      </>}>
+      
+      <div className="no-print" style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+        <button className={`btn tiny ${selectedDept === "all" ? "primary" : "secondary"}`} onClick={() => setSelectedDept("all")}>Tous les départements</button>
+        <button className={`btn tiny ${selectedDept === "electrique" ? "primary" : "secondary"}`} onClick={() => setSelectedDept("electrique")}>Électrique & Instrumentation</button>
+        <button className={`btn tiny ${selectedDept === "mecanique" ? "primary" : "secondary"}`} onClick={() => setSelectedDept("mecanique")}>Mécanique</button>
+      </div>
+
+      <div style={{ background: "#FAFBFC", padding: 20, borderRadius: 12, border: "1px solid #E3E8EC" }}>
+        <div className="org-tree">
+          {byLevel.map((levelUsers, lvl) => {
+            if (levelUsers.length === 0) return null;
+            return (
+              <div key={lvl} style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center" }}>
+                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: COLORS.muted, marginBottom: 8, letterSpacing: "0.06em" }}>
+                  {lvl === 0 ? "Direction de Maintenance" : (lvl === 1 ? "Management de Département (H.O.D & D.M)" : (lvl === 2 ? "Assistance Management" : (lvl === 3 ? "Supervision & Ingénierie Terrain" : "Exécution Technique")))}
+                </div>
+                <div className="org-level">
+                  {levelUsers.map(u => {
+                    const avatar = u.avatar || localStorage.getItem("cimko_avatar_" + u.id) || "/assets/logo.png";
+                    return (
+                      <div key={u.id} className="org-card" style={{ borderTopColor: ROLE_META[u.role]?.color || COLORS.primaire }}>
+                        <img src={avatar} alt="Avatar" className="org-avatar" />
+                        <div style={{ fontWeight: 800, fontSize: 12, color: "#0E3A5C" }}>{u.nom}</div>
+                        <div className="mono" style={{ fontSize: 10, color: COLORS.muted, margin: "2px 0" }}>{u.matricule}</div>
+                        <span className="badge info" style={{ fontSize: 9.5 }}>{ROLE_META[u.role]?.fr || u.role}</span>
+                        {u.dept && <div style={{ fontSize: 9.5, color: "#555", marginTop: 4 }}>{u.dept === "electrique" ? "Électrique" : "Mécanique"}</div>}
+                      </div>
+                    );
+                  })}
+                </div>
+                {lvl < 4 && <div style={{ width: 2, height: 20, background: "#C0D0DC", margin: "4px 0" }} />}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Modal>
+  );
 }
 
 // =====================================================================
@@ -1085,7 +1252,7 @@ function AuthScreen({ onLogin, lang = "fr" }) {
 }
 
 // =====================================================================
-// 2) Module Administration
+// 2) Module Administration (avec Photos & Bouton Organigramme)
 // =====================================================================
 function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
@@ -1094,6 +1261,7 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
   const [form, setForm] = useState(null);
   const [createdSummary, setCreatedSummary] = useState(null);
   const [users, setUsers] = useState([]);
+  const [showOrgChart, setShowOrgChart] = useState(false);
 
   useEffect(() => {
     Api.get("/api/users")
@@ -1153,8 +1321,18 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">{t.admin}</div><div className="sub">Gestion des accès agents et techniciens</div></div>
-        <div className="module-stats"><div className="stat"><div className="stat-num">{safeUsers.length}</div><div className="stat-label">{t.total}</div></div><div className="stat"><div className="stat-num ok">{safeUsers.filter(u=>u?.actif).length}</div><div className="stat-label">{t.active}</div></div></div>
+        <div className="module-title-block">
+          <div className="title">{t.admin}</div>
+          <div className="sub">Gestion des profils et organigramme de maintenance</div>
+        </div>
+        <div style={{ display: "flex", gap: 10 }}>
+          <button className="btn secondary" onClick={() => setShowOrgChart(true)} style={{ background: "white", color: COLORS.primaire }}>
+            <Icon name="git-pull-request" size={14} /> Organigramme Départemental
+          </button>
+          <button className="btn primary" onClick={()=>setForm({ _new:true, nom:"", matricule:"", email:"", role:"technicien", dept:"electrique", actif:true, password:"Cimko123" })}>
+            <Icon name="user-plus" size={14} /> Nouveau compte
+          </button>
+        </div>
       </div>
 
       <div className="toolbar">
@@ -1164,31 +1342,48 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
           <button className={`filter-pill ${deptF==="electrique"?"is-active":""}`} onClick={()=>setDeptF("electrique")}>Électrique</button>
           <button className={`filter-pill ${deptF==="mecanique"?"is-active":""}`} onClick={()=>setDeptF("mecanique")}>Mécanique</button>
         </div>
-        <button className="btn primary" onClick={()=>setForm({ _new:true, nom:"", matricule:"", email:"", role:"technicien", dept:"electrique", actif:true, password:"Cimko123" })}>
-          <Icon name="user-plus" size={14} /> Nouveau compte
-        </button>
       </div>
 
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Agent</th><th>Matricule</th><th>Rôle</th><th>Département</th><th>Statut</th><th style={{ textAlign:"right" }}>Actions</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Matricule</th>
+              <th>Rôle</th>
+              <th>Département</th>
+              <th>Statut</th>
+              <th style={{ textAlign:"right" }}>Actions</th>
+            </tr>
+          </thead>
           <tbody>
-            {filtered.map(u => (
-              <tr key={u.id}>
-                <td><b>{u.nom}</b><div style={{ fontSize:11, color:COLORS.subtle }}>{u.email}</div></td>
-                <td className="mono" style={{ fontWeight:600 }}>{u.matricule}</td>
-                <td><span className="badge info">{ROLE_META[u.role]?.[lang] || u.role}</span></td>
-                <td><DeptBadge dept={u.dept} lang={lang} /></td>
-                <td>{u.actif ? <span className="badge ok">Actif</span> : <span className="badge danger">Suspendu</span>}</td>
-                <td style={{ textAlign:"right" }}>
-                  <div style={{ display:"inline-flex", gap:6 }}>
-                    <button className="btn secondary tiny" onClick={()=>setForm(u)}>Modifier</button>
-                    <button className="btn secondary tiny" onClick={()=>toggleActif(u)}>{u.actif ? "Suspendre" : "Activer"}</button>
-                    <button className="btn danger tiny" onClick={()=>removeUser(u)} title={t.delete}><Icon name="trash-2" size={12} /> {t.delete}</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {filtered.map(u => {
+              const avatar = u.avatar || localStorage.getItem("cimko_avatar_" + u.id) || "/assets/logo.png";
+              return (
+                <tr key={u.id}>
+                  <td>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <img src={avatar} alt="Avatar" style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", border: "1px solid #D3DBE1" }} />
+                      <div>
+                        <b>{u.nom}</b>
+                        <div style={{ fontSize:11, color:COLORS.subtle }}>{u.email}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="mono" style={{ fontWeight:600 }}>{u.matricule}</td>
+                  <td><span className="badge info">{ROLE_META[u.role]?.[lang] || u.role}</span></td>
+                  <td><DeptBadge dept={u.dept} lang={lang} /></td>
+                  <td>{u.actif ? <span className="badge ok">Actif</span> : <span className="badge danger">Suspendu</span>}</td>
+                  <td style={{ textAlign:"right" }}>
+                    <div style={{ display:"inline-flex", gap:6 }}>
+                      <button className="btn secondary tiny" onClick={()=>setForm(u)}>Modifier</button>
+                      <button className="btn secondary tiny" onClick={()=>toggleActif(u)}>{u.actif ? "Suspendre" : "Activer"}</button>
+                      <button className="btn danger tiny" onClick={()=>removeUser(u)} title={t.delete}><Icon name="trash-2" size={12} /> {t.delete}</button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -1241,6 +1436,10 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
             </div>
           </div>
         </Modal>
+      )}
+
+      {showOrgChart && (
+        <OrgChartModal users={users} onClose={() => setShowOrgChart(false)} />
       )}
     </div>
   );
@@ -1533,9 +1732,9 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
   return (
     <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · ${ot.createdOn}`} onClose={onClose}
       footer={
-        <div style={{ display: "flex", gap: 8, width: "100%", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", gap: 8, width: "100%", justifyContent: "space-between", flexWrap: "wrap" }}>
           <button className="btn secondary" onClick={() => setShowPdf(true)}>
-            <Icon name="file-text" size={13} /> Rapport PDF CIMKO
+            <Icon name="file-text" size={13} /> {lang === "en" ? "CIMKO PDF Report" : "Rapport PDF CIMKO"}
           </button>
           <div style={{ display: "flex", gap: 8 }}>
             {ot.status === "en_cours" && (
@@ -1643,17 +1842,18 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
         <button className="btn primary" style={{ marginTop: 10 }} onClick={()=>onSaveRca({ symptom:rcaSymptom, cause:rcaCause, remedy:rcaRemedy })}><Icon name="save" size={13} /> {t.validateRca}</button>
       </div>
 
-      {showPdf && <PrintableCimkoReport report={ot} onClose={() => setShowPdf(false)} />}
+      {showPdf && <PrintableCimkoReport report={ot} users={users} onClose={() => setShowPdf(false)} />}
     </Drawer>
   );
 }
 
 // =====================================================================
-// 4) Module Planning
+// 4) Module Planning avec VUE CALENDRIER & VUE DIAGRAMME DE GANTT
 // =====================================================================
 function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const today = new Date();
+  const [viewMode, setViewMode] = useState("calendar"); // 'calendar' | 'gantt'
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
   const [form, setForm] = useState(null);
@@ -1671,7 +1871,7 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
   const monthTasks = useMemo(() => safeOts.filter(o => {
     if (!o?.createdOn) return false;
     const d = new Date(o.createdOn);
-    return d.getFullYear() === year && d.getMonth() === month && o.type === "preventif";
+    return d.getFullYear() === year && d.getMonth() === month;
   }), [safeOts, year, month]);
 
   const byDay = useMemo(() => {
@@ -1706,8 +1906,24 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">{t.planTitle}</div><div className="sub">{t.planSub} · {currentMonths[month]} {year}</div></div>
-        <div className="module-stats"><div className="stat"><div className="stat-num">{monthTasks.length}</div><div className="stat-label">{t.total}</div></div></div>
+        <div className="module-title-block">
+          <div className="title">{t.planTitle}</div>
+          <div className="sub">{t.planSub} · {currentMonths[month]} {year}</div>
+        </div>
+        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          {/* Bascule Calendrier / Gantt */}
+          <div className="nav-lang" style={{ background: "rgba(255,255,255,0.2)", padding: 2 }}>
+            <button className={viewMode === "calendar" ? "active" : ""} onClick={() => setViewMode("calendar")}>
+              <Icon name="calendar" size={12} /> Calendrier
+            </button>
+            <button className={viewMode === "gantt" ? "active" : ""} onClick={() => setViewMode("gantt")}>
+              <Icon name="bar-chart-horizontal" size={12} /> Diagramme de Gantt
+            </button>
+          </div>
+          <button className="btn primary" onClick={()=>setForm({ date: new Date().toISOString().slice(0,10), type: "graissage" })}>
+            <Icon name="plus" size={14} /> {t.scheduleMaint}
+          </button>
+        </div>
       </div>
 
       <div className="toolbar">
@@ -1716,30 +1932,79 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
           <b>{currentMonths[month]} {year}</b>
           <button className="icon-btn" onClick={()=>setMonth(m => m === 11 ? 0 : m + 1)}><Icon name="chevron-right" /></button>
         </div>
-        <button className="btn primary" onClick={()=>setForm({ date: new Date().toISOString().slice(0,10), type: "graissage" })}>
-          <Icon name="plus" size={14} /> {t.scheduleMaint}
-        </button>
-      </div>
-
-      <div className="calendar">
-        <div className="calendar-head">{weekdays.map(w => <div key={w}>{w}</div>)}</div>
-        <div className="calendar-grid">
-          {allCells.map((d, i) => {
-            if (!d) return <div key={"e"+i} className="calendar-cell" style={{ background:"#FAFBFC" }} />;
-            const dayTasks = byDay[d] || [];
-            return (
-              <div key={d} className="calendar-cell">
-                <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.muted }}>{d}</div>
-                {dayTasks.map(item => (
-                  <button key={item.id} className="cal-chip" onClick={()=>setDetail(item)}>
-                    {item.equipmentTag}
-                  </button>
-                ))}
-              </div>
-            );
-          })}
+        <div style={{ fontSize: 12, color: COLORS.muted }}>
+          <b>{monthTasks.length}</b> intervention(s) sur cette période
         </div>
       </div>
+
+      {/* VUE 1 : CALENDRIER */}
+      {viewMode === "calendar" && (
+        <div className="calendar">
+          <div className="calendar-head">{weekdays.map(w => <div key={w}>{w}</div>)}</div>
+          <div className="calendar-grid">
+            {allCells.map((d, i) => {
+              if (!d) return <div key={"e"+i} className="calendar-cell" style={{ background:"#FAFBFC" }} />;
+              const dayTasks = byDay[d] || [];
+              return (
+                <div key={d} className="calendar-cell">
+                  <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.muted }}>{d}</div>
+                  {dayTasks.map(item => (
+                    <button key={item.id} className="cal-chip" onClick={()=>setDetail(item)}>
+                      {item.equipmentTag}
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* VUE 2 : DIAGRAMME DE GANTT */}
+      {viewMode === "gantt" && (
+        <div className="gantt-wrap">
+          <div className="gantt-header">
+            <div className="gantt-task-col">Tâche / Équipement</div>
+            <div className="gantt-timeline-col">
+              {Array.from({ length: daysInMonth }, (_, idx) => (
+                <div key={idx} style={{ textAlign: "center", fontSize: 10, color: "#888", borderRight: "1px dashed #E3E8EC" }}>
+                  {idx + 1}
+                </div>
+              ))}
+            </div>
+          </div>
+          {monthTasks.length === 0 ? (
+            <div style={{ padding: 24, textAlign: "center", color: "#888" }}>Aucune tâche sur ce mois pour le Gantt.</div>
+          ) : (
+            monthTasks.map(task => {
+              const startDay = new Date(task.createdOn).getDate();
+              const duration = 2; // Durée par défaut
+              const leftPercent = ((startDay - 1) / daysInMonth) * 100;
+              const widthPercent = Math.max(3.5, (duration / daysInMonth) * 100);
+              const barColor = task.status === "cloture" ? COLORS.primaireDark : (task.status === "termine" ? COLORS.ok : (task.status === "en_cours" ? COLORS.warn : COLORS.primaire));
+
+              return (
+                <div key={task.id} className="gantt-row">
+                  <div className="gantt-task-col" style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5 }}>
+                    <span className="mono" style={{ color: COLORS.primaire }}>{task.equipmentTag}</span>
+                    <span className="badge muted" style={{ fontSize: 9.5 }}>{task.type}</span>
+                  </div>
+                  <div className="gantt-timeline-col">
+                    <div
+                      className="gantt-bar"
+                      style={{ left: `${leftPercent}%`, width: `${widthPercent}%`, background: barColor }}
+                      onClick={() => setDetail(task)}
+                      title={`${task.equipmentTag} - ${task.number}`}
+                    >
+                      {task.number}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
 
       {form && <PlanTaskModal form={form} equipments={toArr(equipments)} lang={lang} onClose={()=>setForm(null)} onCreate={createTask} />}
       {detail && (
@@ -1784,7 +2049,7 @@ function PlanTaskModal({ form, equipments, lang = "fr", onClose, onCreate }) {
         <span style={{ color: COLORS.primaire, fontWeight: 700 }}>{t.equipConcerned} :</span>
         <select value={selectedTag} onChange={e=>onSelectEquipment(e.target.value)} required>
           <option value="">-- {t.search} ({safeEquips.length}) --</option>
-          {safeEquips.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name}</option>)}
+          {safeEquips.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name} (Zone {String(e.zoneId).replace("z","")})</option>)}
         </select>
       </div>
       <div className="field"><span>Type</span>
@@ -2045,7 +2310,7 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
 // =====================================================================
 // 7) Module Rapports avec Visualisation & Extraction PDF CIMKO
 // =====================================================================
-function ReportsModule({ ots, lang = "fr" }) {
+function ReportsModule({ ots, users, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
   const safeOts = toArr(ots);
   const reports = safeOts.filter(ot => ot?.rca || ot?.status === "cloture");
@@ -2082,7 +2347,7 @@ function ReportsModule({ ots, lang = "fr" }) {
                 <td>{r.rca?.remedy || "—"}</td>
                 <td style={{ textAlign: "right" }}>
                   <button className="btn primary tiny" onClick={() => setSelectedReport(r)}>
-                    <Icon name="file-text" size={13} /> Générer PDF
+                    <Icon name="file-text" size={13} /> {lang === "en" ? "Generate PDF" : "Générer PDF CIMKO"}
                   </button>
                 </td>
               </tr>
@@ -2092,14 +2357,14 @@ function ReportsModule({ ots, lang = "fr" }) {
       </div>
 
       {selectedReport && (
-        <PrintableCimkoReport report={selectedReport} onClose={() => setSelectedReport(null)} />
+        <PrintableCimkoReport report={selectedReport} users={users} onClose={() => setSelectedReport(null)} />
       )}
     </div>
   );
 }
 
 // =====================================================================
-// 8) Module Historique avec Export Registre Excel (NYA-PLN-FRM-003.00)
+// 8) Module Historique avec Export Excel NYA-PLN-FRM-003.00 Exact
 // =====================================================================
 function HistoryModule({ equipments, ots, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
@@ -2121,11 +2386,11 @@ function HistoryModule({ equipments, ots, lang = "fr" }) {
       <div className="module-header">
         <div className="module-title-block">
           <div className="title">{t.hist}</div>
-          <div className="sub">Registre d'historique maintenance et pannes</div>
+          <div className="sub">Registre d'historique maintenance et interventions</div>
         </div>
         <button 
           className="btn secondary" 
-          onClick={() => exportToExcelRegister(ots, equipments)}
+          onClick={() => exportToExactExcelRegister(ots, equipments, "electrique")}
           style={{ background: "white", color: COLORS.primaire, fontWeight: 700 }}
         >
           <Icon name="download" size={14} /> Exporter Registre Excel (NYA-PLN-FRM-003.00)
@@ -2391,7 +2656,7 @@ function KPI({ icon, label, value, unit }) {
 }
 
 // =====================================================================
-// 12) Sécurité
+// 12) Sécurité & Profil avec Photo de Profil
 // =====================================================================
 function AccountModule({ user, lang = "fr", showToast }) {
   const t = I18N[lang] || I18N.fr;
@@ -2399,6 +2664,22 @@ function AccountModule({ user, lang = "fr", showToast }) {
   const [newPassword, setNew] = useState("");
   const [confirmPwd, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
+  const [avatar, setAvatar] = useState(user?.avatar || localStorage.getItem("cimko_avatar_" + user?.id) || "/assets/logo.png");
+
+  const handleAvatarChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const base64 = ev.target.result;
+        setAvatar(base64);
+        localStorage.setItem("cimko_avatar_" + user?.id, base64);
+        Api.put("/api/users/" + user.id, { ...user, avatar: base64 }).catch(() => {});
+        showToast("Photo de profil mise à jour !");
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   async function changePassword(e) {
     e.preventDefault();
@@ -2414,15 +2695,41 @@ function AccountModule({ user, lang = "fr", showToast }) {
 
   return (
     <div className="module">
-      <div className="module-header"><div className="module-title-block"><div className="title">{t.accountTitle}</div><div className="sub">{user.nom} ({user.matricule})</div></div></div>
-      <div style={{ background: "white", padding: 22, borderRadius: 14, border: "1px solid #E3E8EC", maxWidth: 450, marginTop: 16 }}>
-        <h3 style={{ margin: "0 0 12px", fontSize: 15 }}>{t.changePwd}</h3>
-        <form onSubmit={changePassword}>
-          <div className="field"><span>{t.currentPwd}</span><input type="password" value={currentPassword} onChange={e => setCurrent(e.target.value)} required /></div>
-          <div className="field" style={{ marginTop: 10 }}><span>{t.newPwd}</span><input type="password" value={newPassword} onChange={e => setNew(e.target.value)} required /></div>
-          <div className="field" style={{ marginTop: 10 }}><span>{t.confirmPwd}</span><input type="password" value={confirmPwd} onChange={e => setConfirm(e.target.value)} required /></div>
-          <button className="btn primary" disabled={busy} style={{ marginTop: 14 }}>{busy ? "…" : t.update}</button>
-        </form>
+      <div className="module-header">
+        <div className="module-title-block">
+          <div className="title">{t.accountTitle}</div>
+          <div className="sub">{user.nom} ({user.matricule})</div>
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gap: 20, marginTop: 16, alignItems: "start" }}>
+        
+        {/* CARTE PHOTO DE PROFIL */}
+        <div style={{ background: "white", padding: 22, borderRadius: 14, border: "1px solid #E3E8EC", textAlign: "center" }}>
+          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 12 }}>Photo de profil (Badge)</div>
+          <img src={avatar} alt="Profile" style={{ width: 110, height: 110, borderRadius: "50%", objectFit: "cover", margin: "0 auto 12px", border: "3px solid #175582" }} />
+          <div>
+            <label className="btn tiny primary" style={{ cursor: "pointer", display: "inline-flex" }}>
+              <Icon name="camera" size={13} /> Changer ma photo
+              <input type="file" accept="image/*" onChange={handleAvatarChange} style={{ display: "none" }} />
+            </label>
+          </div>
+          <div style={{ fontSize: 11, color: COLORS.muted, marginTop: 8 }}>
+            Cette photo s'affichera sur vos rapports d'intervention et dans l'organigramme usine.
+          </div>
+        </div>
+
+        {/* FORMULAIRE MOT DE PASSE */}
+        <div style={{ background: "white", padding: 22, borderRadius: 14, border: "1px solid #E3E8EC" }}>
+          <h3 style={{ margin: "0 0 12px", fontSize: 15 }}>{t.changePwd}</h3>
+          <form onSubmit={changePassword}>
+            <div className="field"><span>{t.currentPwd}</span><input type="password" value={currentPassword} onChange={e => setCurrent(e.target.value)} required /></div>
+            <div className="field" style={{ marginTop: 10 }}><span>{t.newPwd}</span><input type="password" value={newPassword} onChange={e => setNew(e.target.value)} required /></div>
+            <div className="field" style={{ marginTop: 10 }}><span>{t.confirmPwd}</span><input type="password" value={confirmPwd} onChange={e => setConfirm(e.target.value)} required /></div>
+            <button className="btn primary" disabled={busy} style={{ marginTop: 14 }}>{busy ? "…" : t.update}</button>
+          </form>
+        </div>
+
       </div>
     </div>
   );
@@ -2521,6 +2828,7 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>État actuel</div><b>{detail.status || "en_service"}</b></div>
             </div>
 
+            {/* GÉNÉRATEUR QR CODE SVG LOCAL */}
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
               <QrCodeDisplay tag={detail.tag} size={120} />
               <button 
@@ -2618,7 +2926,6 @@ function App() {
     }).catch(() => setBooted(true));
   }, []);
 
-  // Fonction de chargement globale et réactive
   const loadData = () => {
     if (!user) return;
     Promise.all([
@@ -2692,6 +2999,8 @@ function App() {
     setTab("equip");
   }
 
+  const userAvatar = user?.avatar || localStorage.getItem("cimko_avatar_" + user?.id) || "/assets/logo.png";
+
   function renderActive() {
     switch (activeId) {
       case "admin":   return <AdminModule user={user} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
@@ -2700,7 +3009,7 @@ function App() {
       case "equip":   return <EquipmentModule equipments={equipments} setEquipments={setEquipments} targetEquip={targetEquip} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "stock":   return <StockModule parts={parts} setParts={setParts} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "prov":    return <ProvidersModule ots={ots} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
-      case "report":  return <ReportsModule ots={ots} lang={lang} />;
+      case "report":  return <ReportsModule ots={ots} users={users} lang={lang} />;
       case "hist":    return <HistoryModule equipments={equipments} ots={ots} lang={lang} />;
       case "reco":    return <RecommendationsModule ots={ots} lang={lang} onPlanOtFromReco={planOtFromReco} />;
       case "map":     return <MapModule equipments={equipments} ots={ots} onSelectEquip={handleMapSelectEquip} lang={lang} />;
@@ -2750,6 +3059,7 @@ function App() {
           <Icon name="shield-check" size={13} /> {t.security}
         </button>
 
+        {/* Espace Notifications */}
         <div style={{ position: "relative" }}>
           <button 
             className="icon-btn" 
@@ -2800,7 +3110,9 @@ function App() {
           <button className={lang === "en" ? "active" : ""} onClick={() => setLang("en")}>EN</button>
         </div>
 
+        {/* Profil utilisateur avec Avatar & Déconnexion */}
         <div className="nav-user">
+          <img src={userAvatar} alt="User" className="nav-user-avatar" />
           <div className="nav-user-info">
             <div className="nav-user-name">{user.nom}</div>
             <div className="nav-user-role">{ROLE_META[user.role]?.[lang] || user.role}</div>
