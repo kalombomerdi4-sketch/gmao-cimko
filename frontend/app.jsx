@@ -1,5 +1,5 @@
 // =====================================================================
-// GMAO CIMKO — Version Industrielle v3.1 (100% Intégrée & Vérifiée)
+// GMAO CIMKO — Version Industrielle v3.2 (Complète & Certifiée)
 // Scanner Caméra Réel + QR SVG Local + Signature Tactile + Sync Bar + Workflows
 // =====================================================================
 
@@ -11,7 +11,7 @@ const {
   Tooltip, Legend, ResponsiveContainer, ComposedChart
 } = window.Recharts || Recharts || {};
 
-// Convertisseur sécurisé pour éviter tout crash sur les tableaux
+// Convertisseur sécurisé pour garantir un tableau sur toutes les réponses
 const toArr = (v, key) => {
   if (Array.isArray(v)) return v;
   if (key && Array.isArray(v?.[key])) return v[key];
@@ -2430,6 +2430,7 @@ function App() {
           <Icon name="shield-check" size={13} /> {t.security}
         </button>
 
+        {/* Espace Notifications */}
         <div style={{ position: "relative" }}>
           <button 
             className="icon-btn" 
@@ -2502,3 +2503,4 @@ root.render(
     <App />
   </ErrorBoundary>
 );
+
