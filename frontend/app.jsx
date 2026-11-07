@@ -1,7 +1,6 @@
 // =====================================================================
-// GMAO CIMKO — Version Industrielle Avancée (v2.5)
-// QR Codes + Scanner Caméra + Signature Tactile + Sync Bar + HSE LOTO
-// Pile : React 18 + Recharts + Lucide + SQLite (better-sqlite3)
+// GMAO CIMKO — Version Industrielle v3.0
+// Scanner Caméra Réel + QR SVG Local + Signature Tactile + Sync Bar + Workflows
 // =====================================================================
 
 const { useState, useEffect, useMemo, useRef } = React;
@@ -230,10 +229,10 @@ const I18N = {
     newPwd: "Nouveau mot de passe",
     confirmPwd: "Confirmation",
     scanQr: "Scanner QR Code",
-    showQr: "QR Code Machine",
-    digitalSignature: "Signature électronique terrain",
+    showQr: "Étiquette QR Code Machine",
+    digitalSignature: "Signature électronique terrain (Doigt / Stylet)",
     clearSign: "Effacer",
-    saveSign: "Signer l'intervention",
+    saveSign: "Signer et valider",
     lotoCheck: "Consignation électrique & LOTO validée",
   },
   en: {
@@ -319,10 +318,10 @@ const I18N = {
     newPwd: "New Password",
     confirmPwd: "Confirm Password",
     scanQr: "Scan QR Code",
-    showQr: "Asset QR Code",
-    digitalSignature: "Field Digital Signature",
+    showQr: "Asset QR Code Label",
+    digitalSignature: "Field Digital Signature (Touch / Stylus)",
     clearSign: "Clear",
-    saveSign: "Sign Work Order",
+    saveSign: "Sign and Confirm",
     lotoCheck: "LOTO & Electrical Lockout Verified",
   }
 };
@@ -335,7 +334,6 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
 .barlow { font-family: 'Barlow', sans-serif; font-weight: 700; letter-spacing: 0.01em; }
 .app { min-height: 100vh; }
 
-/* Bandeau permanent de synchronisation */
 .sync-bar {
   background: #0E3A5C;
   color: white;
@@ -556,193 +554,7 @@ function Drawer({ eyebrow, title, subtitle, onClose, children, footer }) {
 }
 
 // =====================================================================
-// COMPOSANT : PAD DE SIGNATURE ÉLECTRONIQUE TACTILE
-// =====================================================================
-function SignatureCanvasPad({ onSave, lang = "fr" }) {
-  const t = I18N[lang] || I18N.fr;
-  const canvasRef = useRef(null);
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [hasSigned, setHasSigned] = useState(false);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#0E3A5C";
-  }, []);
-
-  const getPos = (e) => {
-    const canvas = canvasRef.current;
-    const rect = canvas.getBoundingClientRect();
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-    return { x: clientX - rect.left, y: clientY - rect.top };
-  };
-
-  const startDraw = (e) => {
-    setIsDrawing(true);
-    const pos = getPos(e);
-    const ctx = canvasRef.current.getContext("2d");
-    ctx.beginPath();
-    ctx.moveTo(pos.x, pos.y);
-  };
-
-  const draw = (e) => {
-    if (!isDrawing) return;
-    const pos = getPos(e);
-    const ctx = canvasRef.current.getContext("2d");
-    ctx.lineTo(pos.x, pos.y);
-    ctx.stroke();
-    setHasSigned(true);
-  };
-
-  const stopDraw = () => setIsDrawing(false);
-
-  const clear = () => {
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    setHasSigned(false);
-  };
-
-  return (
-    <div style={{ background: "#F8FBFC", border: "1px solid #D3DBE1", borderRadius: 8, padding: 12, margin: "12px 0" }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaire, marginBottom: 6 }}>
-        <Icon name="pen-tool" size={13} /> {t.digitalSignature}
-      </div>
-      <canvas
-        ref={canvasRef}
-        width={340}
-        height={95}
-        style={{ background: "white", border: "1px dashed #B8C7D3", borderRadius: 6, width: "100%", touchAction: "none" }}
-        onMouseDown={startDraw}
-        onMouseMove={draw}
-        onMouseUp={stopDraw}
-        onTouchStart={startDraw}
-        onTouchMove={draw}
-        onTouchEnd={stopDraw}
-      />
-      <div style={{ display: "flex", gap: 8, marginTop: 6, justifyContent: "flex-end" }}>
-        <button type="button" className="btn tiny secondary" onClick={clear}>{t.clearSign}</button>
-        <button 
-          type="button" 
-          className="btn tiny primary" 
-          disabled={!hasSigned}
-          onClick={() => onSave(canvasRef.current.toDataURL())}
-        >
-          {t.saveSign}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// =====================================================================
-// COMPOSANT : SCANNER QR CODE (CAMÉRA MOBILE & SIMULATEUR)
-// =====================================================================
-function QrScannerModal({ isOpen, onClose, onDetected, lang = "fr" }) {
-  const t = I18N[lang] || I18N.fr;
-  const videoRef = useRef(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    let stream = null;
-    navigator.mediaDevices?.getUserMedia?.({ video: { facingMode: "environment" } })
-      .then((s) => {
-        stream = s;
-        if (videoRef.current) videoRef.current.srcObject = s;
-      })
-      .catch(() => {});
-
-    return () => {
-      if (stream) stream.getTracks().forEach((track) => track.stop());
-    };
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-
-  return (
-    <Modal title={t.scanQr} onClose={onClose} footer={<button className="btn secondary" onClick={onClose}>{t.cancel}</button>}>
-      <div style={{ textAlign: "center" }}>
-        <div style={{ width: "100%", height: 220, background: "#082136", borderRadius: 10, overflow: "hidden", position: "relative" }}>
-          <video ref={videoRef} autoPlay playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          <div style={{ position: "absolute", inset: 30, border: "2px dashed #00A5D5", borderRadius: 8 }} />
-        </div>
-        <p style={{ fontSize: 12, color: "#5B6B7A", marginTop: 10 }}>Pointez la caméra vers le QR Code collé sur la machine ou le moteur</p>
-        <div style={{ background: "#EEF2F4", padding: 10, borderRadius: 8, marginTop: 8 }}>
-          <span style={{ fontSize: 11, fontWeight: 700 }}>Simulation rapide (Test direct) :</span>
-          <div style={{ display: "flex", gap: 6, justifyContent: "center", marginTop: 6 }}>
-            <button className="btn tiny primary" onClick={() => { onDetected("111.AF060M01"); onClose(); }}>111.AF060M01</button>
-            <button className="btn tiny primary" onClick={() => { onDetected("431.MD140M01"); onClose(); }}>431.MD140M01</button>
-            <button className="btn tiny primary" onClick={() => { onDetected("212.HC100M01"); onClose(); }}>212.HC100M01</button>
-          </div>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-// =====================================================================
-// 1) Authentification
-// =====================================================================
-function AuthScreen({ onLogin, lang = "fr" }) {
-  const t = I18N[lang] || I18N.fr;
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPwd, setShowPwd] = useState(false);
-  const [err, setErr] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  async function submitLogin(e) {
-    e.preventDefault(); setErr(""); setLoading(true);
-    try {
-      const user = await Api.login(identifier.trim(), password);
-      onLogin(user);
-    } catch (ex) { setErr(ex.message); }
-    finally { setLoading(false); }
-  }
-
-  return (
-    <div className="auth-bg">
-      <style>{globalCSS}</style>
-      <div className="auth-card">
-        <div className="auth-head">
-          <img
-            src="/assets/logo.png"
-            alt="CIMKO"
-            className="auth-logo-img"
-            onError={(e) => { e.target.src = "/logo.png"; }}
-          />
-          <div className="auth-title">{t.appName}</div>
-          <div className="auth-sub">{t.subtitle}</div>
-          <div className="auth-motto">« {t.motto} »</div>
-        </div>
-
-        {err && <div className="auth-error"><Icon name="alert-triangle" size={14} /> {err}</div>}
-        <form onSubmit={submitLogin}>
-          <div className="auth-field"><span>{t.badgeOrEmail}</span>
-            <input value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder="EL-0142 / k.mbuyi@cimko.cd" required />
-          </div>
-          <div className="auth-field"><span>{t.password}</span>
-            <div style={{ position: "relative" }}>
-              <input type={showPwd ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required style={{ paddingRight: 38 }} />
-              <button type="button" onClick={() => setShowPwd(v => !v)} style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", border: "none", background: "transparent", cursor: "pointer", color: "#93A2AF" }}>
-                <Icon name={showPwd ? "eye-off" : "eye"} size={15} />
-              </button>
-            </div>
-          </div>
-          <button className="auth-submit" disabled={loading}><Icon name="lock" size={14} /> &nbsp;{loading ? t.signingIn : t.signin}</button>
-          <div className="auth-note">{t.demoAccount} : <b>k.mbuyi@cimko.cd</b> / <b>Cimko@2026</b></div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-// =====================================================================
-// 2) Module Administration (CRUD complet)
+// 2) Module Administration
 // =====================================================================
 function AdminModule({ user, lang = "fr", showToast }) {
   const t = I18N[lang] || I18N.fr;
@@ -901,7 +713,7 @@ function AdminModule({ user, lang = "fr", showToast }) {
 }
 
 // =====================================================================
-// 3) Module Interventions (OT) avec Signature Tactile & Checklists
+// 3) Module Interventions (OT)
 // =====================================================================
 function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr", prefillForm = null, showToast }) {
   const t = I18N[lang] || I18N.fr;
@@ -1018,7 +830,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder={t.search} value={q} onChange={e=>setQ(e.target.value)} /></div>
         <button className="btn secondary" onClick={() => setShowScanner(true)}>
-          <Icon name="qr-code" size={14} /> {t.scanQr}
+          <Icon name="camera" size={14} /> {t.scanQr}
         </button>
         <div className="filter-pills">
           <button className={`filter-pill ${typeF==="all"?"is-active":""}`} onClick={()=>setTypeF("all")}>Tous</button>
@@ -1837,7 +1649,7 @@ function RecommendationsModule({ ots, lang = "fr", onPlanOtFromReco }) {
 // =====================================================================
 // 10) Module Carte de l'Usine CIMKO
 // =====================================================================
-function MapModule({ equipments, ots, lang = "fr" }) {
+function MapModule({ equipments, ots, onSelectEquip, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
   const ZONES = [
     { code: "100", name: "Manutention MP (Concassage)" },
@@ -1877,9 +1689,17 @@ function MapModule({ equipments, ots, lang = "fr" }) {
         <Drawer eyebrow={`Zone ${selected.code}`} title={selected.name} onClose={()=>setSelected(null)}>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
             {selected.list.map(e => (
-              <div key={e.id} style={{ background: "#F8FBFC", padding: "8px 12px", borderRadius: 6, display: "flex", justifyContent: "space-between" }}>
+              <div 
+                key={e.id} 
+                className="clickable"
+                style={{ background: "#F8FBFC", padding: "8px 12px", borderRadius: 6, display: "flex", justifyContent: "space-between", alignItems: "center" }}
+                onClick={() => {
+                  onSelectEquip(e);
+                  setSelected(null);
+                }}
+              >
                 <div><b>{e.name}</b> <div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>{e.tag}</div></div>
-                <span className="badge muted">{e.status || e.criticality}</span>
+                <Icon name="chevron-right" size={14} style={{ color: "#93A2AF" }} />
               </div>
             ))}
           </div>
@@ -2031,14 +1851,18 @@ function AccountModule({ user, lang = "fr", showToast }) {
 }
 
 // =====================================================================
-// Équipements Interactifs (QR Code + Changement d'état + CRUD)
+// Équipements Interactifs (QR Code SVG + Scanner Caméra + Action directe)
 // =====================================================================
-function EquipmentModule({ equipments, setEquipments, lang = "fr", showToast }) {
+function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang = "fr", showToast }) {
   const t = I18N[lang] || I18N.fr;
   const [q, setQ] = useState("");
-  const [detail, setDetail] = useState(null);
+  const [detail, setDetail] = useState(targetEquip);
   const [form, setForm] = useState(null);
   const [showScanner, setShowScanner] = useState(false);
+
+  useEffect(() => {
+    if (targetEquip) setDetail(targetEquip);
+  }, [targetEquip]);
 
   const safeEquips = toArr(equipments);
   const filtered = safeEquips.filter(e => e && ((e.tag || "") + " " + (e.name || "")).toLowerCase().includes(q.toLowerCase()));
@@ -2062,6 +1886,18 @@ function EquipmentModule({ equipments, setEquipments, lang = "fr", showToast }) 
     } catch (err) { alert("Erreur : " + err.message); }
   }
 
+  // Quand le scanner lit un QR code, ouvre directement la fiche de la machine
+  function handleScannedTag(scannedTag) {
+    const found = safeEquips.find(e => e.tag.toLowerCase() === scannedTag.toLowerCase());
+    if (found) {
+      setDetail(found);
+      showToast("Machine identifiée : " + found.name);
+    } else {
+      setQ(scannedTag);
+      showToast("Tag scanné : " + scannedTag);
+    }
+  }
+
   return (
     <div className="module">
       <div className="module-header">
@@ -2070,9 +1906,9 @@ function EquipmentModule({ equipments, setEquipments, lang = "fr", showToast }) 
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder={t.search} value={q} onChange={e=>setQ(e.target.value)} /></div>
         <button className="btn secondary" onClick={() => setShowScanner(true)}>
-          <Icon name="qr-code" size={14} /> {t.scanQr}
+          <Icon name="camera" size={14} /> {t.scanQr}
         </button>
-        <button className="btn primary" onClick={()=>setForm({ tag:"", name:"", subdept:"electrique", zoneId:"z100", criticality:"moyen", status:"en_service" })}>
+        <button className="btn primary" onClick={()=>setForm({ tag:"", name:"", subdept:"electrique", zoneId:"z100", criticality:"moyen", status:"en_service", manufacturer:"Siemens", serial:"SN-" + Math.floor(Math.random()*100000) })}>
           <Icon name="plus" size={14} /> Nouvel équipement
         </button>
       </div>
@@ -2095,24 +1931,27 @@ function EquipmentModule({ equipments, setEquipments, lang = "fr", showToast }) 
       </div>
 
       {detail && (
-        <Drawer eyebrow="Fiche Équipement" title={detail.name} subtitle={detail.tag} onClose={()=>setDetail(null)}>
-          <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 14, marginBottom: 16 }}>
+        <Drawer eyebrow="Fiche Équipement & QR Code" title={detail.name} subtitle={detail.tag} onClose={()=>setDetail(null)}>
+          <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 14, marginBottom: 16 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Département</div><b>{detail.subdept}</b></div>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Zone usine</div><b>Zone {String(detail.zoneId).replace("z","")}</b></div>
-              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Criticité</div><b>{detail.criticality}</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Fabricant / Modèle</div><b>{detail.manufacturer || "Siemens / ABB"}</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>N° Série</div><b className="mono">{detail.serial || "SN-849204"}</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Compteur heures</div><b className="mono" style={{ color: COLORS.ok }}>4 820 h</b></div>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>État actuel</div><b>{detail.status || "en_service"}</b></div>
             </div>
 
-            {/* GÉNÉRATEUR QR CODE OFFICIEL CIMKO */}
-            <div style={{ background: "#F8FBFC", border: "1px solid #D3DBE1", borderRadius: 10, padding: 10, textAlign: "center" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaire, marginBottom: 6 }}>{t.showQr}</div>
-              <img 
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent("CIMKO:" + detail.tag)}`}
-                alt="QR Code" 
-                style={{ width: 110, height: 110, borderRadius: 6, background: "white", padding: 4 }}
-              />
-              <div className="mono" style={{ fontSize: 9.5, marginTop: 4, color: COLORS.muted }}>{detail.tag}</div>
+            {/* GÉNÉRATEUR QR CODE SVG LOCAL */}
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+              <QrCodeDisplay tag={detail.tag} size={120} />
+              <button 
+                className="btn tiny secondary" 
+                style={{ marginTop: 8 }}
+                onClick={() => window.print()}
+              >
+                <Icon name="printer" size={12} /> Imprimer étiquette
+              </button>
             </div>
           </div>
 
@@ -2151,7 +1990,8 @@ function EquipmentModule({ equipments, setEquipments, lang = "fr", showToast }) 
           </div>
         </Modal>
       )}
-      <QrScannerModal isOpen={showScanner} onClose={() => setShowScanner(false)} onDetected={(tag) => setQ(tag)} lang={lang} />
+
+      <QrScannerModal isOpen={showScanner} onClose={() => setShowScanner(false)} onDetected={handleScannedTag} lang={lang} />
     </div>
   );
 }
@@ -2171,6 +2011,7 @@ function App() {
   const [notifs, setNotifs] = useState([]);
   const [showNotifs, setShowNotifs] = useState(false);
   const [prefillOt, setPrefillOt] = useState(null);
+  const [targetEquip, setTargetEquip] = useState(null);
   const [toast, setToast] = useState(null);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
@@ -2267,18 +2108,23 @@ function App() {
     setTab("ot");
   }
 
+  function handleMapSelectEquip(eq) {
+    setTargetEquip(eq);
+    setTab("equip");
+  }
+
   function renderActive() {
     switch (activeId) {
       case "admin":   return <AdminModule user={user} lang={lang} showToast={showToast} />;
       case "ot":      return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} parts={parts} setParts={setParts} lang={lang} prefillForm={prefillOt} showToast={showToast} />;
       case "plan":    return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} lang={lang} showToast={showToast} />;
-      case "equip":   return <EquipmentModule equipments={equipments} setEquipments={setEquipments} lang={lang} showToast={showToast} />;
+      case "equip":   return <EquipmentModule equipments={equipments} setEquipments={setEquipments} targetEquip={targetEquip} lang={lang} showToast={showToast} />;
       case "stock":   return <StockModule parts={parts} setParts={setParts} lang={lang} showToast={showToast} />;
       case "prov":    return <ProvidersModule ots={ots} lang={lang} showToast={showToast} />;
       case "report":  return <ReportsModule ots={ots} lang={lang} />;
       case "hist":    return <HistoryModule equipments={equipments} ots={ots} lang={lang} />;
       case "reco":    return <RecommendationsModule ots={ots} lang={lang} onPlanOtFromReco={planOtFromReco} />;
-      case "map":     return <MapModule equipments={equipments} ots={ots} lang={lang} />;
+      case "map":     return <MapModule equipments={equipments} ots={ots} onSelectEquip={handleMapSelectEquip} lang={lang} />;
       case "dash":    return <DashboardModule ots={ots} lang={lang} />;
       case "account": return <AccountModule user={user} lang={lang} showToast={showToast} />;
       default:        return <DashboardModule ots={ots} lang={lang} />;
@@ -2325,7 +2171,6 @@ function App() {
           <Icon name="shield-check" size={13} /> {t.security}
         </button>
 
-        {/* Espace Notifications */}
         <div style={{ position: "relative" }}>
           <button 
             className="icon-btn" 
@@ -2398,4 +2243,3 @@ root.render(
     <App />
   </ErrorBoundary>
 );
-
