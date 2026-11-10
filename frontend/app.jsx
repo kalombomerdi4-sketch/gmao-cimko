@@ -1,17 +1,15 @@
 // =====================================================================
-// GMAO CIMKO — Version Industrielle Avancée v4.0 (PARTIE 1 / 2)
-// PDF Officiel Réel + Registre Excel NYA-PLN-FRM-003.00 + Gantt + Organigramme
+// GMAO CIMKO — Version Industrielle v4.5 (PARTIE 1 / 2)
+// Moteur Work Order Complet (11 Types, 7 Étapes, 5 Pourquoi, Coûts, Timer)
 // =====================================================================
 
 const { useState, useEffect, useMemo, useRef } = React;
 
-// Récupération sécurisée de Recharts depuis window
 const {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer, ComposedChart
 } = window.Recharts || Recharts || {};
 
-// Convertisseur sécurisé pour garantir un tableau sur toutes les réponses
 const toArr = (v, key) => {
   if (Array.isArray(v)) return v;
   if (key && Array.isArray(v?.[key])) return v[key];
@@ -150,6 +148,7 @@ const COLORS = {
   bg: "#F4F6F8", panel: "#FFFFFF",
 };
 
+// Dictionnaire Bilingue Global avec 11 Types d'OT et Workflow en 7 Étapes
 const I18N = {
   fr: {
     appName: "GMAO CIMKO",
@@ -176,7 +175,7 @@ const I18N = {
     delete: "Supprimer",
     confirmDelete: "Confirmer la suppression ?",
     dash: "Dashboard",
-    ot: "Interventions",
+    ot: "Ordres de Travail",
     plan: "Planning",
     equip: "Équipements",
     stock: "Stock",
@@ -196,9 +195,27 @@ const I18N = {
     evolution: "Évolution MTBF / MTTR",
     distribution: "Répartition des interventions",
     pareto: "Pareto des causes de panne (80/20)",
-    st_cree: "Créé", st_planifie: "Planifié", st_en_cours: "En cours",
-    st_attente_pieces: "Attente pièces", st_termine: "Terminé", st_cloture: "Clôturé",
-    type_preventif: "Préventif", type_correctif: "Correctif", type_urgent: "Urgent",
+    // 7 Étapes de Workflow OT
+    st_demande: "Demande",
+    st_validation: "Validation",
+    st_planification: "Planifié",
+    st_assignation: "Assigné",
+    st_execution: "En exécution",
+    st_controle: "Contrôle qualité",
+    st_cloture: "Clôturé",
+    st_attente_pieces: "Attente pièces",
+    // 11 Types d'OT
+    type_preventif: "Préventif",
+    type_correctif: "Correctif",
+    type_curatif: "Curatif",
+    type_predictif: "Prédictif",
+    type_inspection: "Inspection",
+    type_calibration: "Calibration",
+    type_amelioration: "Amélioration",
+    type_modification: "Modification",
+    type_securite: "Sécurité",
+    type_environnement: "Environnement",
+    type_projet: "Projet",
     pr_normale: "Normale", pr_haute: "Haute", pr_critique: "Critique",
     newOt: "Nouvel Ordre de Travail (OT)",
     equipConcerned: "Équipement concerné",
@@ -207,7 +224,7 @@ const I18N = {
     supervisor: "Superviseur",
     consumePart: "Consommer une pièce de rechange",
     deductStock: "Déduire du stock",
-    rcaTitle: "Rapport de Clôture Technique",
+    rcaTitle: "Rapport de Clôture & 5 Pourquoi",
     symptom: "Symptôme observé",
     cause: "Cause identifiée",
     remedy: "Remède appliqué",
@@ -239,6 +256,14 @@ const I18N = {
     clearSign: "Effacer",
     saveSign: "Signer et valider",
     lotoCheck: "Consignation électrique & LOTO validée",
+    overdue: "EN RETARD",
+    reopen: "Rouvrir cet OT",
+    startTimer: "Démarrer intervention",
+    stopTimer: "Pause / Arrêt",
+    elapsedTime: "Temps passé",
+    totalCost: "Coût Total de l'OT",
+    laborCost: "Coût Main-d'œuvre",
+    partsCost: "Coût Pièces",
   },
   en: {
     appName: "CMMS CIMKO",
@@ -285,9 +310,27 @@ const I18N = {
     evolution: "MTBF / MTTR Trend",
     distribution: "Work Order Breakdown",
     pareto: "Pareto Failure Causes (80/20)",
-    st_cree: "Created", st_planifie: "Scheduled", st_en_cours: "In Progress",
-    st_attente_pieces: "Awaiting Parts", st_termine: "Completed", st_cloture: "Closed",
-    type_preventif: "Preventive", type_correctif: "Corrective", type_urgent: "Urgent",
+    // 7 Workflow Stages
+    st_demande: "Requested",
+    st_validation: "Validated",
+    st_planification: "Scheduled",
+    st_assignation: "Assigned",
+    st_execution: "In Execution",
+    st_controle: "QA Inspection",
+    st_cloture: "Closed",
+    st_attente_pieces: "Awaiting Parts",
+    // 11 Work Order Types
+    type_preventif: "Preventive",
+    type_correctif: "Corrective",
+    type_curatif: "Curative",
+    type_predictif: "Predictive",
+    type_inspection: "Inspection",
+    type_calibration: "Calibration",
+    type_amelioration: "Improvement",
+    type_modification: "Modification",
+    type_securite: "Safety",
+    type_environnement: "Environmental",
+    type_projet: "Project",
     pr_normale: "Normal", pr_haute: "High", pr_critique: "Critical",
     newOt: "New Work Order (WO)",
     equipConcerned: "Target Machine / Equipment",
@@ -296,7 +339,7 @@ const I18N = {
     supervisor: "Supervisor",
     consumePart: "Consume Spare Part",
     deductStock: "Deduct from inventory",
-    rcaTitle: "Technical Work Report",
+    rcaTitle: "Technical Work Report & 5 Whys",
     symptom: "Observed Symptom",
     cause: "Root Cause",
     remedy: "Applied Remedy",
@@ -328,6 +371,14 @@ const I18N = {
     clearSign: "Clear",
     saveSign: "Sign and Confirm",
     lotoCheck: "LOTO & Electrical Lockout Verified",
+    overdue: "OVERDUE",
+    reopen: "Reopen Work Order",
+    startTimer: "Start Work Timer",
+    stopTimer: "Pause / Stop",
+    elapsedTime: "Elapsed Labor Time",
+    totalCost: "Total WO Cost",
+    laborCost: "Labor Cost",
+    partsCost: "Spare Parts Cost",
   }
 };
 
@@ -425,7 +476,7 @@ table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-
 table td { padding: 11px 14px; border-bottom: 1px solid ${COLORS.borderLight}; font-size: 13.5px; }
 table tr:last-child td { border-bottom: none; }
 table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
-.badge { font-size: 11px; padding: 4px 10px; border-radius: 999px; font-weight: 600; display: inline-flex; }
+.badge { font-size: 11px; padding: 4px 10px; border-radius: 999px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
 .badge.ok { background: #E4F5EC; color: #1E8E5A; }
 .badge.warn { background: #FBEFDD; color: #C8801B; }
 .badge.danger { background: #FBE9E7; color: #C0392B; }
@@ -436,7 +487,7 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .modal { background: white; border-radius: 16px; padding: 22px; width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 14px; max-height: 90vh; overflow-y: auto; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; }
 .modal-head h2 { font-family: 'Barlow'; font-size: 19px; font-weight: 800; margin: 0; color: #175582; }
-.drawer { background: white; border-radius: 16px; width: 100%; max-width: 580px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
+.drawer { background: white; border-radius: 16px; width: 100%; max-width: 600px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
 .drawer-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 22px 14px; border-bottom: 1px solid ${COLORS.borderLight}; }
 .drawer-body { padding: 18px 22px; overflow-y: auto; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #5B6B7A; font-weight: 600; }
@@ -464,11 +515,15 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
 .calendar-cell { min-height: 80px; border-right: 1px solid ${COLORS.borderLight}; border-bottom: 1px solid ${COLORS.borderLight}; padding: 6px; }
 .cal-chip { width: 100%; text-align: left; background: #F4F8FA; border: none; border-left: 3px solid #175582; border-radius: 4px; padding: 3px 6px; font-size: 10px; cursor: pointer; margin-bottom: 3px; }
-.stepper { display: flex; justify-content: space-between; margin: 16px 0; }
-.step { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; position: relative; }
-.step-dot { width: 28px; height: 28px; border-radius: 50%; background: #F0F3F5; color: #93A2AF; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
-.step.done .step-dot { background: #1E8E5A; color: white; }
-.step.current .step-dot { background: #175582; color: white; }
+
+/* Workflow Stepper à 7 Étapes */
+.stepper-7 { display: flex; justify-content: space-between; margin: 16px 0; overflow-x: auto; padding-bottom: 4px; }
+.step-item { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 68px; flex: 1; text-align: center; }
+.step-bubble { width: 26px; height: 26px; border-radius: 50%; background: #EEF2F4; color: #7C8A97; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; }
+.step-item.active .step-bubble { background: #175582; color: white; }
+.step-item.completed .step-bubble { background: #1E8E5A; color: white; }
+.step-label { font-size: 9px; color: #5B6B7A; font-weight: 600; }
+
 .reco-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .reco-card { background: white; border: 1px solid ${COLORS.border}; border-left: 3px solid ${COLORS.border}; border-radius: 12px; padding: 14px 16px; cursor: pointer; }
 .reco-card.prio-haute { border-left-color: #C0392B; }
@@ -515,6 +570,21 @@ const DEPT_META = {
   mecanique:  { fr: "Mécanique", en: "Mechanical", color: "#4B5A68", soft: "#EAEDF0" },
 };
 
+// 11 Types d'OT avec couleurs industrielles
+const OT_TYPE_META = {
+  preventif:     { color: "#175582", fr: "Préventif", en: "Preventive" },
+  correctif:     { color: "#C8801B", fr: "Correctif", en: "Corrective" },
+  curatif:       { color: "#E67E22", fr: "Curatif", en: "Curative" },
+  predictif:     { color: "#2980B9", fr: "Prédictif", en: "Predictive" },
+  inspection:    { color: "#16A085", fr: "Inspection", en: "Inspection" },
+  calibration:   { color: "#8E44AD", fr: "Calibration", en: "Calibration" },
+  amelioration:  { color: "#27AE60", fr: "Amélioration", en: "Improvement" },
+  modification:  { color: "#D35400", fr: "Modification", en: "Modification" },
+  securite:      { color: "#C0392B", fr: "Sécurité", en: "Safety" },
+  environnement: { color: "#2ECC71", fr: "Environnement", en: "Environmental" },
+  projet:        { color: "#34495E", fr: "Projet", en: "Project" },
+};
+
 function DeptBadge({ dept, lang = "fr" }) {
   if (!dept) return <span className="badge muted">Global</span>;
   const label = DEPT_META[dept]?.[lang] || dept;
@@ -522,27 +592,25 @@ function DeptBadge({ dept, lang = "fr" }) {
 }
 function StatusBadge({ status, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
-  const s = {
-    cree: { color: COLORS.subtle, label: t.st_cree },
-    planifie: { color: COLORS.accent, label: t.st_planifie },
-    en_cours: { color: COLORS.warn, label: t.st_en_cours },
-    attente_pieces: { color: COLORS.violet, label: t.st_attente_pieces },
-    termine: { color: COLORS.ok, label: t.st_termine },
-    cloture: { color: COLORS.primaireDark, label: t.st_cloture },
-  }[status] || { color: COLORS.subtle, label: status };
-  return <span className="badge" style={{ background: s.color+"22", color: s.color }}>{s.label}</span>;
+  const label = t["st_" + status] || status;
+  const colorMap = {
+    demande: COLORS.subtle, validation: COLORS.accent, planification: COLORS.primaire,
+    assignation: COLORS.violet, execution: COLORS.warn, controle: "#2980B9",
+    cloture: COLORS.primaireDark, attente_pieces: COLORS.danger
+  };
+  const color = colorMap[status] || COLORS.subtle;
+  return <span className="badge" style={{ background: color + "22", color }}>{label}</span>;
 }
 function TypeBadge({ type, lang = "fr" }) {
-  const t = I18N[lang] || I18N.fr;
-  const colors = { preventif: COLORS.primaire, correctif: COLORS.warn, urgent: COLORS.danger };
-  const labels = { preventif: t.type_preventif, correctif: t.type_correctif, urgent: t.type_urgent };
-  return <span className="badge" style={{ background: colors[type]+"18", color: colors[type] }}>{labels[type] || type}</span>;
+  const meta = OT_TYPE_META[type] || { color: COLORS.primaire, fr: type, en: type };
+  const label = meta[lang] || meta.fr;
+  return <span className="badge" style={{ background: meta.color + "18", color: meta.color }}>{label}</span>;
 }
 function PriorityBadge({ priority, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
   const map = { normale: { color: COLORS.muted, label: t.pr_normale }, haute: { color: COLORS.warn, label: t.pr_haute }, critique: { color: COLORS.danger, label: t.pr_critique } };
   const p = map[priority] || map.normale;
-  return <span className="badge" style={{ background: p.color+"22", color: p.color }}>{p.label}</span>;
+  return <span className="badge" style={{ background: p.color + "22", color: p.color }}>{p.label}</span>;
 }
 function ToastArea({ msg, onClear }) {
   if (!msg) return null;
@@ -589,7 +657,7 @@ function Drawer({ eyebrow, title, subtitle, onClose, children, footer }) {
 // =====================================================================
 // COMPOSANT : PAD DE SIGNATURE ÉLECTRONIQUE TACTILE
 // =====================================================================
-function SignatureCanvasPad({ onSave, lang = "fr" }) {
+function SignatureCanvasPad({ onSave, title, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
   const canvasRef = useRef(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -641,7 +709,7 @@ function SignatureCanvasPad({ onSave, lang = "fr" }) {
   return (
     <div style={{ background: "#F8FBFC", border: "1px solid #D3DBE1", borderRadius: 8, padding: 12, margin: "12px 0" }}>
       <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaire, marginBottom: 6 }}>
-        <Icon name="pen-tool" size={13} /> {t.digitalSignature}
+        <Icon name="pen-tool" size={13} /> {title || t.digitalSignature}
       </div>
       <canvas
         ref={canvasRef}
@@ -1083,7 +1151,7 @@ function exportToExactExcelRegister(ots, equipments, selectedDept = "electrique"
     const problem = (o.description || o.rca?.symptom || "").replace(/[\n\r]/g, " ");
     const action = (o.rca?.remedy || "").replace(/[\n\r]/g, " ");
     const dept = o.dept === "mecanique" ? "Mechanical" : "Electrical";
-    const status = o.status === "cloture" ? "Closed" : (o.status === "en_cours" ? "Ongoing" : (o.status === "attente_pieces" ? "Awaiting Parts" : o.status));
+    const status = o.status === "cloture" ? "Closed" : (o.status === "execution" ? "Ongoing" : (o.status === "attente_pieces" ? "Awaiting Parts" : o.status));
     const comment = (o.rca?.cause || "").replace(/[\n\r]/g, " ");
     const resp = o.technicianId || o.superviseur || "Inst. Team";
     const feedbackDate = o.closedAt ? o.closedAt.slice(0, 10) : "";
@@ -1187,14 +1255,13 @@ function OrgChartModal({ users, onClose }) {
 
 // =====================================================================
 // FIN DE LA PARTIE 1 / 2
-// (Ne copiez rien de plus pour l'instant)
 // =====================================================================
 // =====================================================================
 // PARTIE 2 / 2 (À COLLER DIRECTEMENT SOUS LA PARTIE 1)
 // =====================================================================
 
 // =====================================================================
-// 1) Authentification (Épurée sans image de camion)
+// 1) Authentification
 // =====================================================================
 function AuthScreen({ onLogin, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
@@ -1251,7 +1318,7 @@ function AuthScreen({ onLogin, lang = "fr" }) {
 }
 
 // =====================================================================
-// 2) Module Administration (avec Photos & Bouton Organigramme)
+// 2) Module Administration (avec Photos & Organigramme)
 // =====================================================================
 function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
@@ -1445,7 +1512,7 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
 }
 
 // =====================================================================
-// 3) Module Interventions (OT)
+// 3) Module Work Orders (11 Types, 7 Étapes, Coûts, 5 Pourquoi, Timer)
 // =====================================================================
 function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr", prefillForm = null, showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
@@ -1461,16 +1528,30 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
   }, [prefillForm]);
 
   const safeOts = toArr(ots);
+  const safeParts = toArr(parts);
+  const todayStr = new Date().toISOString().slice(0, 10);
+
   const filtered = useMemo(() => safeOts.filter(o => {
     if (!o) return false;
-    const okQ = ((o.number || "") + " " + (o.equipmentTag||"") + " " + (o.equipmentName||"")).toLowerCase().includes(q.toLowerCase());
+    const okQ = ((o.number || "") + " " + (o.equipmentTag || "") + " " + (o.equipmentName || "") + " " + (o.technicianId || "")).toLowerCase().includes(q.toLowerCase());
+    
+    // Filtre spécial "En retard"
+    if (statusF === "overdue") {
+      const isOverdue = o.dueDate && o.dueDate < todayStr && o.status !== "cloture";
+      return okQ && isOverdue;
+    }
+
     const okS = statusF === "all" || o.status === statusF;
     const okT = typeF === "all" || o.type === typeF;
     return okQ && okS && okT;
-  }), [safeOts, q, statusF, typeF]);
+  }), [safeOts, q, statusF, typeF, todayStr]);
 
-  function getDirectNextStatus(s) { 
-    return { cree: "planifie", planifie: "en_cours", en_cours: "termine", attente_pieces: "termine", termine: "cloture" }[s] || s; 
+  // Workflow en 7 étapes
+  const STAGES_SEQUENCE = ["demande", "validation", "planification", "assignation", "execution", "controle", "cloture"];
+  function getNextStage(s) {
+    const idx = STAGES_SEQUENCE.indexOf(s);
+    if (idx >= 0 && idx < STAGES_SEQUENCE.length - 1) return STAGES_SEQUENCE[idx + 1];
+    return s;
   }
 
   async function updateStatus(ot, targetStatus, extraPayload = {}) {
@@ -1478,17 +1559,32 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
       const updated = await Api.put("/api/ots/" + ot.id, { ...ot, ...extraPayload, status: targetStatus });
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
-      showToast("Statut : " + (t["st_" + targetStatus] || targetStatus));
+      showToast("Statut mis à jour : " + (t["st_" + targetStatus] || targetStatus));
       triggerRefresh();
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
 
-  async function saveRca(ot, rca) {
+  async function reopenWorkOrder(ot) {
     try {
-      const updated = await Api.put("/api/ots/" + ot.id, { ...ot, rca, status: "termine" });
+      const updated = await Api.put("/api/ots/" + ot.id, {
+        ...ot,
+        status: "execution",
+        reopenedAt: new Date().toISOString(),
+        history: [...(ot.history || []), { at: new Date().toISOString(), action: "Réouverture de l'OT pour récidive" }]
+      });
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
-      showToast("Rapport validé !");
+      showToast("OT rouvert avec succès pour intervention !");
+      triggerRefresh();
+    } catch (e) { showToast("Erreur : " + e.message, "error"); }
+  }
+
+  async function saveRca(ot, rcaData) {
+    try {
+      const updated = await Api.put("/api/ots/" + ot.id, { ...ot, rca: rcaData, status: "controle" });
+      setOts(safeOts.map(o => o.id === ot.id ? updated : o));
+      setDetail(updated);
+      showToast("Analyse 5 Pourquoi & Rapport enregistrés !");
       triggerRefresh();
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
@@ -1496,28 +1592,38 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
   async function consumePart(ot, partId, qty) {
     try {
       const amount = Number(qty || 1);
-      const safeParts = toArr(parts);
       const targetPart = safeParts.find(p => p.id === partId);
       if (!targetPart) return alert("Pièce introuvable.");
-      if (targetPart.qty < amount) return alert(`Stock insuffisant (${targetPart.qty} dispo).`);
+      if (targetPart.qty < amount) return alert(`Stock insuffisant (${targetPart.qty} disponibles en magasin).`);
 
+      // 1. Mouvement magasin en base
       await Api.post(`/api/parts/${partId}/movement`, {
         type: "sortie",
         qty: amount,
-        reason: `Intervention ${ot.number}`,
+        reason: `OT ${ot.number} - ${ot.equipmentName}`,
         ot_number: ot.number
       });
 
-      const newPartsUsed = [...(ot.partsUsed || []), { ref: targetPart.ref, name: targetPart.name, qty: amount }];
+      // 2. Décompte financier et rattachement à l'OT
+      const itemCost = Number(targetPart.price || 0) * amount;
+      const newPartsUsed = [...(ot.partsUsed || []), {
+        ref: targetPart.ref,
+        name: targetPart.name,
+        qty: amount,
+        unitPrice: targetPart.price || 0,
+        totalPrice: itemCost
+      }];
+
       const updatedOt = await Api.put("/api/ots/" + ot.id, { ...ot, partsUsed: newPartsUsed });
 
+      // 3. Mise à jour synchrone de l'interface
       setParts(safeParts.map(p => p.id === partId ? { ...p, qty: Math.max(0, p.qty - amount) } : p));
       setOts(safeOts.map(o => o.id === ot.id ? updatedOt : o));
       setDetail(updatedOt);
-      showToast("Pièce déduite et liée à l'OT !");
+      showToast(`Pièce déduite (-${amount}) et coût ajouté à l'OT !`);
       triggerRefresh();
     } catch (e) {
-      alert("Erreur consommation pièce : " + e.message);
+      alert("Erreur lors de la consommation : " + e.message);
     }
   }
 
@@ -1530,36 +1636,44 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
         equipmentName: data.equipmentName,
         zoneCode: data.zoneCode || "100",
         dept: data.dept || "electrique",
+        status: "demande",
         createdOn: new Date().toISOString().slice(0, 10),
         tasks: [
-          { label: "Consignation électrique & cadenas LOTO", checked: false },
-          { label: "Contrôle visuel et thermique préliminaire", checked: false },
-          { label: "Démontage et remplacement des pièces", checked: false },
-          { label: "Contrôle vibratoire et alignement laser", checked: false },
-          { label: "Nettoyage de la zone et déconsignation", checked: false },
+          { phase: "avant", label: "Consignation électrique & cadenas LOTO vérifié", checked: false },
+          { phase: "avant", label: "Contrôle des EPI requis et permis de travail", checked: false },
+          { phase: "pendant", label: "Inspection préliminaire et démontage sécurisé", checked: false },
+          { phase: "pendant", label: "Remplacement / Graissage / Réparation", checked: false },
+          { phase: "apres", label: "Contrôle d'alignement laser & vibrations", checked: false },
+          { phase: "apres", label: "Nettoyage du poste et déconsignation", checked: false },
         ],
         partsUsed: [],
-        rca: null
+        rca: null,
+        durationMinutes: 0
       };
       const o = await Api.post("/api/ots", payload);
       setOts([o, ...safeOts]);
-      showToast("OT créé avec succès : " + o.number);
+      showToast("OT enregistré sous le numéro " + o.number);
       setForm(null);
       triggerRefresh();
     } catch (e) { alert("Erreur création OT : " + e.message); }
   }
+
+  const overdueCount = safeOts.filter(o => o.dueDate && o.dueDate < todayStr && o.status !== "cloture").length;
 
   return (
     <div className="module">
       <div className="module-header">
         <div className="module-title-block">
           <div className="title">{t.ot}</div>
-          <div className="sub">{safeOts.length} {t.ot.toLowerCase()}</div>
+          <div className="sub">{safeOts.length} ordres de travail gérés · Usine de Songololo</div>
         </div>
         <div className="module-stats">
           <div className="stat"><div className="stat-num">{safeOts.length}</div><div className="stat-label">{t.total}</div></div>
-          <div className="stat"><div className="stat-num warn">{safeOts.filter(o => o?.status==="cree"||o?.status==="planifie").length}</div><div className="stat-label">{t.st_en_cours}</div></div>
-          <div className="stat"><div className="stat-num ok">{safeOts.filter(o => o?.status==="cloture").length}</div><div className="stat-label">{t.st_cloture}</div></div>
+          <div className="stat"><div className="stat-num warn">{safeOts.filter(o => o?.status === "execution").length}</div><div className="stat-label">{t.st_execution}</div></div>
+          {overdueCount > 0 && (
+            <div className="stat"><div className="stat-num danger">{overdueCount}</div><div className="stat-label">{t.overdue}</div></div>
+          )}
+          <div className="stat"><div className="stat-num ok">{safeOts.filter(o => o?.status === "cloture").length}</div><div className="stat-label">{t.st_cloture}</div></div>
         </div>
       </div>
 
@@ -1568,31 +1682,78 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
         <button className="btn secondary" onClick={() => setShowScanner(true)}>
           <Icon name="camera" size={14} /> {t.scanQr}
         </button>
-        <div className="filter-pills">
-          <button className={`filter-pill ${typeF==="all"?"is-active":""}`} onClick={()=>setTypeF("all")}>Tous</button>
-          <button className={`filter-pill ${typeF==="preventif"?"is-active":""}`} onClick={()=>setTypeF("preventif")}>{t.type_preventif}</button>
-          <button className={`filter-pill ${typeF==="correctif"?"is-active":""}`} onClick={()=>setTypeF("correctif")}>{t.type_correctif}</button>
-          <button className={`filter-pill ${typeF==="urgent"?"is-active":""} danger`} onClick={()=>setTypeF("urgent")}>{t.type_urgent}</button>
-        </div>
-        <button className="btn primary" onClick={()=>setForm({ type:"preventif", status:"cree", priority:"normale", description:"" })}>
+        <button className="btn primary" onClick={()=>setForm({ type:"correctif", status:"demande", priority:"normale", description:"" })}>
           <Icon name="plus" size={14} /> {t.newOt}
         </button>
       </div>
 
+      {/* Barre de Filtres Multicritères */}
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+        {/* Filtre par Statuts du Workflow */}
+        <div className="filter-pills">
+          <button className={`filter-pill ${statusF === "all" ? "is-active" : ""}`} onClick={() => setStatusF("all")}>Tous statuts</button>
+          <button className={`filter-pill ${statusF === "demande" ? "is-active" : ""}`} onClick={() => setStatusF("demande")}>{t.st_demande}</button>
+          <button className={`filter-pill ${statusF === "validation" ? "is-active" : ""}`} onClick={() => setStatusF("validation")}>{t.st_validation}</button>
+          <button className={`filter-pill ${statusF === "execution" ? "is-active" : ""}`} onClick={() => setStatusF("execution")}>{t.st_execution}</button>
+          <button className={`filter-pill ${statusF === "cloture" ? "is-active" : ""}`} onClick={() => setStatusF("cloture")}>{t.st_cloture}</button>
+          {overdueCount > 0 && (
+            <button className={`filter-pill danger ${statusF === "overdue" ? "is-active" : ""}`} onClick={() => setStatusF("overdue")}>
+              ⚠️ {t.overdue} ({overdueCount})
+            </button>
+          )}
+        </div>
+
+        {/* Filtre par les 11 Types d'OT */}
+        <select value={typeF} onChange={e => setTypeF(e.target.value)} style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #D3DBE1", background: "white", fontSize: 12 }}>
+          <option value="all">Tous types d'intervention (11 types)</option>
+          {Object.entries(OT_TYPE_META).map(([k, v]) => (
+            <option key={k} value={k}>{v[lang] || v.fr}</option>
+          ))}
+        </select>
+      </div>
+
       <div className="table-wrap">
         <table>
-          <thead><tr><th>OT</th><th>{t.equip}</th><th>Type</th><th>Priorité</th><th>Statut</th><th>Date</th></tr></thead>
+          <thead>
+            <tr>
+              <th>OT</th>
+              <th>{t.equip}</th>
+              <th>Type</th>
+              <th>Priorité</th>
+              <th>Statut</th>
+              <th>Échéance</th>
+              <th>Coût Total</th>
+            </tr>
+          </thead>
           <tbody>
-            {filtered.map(o => (
-              <tr key={o.id} className="clickable" onClick={()=>setDetail(o)}>
-                <td className="mono" style={{ color: COLORS.primaire, fontWeight: 600 }}>{o.number}</td>
-                <td><b>{o.equipmentName}</b><div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>{o.equipmentTag}</div></td>
-                <td><TypeBadge type={o.type} lang={lang} /></td>
-                <td><PriorityBadge priority={o.priority} lang={lang} /></td>
-                <td><StatusBadge status={o.status} lang={lang} /></td>
-                <td className="mono" style={{ fontSize: 12 }}>{o.createdOn}</td>
-              </tr>
-            ))}
+            {filtered.map(o => {
+              const isOverdue = o.dueDate && o.dueDate < todayStr && o.status !== "cloture";
+              const partsCost = (o.partsUsed || []).reduce((acc, p) => acc + (p.totalPrice || p.qty * (p.unitPrice || 0) || 0), 0);
+              const laborCost = Math.round((Number(o.durationMinutes || 45) / 60) * 25);
+              const totalCost = partsCost + laborCost;
+
+              return (
+                <tr key={o.id} className="clickable" onClick={()=>setDetail(o)}>
+                  <td className="mono" style={{ color: COLORS.primaire, fontWeight: 700 }}>
+                    {o.number}
+                    {isOverdue && <span className="badge danger" style={{ marginLeft: 6, fontSize: 9 }}>{t.overdue}</span>}
+                  </td>
+                  <td>
+                    <b>{o.equipmentName}</b>
+                    <div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>{o.equipmentTag}</div>
+                  </td>
+                  <td><TypeBadge type={o.type} lang={lang} /></td>
+                  <td><PriorityBadge priority={o.priority} lang={lang} /></td>
+                  <td><StatusBadge status={o.status} lang={lang} /></td>
+                  <td className="mono" style={{ fontSize: 12, color: isOverdue ? COLORS.danger : "inherit", fontWeight: isOverdue ? 700 : 400 }}>
+                    {o.dueDate || o.createdOn}
+                  </td>
+                  <td className="mono" style={{ fontWeight: 700, color: "#0E3A5C" }}>
+                    ${totalCost}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -1601,14 +1762,20 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
         <OTDrawer 
           ot={detail} 
           users={toArr(users)} 
-          parts={toArr(parts)} 
+          parts={safeParts} 
           lang={lang} 
           onConsumePart={consumePart} 
           onClose={()=>setDetail(null)} 
-          onAdvanceDirect={() => updateStatus(detail, getDirectNextStatus(detail.status))}
+          onAdvanceDirect={() => updateStatus(detail, getNextStage(detail.status))}
           onSetWaitingParts={() => updateStatus(detail, "attente_pieces")}
-          onSignAndClose={(signData) => updateStatus(detail, "cloture", { signature_tech: signData, closedAt: new Date().toISOString() })}
-          onSaveRca={rca => saveRca(detail, rca)}
+          onReopen={() => reopenWorkOrder(detail)}
+          onSignAndClose={(signData, supervisorSign) => updateStatus(detail, "cloture", { signature_tech: signData, signature_supervisor: supervisorSign, closedAt: new Date().toISOString() })}
+          onSaveRca={rcaData => saveRca(detail, rcaData)}
+          onUpdateDuration={async (minutes) => {
+            const updated = await Api.put("/api/ots/" + detail.id, { ...detail, durationMinutes: minutes });
+            setOts(safeOts.map(o => o.id === detail.id ? updated : o));
+            setDetail(updated);
+          }}
           onToggleTask={async (taskIdx) => {
             const newTasks = [...(detail.tasks || [])];
             if (typeof newTasks[taskIdx] === "object") {
@@ -1623,18 +1790,23 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
           }}
         />
       )}
+
       {form && <OTCreateModal form={form} equipments={toArr(equipments)} users={toArr(users)} lang={lang} onClose={()=>setForm(null)} onCreate={createOt} />}
       <QrScannerModal isOpen={showScanner} onClose={() => setShowScanner(false)} onDetected={(tag) => setQ(tag)} lang={lang} />
     </div>
   );
 }
 
+// =====================================================================
+// MODAL : CRÉATION D'OT AVEC 11 TYPES INDUSTRIELS
+// =====================================================================
 function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate }) {
   const t = I18N[lang] || I18N.fr;
   const [f, setF] = useState(form);
   const [selectedTag, setSelectedTag] = useState(form?.tag || form?.equipmentTag || "");
   const [techF, setTechF] = useState("");
   const [supF, setSupF] = useState("");
+  const [dueDateF, setDueDateF] = useState(form?.dueDate || new Date().toISOString().slice(0, 10));
 
   const safeEquips = toArr(equipments);
   const safeUsers = toArr(users);
@@ -1644,7 +1816,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
     const eq = safeEquips.find(e => e.tag === tag);
     if (eq) {
       setF(prev => ({
-        ...prev, tag: eq.tag, equipment: eq.tag, equipmentName: eq.name,
+        ...prev, tag: eq.tag, equipmentTag: eq.tag, equipmentName: eq.name,
         zoneCode: String(eq.zoneId || "100").replace("z", ""), dept: eq.subdept || "electrique"
       }));
     }
@@ -1655,8 +1827,8 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
     if (!selectedTag || !f.equipmentName) return alert("Sélectionnez un équipement.");
     const technicians = safeUsers.filter(u => u?.role === "technicien" && u?.actif);
     const tech = techF || technicians[0]?.id;
-    const sup = supF || "K. Muya";
-    onCreate({ ...f, technicianId: tech, superviseur: sup });
+    const sup = supF || "Kabongo Muya";
+    onCreate({ ...f, technicianId: tech, superviseur: sup, dueDate: dueDateF });
   }
 
   return (
@@ -1665,42 +1837,47 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
       <button className="btn primary" onClick={submit}>{t.create}</button>
     </>}>
       <div className="field-row">
-        <div className="field"><span>Type</span>
-          <select value={f.type} onChange={e=>setF({...f, type:e.target.value})}>
-            <option value="preventif">{t.type_preventif}</option>
-            <option value="correctif">{t.type_correctif}</option>
-            <option value="urgent">{t.type_urgent}</option>
+        <div className="field">
+          <span>Type d'intervention (11 Types)</span>
+          <select value={f.type || "correctif"} onChange={e=>setF({...f, type:e.target.value})}>
+            {Object.entries(OT_TYPE_META).map(([k, v]) => (
+              <option key={k} value={k}>{v[lang] || v.fr}</option>
+            ))}
           </select>
         </div>
-        <div className="field"><span>Priorité</span>
-          <select value={f.priority} onChange={e=>setF({...f, priority:e.target.value})}>
+        <div className="field">
+          <span>Priorité</span>
+          <select value={f.priority || "normale"} onChange={e=>setF({...f, priority:e.target.value})}>
             <option value="normale">{t.pr_normale}</option>
             <option value="haute">{t.pr_haute}</option>
             <option value="critique">{t.pr_critique}</option>
           </select>
         </div>
       </div>
+
       <div className="field">
         <span style={{ color: COLORS.primaire, fontWeight: 700 }}>{t.equipConcerned} :</span>
         <select value={selectedTag} onChange={e=>onSelectEquipment(e.target.value)} required>
-          <option value="">-- {t.search} ({safeEquips.length}) --</option>
+          <option value="">-- {t.search} ({safeEquips.length} machines) --</option>
           {safeEquips.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name} (Zone {String(e.zoneId).replace("z","")})</option>)}
         </select>
       </div>
-      <div className="field"><span>{t.workDesc}</span>
-        <textarea value={f.description||""} rows={3} onChange={e=>setF({...f, description:e.target.value})} placeholder="..." />
+
+      <div className="field">
+        <span>{t.workDesc}</span>
+        <textarea value={f.description || ""} rows={3} onChange={e=>setF({...f, description:e.target.value})} placeholder="Détail des anomalies constatées ou travaux à réaliser..." required />
       </div>
+
       <div className="field-row">
-        <div className="field"><span>{t.assignedTech}</span>
+        <div className="field">
+          <span>Date cible d'échéance</span>
+          <input type="date" value={dueDateF} onChange={e => setDueDateF(e.target.value)} required />
+        </div>
+        <div className="field">
+          <span>{t.assignedTech}</span>
           <select value={techF} onChange={e=>setTechF(e.target.value)}>
             <option value="">Auto (Premier technicien disponible)</option>
             {safeUsers.filter(u=>u?.role==="technicien" && u?.actif).map(u => <option key={u.id} value={u.id}>{u.nom} ({u.matricule})</option>)}
-          </select>
-        </div>
-        <div className="field"><span>{t.supervisor}</span>
-          <select value={supF} onChange={e=>setSupF(e.target.value)}>
-            <option value="">Auto (Superviseur de zone)</option>
-            {safeUsers.filter(u=>u?.role==="superviseur" && u?.actif).map(u => <option key={u.id} value={u.nom}>{u.nom}</option>)}
           </select>
         </div>
       </div>
@@ -1708,71 +1885,164 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
   );
 }
 
-function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onSignAndClose, onSaveRca, onToggleTask }) {
+// =====================================================================
+// TIROIR OT ENRICHI : 7 ÉTAPES, TIMER, CALCUL COÛTS, 5 POURQUOI & DOUBLE SIGNATURE
+// =====================================================================
+function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onUpdateDuration, onToggleTask }) {
   const t = I18N[lang] || I18N.fr;
-  const [rcaSymptom, setRcaSymptom] = useState(ot.rca?.symptom||"");
-  const [rcaCause, setRcaCause] = useState(ot.rca?.cause||"");
-  const [rcaRemedy, setRcaRemedy] = useState(ot.rca?.remedy||"");
+  
+  // États 5 Pourquoi (RCA)
+  const [why1, setWhy1] = useState(ot.rca?.why1 || "");
+  const [why2, setWhy2] = useState(ot.rca?.why2 || "");
+  const [why3, setWhy3] = useState(ot.rca?.why3 || "");
+  const [why4, setWhy4] = useState(ot.rca?.why4 || "");
+  const [why5, setWhy5] = useState(ot.rca?.why5 || "");
+  const [remedy, setRemedy] = useState(ot.rca?.remedy || "");
+  
+  // Pièces et temps
   const [selectedPart, setSelectedPart] = useState("");
   const [partQty, setPartQty] = useState(1);
   const [lotoChecked, setLotoChecked] = useState(false);
   const [showPdf, setShowPdf] = useState(false);
 
-  const STEPS = [
-    { key:"cree", label: t.st_cree }, { key:"planifie", label: t.st_planifie },
-    { key:"en_cours", label: t.st_en_cours }, { key:"termine", label: t.st_termine },
-    { key:"cloture", label: t.st_cloture }
+  // Chronomètre de travail en direct
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [elapsedMinutes, setElapsedMinutes] = useState(Number(ot.durationMinutes || 0));
+
+  useEffect(() => {
+    let interval = null;
+    if (timerRunning) {
+      interval = setInterval(() => {
+        setElapsedMinutes(m => {
+          const next = m + 1;
+          onUpdateDuration(next);
+          return next;
+        });
+      }, 60000);
+    }
+    return () => clearInterval(interval);
+  }, [timerRunning]);
+
+  // Signatures
+  const [techSignature, setTechSignature] = useState(ot.signature_tech || null);
+  const [supSignature, setSupSignature] = useState(ot.signature_supervisor || null);
+
+  const STAGES = [
+    { key: "demande", label: t.st_demande },
+    { key: "validation", label: t.st_validation },
+    { key: "planification", label: t.st_planification },
+    { key: "assignation", label: t.st_assignation },
+    { key: "execution", label: t.st_execution },
+    { key: "controle", label: t.st_controle },
+    { key: "cloture", label: t.st_cloture }
   ];
-  const idx = STEPS.findIndex(s => s.key === ot.status);
+
+  const currentIdx = STAGES.findIndex(s => s.key === ot.status);
   const safeUsers = toArr(users);
   const safeParts = toArr(parts);
   const tech = safeUsers.find(u => u.id === ot.technicianId);
 
+  // Calcul dynamique des coûts
+  const partsTotalCost = (ot.partsUsed || []).reduce((acc, p) => acc + (p.totalPrice || p.qty * (p.unitPrice || 0) || 0), 0);
+  const laborTotalCost = Math.round((elapsedMinutes / 60) * 25); // Taux standard 25$/h
+  const grandTotalCost = partsTotalCost + laborTotalCost;
+
   return (
-    <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · ${ot.createdOn}`} onClose={onClose}
+    <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · Zone ${ot.zoneCode || "100"}`} onClose={onClose}
       footer={
-        <div style={{ display: "flex", gap: 8, width: "100%", justifyContent: "space-between", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 8, width: "100%", justifyContent: "space-between", flexWrap: "wrap", alignItems: "center" }}>
           <button className="btn secondary" onClick={() => setShowPdf(true)}>
-            <Icon name="file-text" size={13} /> {lang === "en" ? "CIMKO PDF Report" : "Rapport PDF CIMKO"}
+            <Icon name="file-text" size={13} /> Rapport PDF CIMKO
           </button>
+          
           <div style={{ display: "flex", gap: 8 }}>
-            {ot.status === "en_cours" && (
-              <button className="btn secondary" onClick={onSetWaitingParts} style={{ color: COLORS.violet }}>
-                <Icon name="clock" size={13} /> {t.st_attente_pieces}
+            {ot.status === "cloture" ? (
+              <button className="btn danger" onClick={onReopen}>
+                <Icon name="rotate-ccw" size={13} /> {t.reopen}
               </button>
-            )}
-            {ot.status !== "cloture" && (
-              <button className="btn primary" onClick={onAdvanceDirect}>
-                Étape suivante <Icon name="arrow-right" size={13} />
-              </button>
+            ) : (
+              <>
+                {ot.status === "execution" && (
+                  <button className="btn secondary" onClick={onSetWaitingParts} style={{ color: COLORS.violet }}>
+                    <Icon name="clock" size={13} /> {t.st_attente_pieces}
+                  </button>
+                )}
+                <button className="btn primary" onClick={onAdvanceDirect}>
+                  Étape suivante <Icon name="arrow-right" size={13} />
+                </button>
+              </>
             )}
           </div>
         </div>
       }>
-      <div style={{ display:"flex", gap:8, marginBottom:10 }}>
-        <TypeBadge type={ot.type} lang={lang} /><PriorityBadge priority={ot.priority} lang={lang} /><StatusBadge status={ot.status} lang={lang} />
-      </div>
-      <p style={{ margin: "10px 0" }}>{ot.description || "—"}</p>
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, margin:"14px 0" }}>
-        <div><div style={{ fontSize:10, color:"#93A2AF" }}>{t.assignedTech}</div><b>{tech?.nom || "—"}</b></div>
-        <div><div style={{ fontSize:10, color:"#93A2AF" }}>{t.supervisor}</div><b>{ot.superviseur || "—"}</b></div>
+      
+      {/* Badges d'état et types */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+        <TypeBadge type={ot.type} lang={lang} />
+        <PriorityBadge priority={ot.priority} lang={lang} />
+        <StatusBadge status={ot.status} lang={lang} />
       </div>
 
-      <div className="stepper">
-        {STEPS.map((s, i) => (
-          <div key={s.key} className={`step ${i<idx?"done":""} ${i===idx?"current":""}`}>
-            <div className="step-dot">{i<idx?<Icon name="check" size={12}/>:i+1}</div>
-            <div style={{ fontSize:9.5, color:"#5B6B7A" }}>{s.label}</div>
+      {/* WORKFLOW INDUSTRIEL EN 7 ÉTAPES */}
+      <div className="stepper-7">
+        {STAGES.map((s, idx) => {
+          const isDone = currentIdx > idx || ot.status === "cloture";
+          const isActive = currentIdx === idx;
+          return (
+            <div key={s.key} className={`step-item ${isActive ? "active" : ""} ${isDone ? "completed" : ""}`}>
+              <div className="step-bubble">
+                {isDone ? <Icon name="check" size={12} /> : idx + 1}
+              </div>
+              <div className="step-label">{s.label}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* EN-TÊTE CHRONOMÈTRE & CALCULATEUR FINANCIER EN DIRECT */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, margin: "14px 0" }}>
+        
+        {/* Boîte Chronomètre */}
+        <div style={{ background: "#F4F8FA", border: "1px solid #D0E2EC", borderRadius: 10, padding: 12 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaire }}>{t.elapsedTime} :</div>
+          <div style={{ fontFamily: "Barlow", fontSize: 24, fontWeight: 800, color: "#0E3A5C", margin: "4px 0" }}>
+            {Math.floor(elapsedMinutes / 60)}h {elapsedMinutes % 60}m
           </div>
-        ))}
+          {ot.status !== "cloture" && (
+            <button 
+              className={`btn tiny ${timerRunning ? "danger" : "primary"}`} 
+              onClick={() => setTimerRunning(!timerRunning)}
+              style={{ width: "100%", justifyContent: "center" }}
+            >
+              <Icon name={timerRunning ? "pause" : "play"} size={12} />
+              {timerRunning ? t.stopTimer : t.startTimer}
+            </button>
+          )}
+        </div>
+
+        {/* Boîte Coûts Réels de l'Intervention */}
+        <div style={{ background: "#F8FBFC", border: "1px solid #D3DBE1", borderRadius: 10, padding: 12 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "#5B6B7A" }}>{t.totalCost} :</div>
+          <div style={{ fontFamily: "Barlow", fontSize: 24, fontWeight: 800, color: COLORS.ok, margin: "4px 0" }}>
+            ${grandTotalCost}
+          </div>
+          <div style={{ fontSize: 10.5, color: COLORS.muted }}>
+            MO: ${laborTotalCost} · Pièces: ${partsTotalCost}
+          </div>
+        </div>
+
       </div>
 
-      {/* CHECKLISTS OPÉRATOIRES DYNAMIQUES */}
-      <div style={{ background: "white", border: "1px solid #E3E8EC", borderRadius: 8, padding: 12, margin: "12px 0" }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: "#0E3A5C", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
-          <Icon name="check-square" size={14} /> Checklist Opératoire Terrain :
+      <div style={{ fontSize: 13, background: "#FFF", padding: 12, borderRadius: 8, border: "1px solid #E3E8EC", margin: "10px 0" }}>
+        <b>Description :</b> {ot.description || "Aucune description fournie."}
+      </div>
+
+      {/* CHECKLIST OPÉRATOIRE EN 3 PHASES */}
+      <div style={{ background: "white", border: "1px solid #E3E8EC", borderRadius: 10, padding: 14, margin: "14px 0" }}>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: "#0E3A5C", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
+          <Icon name="check-square" size={14} /> Checklists & Gammes Opératoires Terrain :
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {(ot.tasks || []).map((task, i) => {
             const isChecked = typeof task === "object" ? !!task.checked : false;
             const label = typeof task === "object" ? task.label : task;
@@ -1788,27 +2058,38 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
         </div>
       </div>
 
-      {/* PIÈCES CONSOMMÉES */}
+      {/* SÉCURITÉ INDUSTRIELLE & CONSIGNATION LOTO */}
+      <div style={{ background: "#FBF3F2", border: "1px solid #F5C6CB", borderRadius: 10, padding: 12, margin: "12px 0" }}>
+        <div style={{ fontWeight: 700, fontSize: 12, color: COLORS.danger, display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+          <Icon name="shield-alert" size={14} /> Sécurité Usine & Permis LOTO :
+        </div>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
+          <input type="checkbox" checked={lotoChecked} onChange={(e) => setLotoChecked(e.target.checked)} />
+          <span>{t.lotoCheck} (Cadenas consignation posé)</span>
+        </label>
+      </div>
+
+      {/* PIÈCES DÉJÀ CONSOMMÉES SUR CET OT */}
       {(ot.partsUsed || []).length > 0 && (
         <div style={{ background: "#EEF2F4", borderRadius: 8, padding: 10, margin: "12px 0" }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.text, marginBottom: 4 }}>Pièces utilisées :</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.text, marginBottom: 4 }}>Pièces déduites du magasin :</div>
           {ot.partsUsed.map((p, i) => (
-            <div key={i} style={{ fontSize: 12, display: "flex", justifyContent: "space-between" }}>
-              <span>{p.ref} - {p.name || ""}</span>
-              <b>x{p.qty}</b>
+            <div key={i} style={{ fontSize: 12, display: "flex", justifyContent: "space-between", margin: "2px 0" }}>
+              <span>{p.ref} - {p.name || "Article"}</span>
+              <b>x{p.qty} (${p.totalPrice || p.qty * (p.unitPrice || 0)})</b>
             </div>
           ))}
         </div>
       )}
 
-      {/* AJOUT DE PIÈCE */}
-      <div style={{ background: "#F8FBFC", border: "1px solid #E3E8EC", borderRadius: 8, padding: 12, margin: "12px 0" }}>
-        <div style={{ fontWeight: 700, fontSize: 12.5, color: COLORS.primaire, marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+      {/* AJOUT ET DÉDUCTION DE PIÈCE SUR STOCK */}
+      <div style={{ background: "#F8FBFC", border: "1px solid #D3DBE1", borderRadius: 8, padding: 12, margin: "14px 0" }}>
+        <div style={{ fontWeight: 700, fontSize: 12, color: COLORS.primaire, marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
           <Icon name="boxes" size={14} /> {t.consumePart} :
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <select value={selectedPart} onChange={e=>setSelectedPart(e.target.value)} style={{ flex: 1, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }}>
-            <option value="">-- {t.stock} ({safeParts.length}) --</option>
+            <option value="">-- {t.stock} ({safeParts.length} réf) --</option>
             {safeParts.map(p => <option key={p.id} value={p.id}>{p.ref} - {p.name} (Dispo: {p.qty})</option>)}
           </select>
           <input type="number" min="1" value={partQty} onChange={e=>setPartQty(e.target.value)} style={{ width: 60, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }} />
@@ -1816,29 +2097,50 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
         </div>
       </div>
 
-      {/* SÉCURITÉ HSE & LOTO */}
-      <div style={{ background: "#FBF3F2", border: "1px solid #F5C6CB", borderRadius: 8, padding: 12, margin: "12px 0" }}>
-        <div style={{ fontWeight: 700, fontSize: 12, color: COLORS.danger, display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-          <Icon name="shield-alert" size={14} /> Consigne HSE & Sécurité Industrielle :
+      {/* ANALYSE DES CAUSES RACINES : MÉTHODE DES 5 POURQUOI (RCA) */}
+      <div style={{ background: "white", border: "1px solid #E3E8EC", borderRadius: 10, padding: 14, margin: "14px 0" }}>
+        <div style={{ fontWeight: 700, fontSize: 12.5, color: "#0E3A5C", marginBottom: 8 }}>
+          <Icon name="help-circle" size={14} /> Analyse Cause Racine (Les 5 Pourquoi) :
         </div>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
-          <input type="checkbox" checked={lotoChecked} onChange={(e) => setLotoChecked(e.target.checked)} />
-          <span>{t.lotoCheck}</span>
-        </label>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+          <input value={why1} onChange={e => setWhy1(e.target.value)} placeholder="1. Pourquoi la machine s'est-elle arrêtée ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why2} onChange={e => setWhy2(e.target.value)} placeholder="2. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why3} onChange={e => setWhy3(e.target.value)} placeholder="3. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why4} onChange={e => setWhy4(e.target.value)} placeholder="4. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why5} onChange={e => setWhy5(e.target.value)} placeholder="5. Pourquoi (Cause Racine Finale) ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1", fontWeight: 700 }} />
+          
+          <div style={{ marginTop: 6, fontWeight: 700 }}>{t.remedy} :</div>
+          <textarea rows={2} value={remedy} onChange={e => setRemedy(e.target.value)} placeholder="Action corrective appliquée..." style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          
+          <button className="btn primary tiny" style={{ alignSelf: "flex-end", marginTop: 4 }} onClick={() => onSaveRca({ why1, why2, why3, why4, why5, cause: why5 || why1, remedy })}>
+            <Icon name="save" size={12} /> {t.validateRca}
+          </button>
+        </div>
       </div>
 
-      {/* SIGNATURE DIGITALE TACTILE */}
-      {ot.status === "termine" && (
-        <SignatureCanvasPad lang={lang} onSave={(signData) => onSignAndClose(signData)} />
-      )}
-
-      {/* RAPPORT DE CLÔTURE RCA */}
-      <div style={{ paddingTop:14, borderTop:"1px solid #EEF2F4" }}>
-        <div style={{ fontWeight: 700, marginBottom: 8 }}>{t.rcaTitle} :</div>
-        <div className="field"><span>{t.symptom}</span><textarea value={rcaSymptom} rows={2} onChange={e=>setRcaSymptom(e.target.value)} /></div>
-        <div className="field"><span>{t.cause}</span><textarea value={rcaCause} rows={2} onChange={e=>setRcaCause(e.target.value)} /></div>
-        <div className="field"><span>{t.remedy}</span><textarea value={rcaRemedy} rows={2} onChange={e=>setRcaRemedy(e.target.value)} /></div>
-        <button className="btn primary" style={{ marginTop: 10 }} onClick={()=>onSaveRca({ symptom:rcaSymptom, cause:rcaCause, remedy:rcaRemedy })}><Icon name="save" size={13} /> {t.validateRca}</button>
+      {/* DOUBLE SIGNATURE ÉLECTRONIQUE (TECHNICIEN + SUPERVISEUR) */}
+      <div style={{ borderTop: "1px solid #EEF2F4", paddingTop: 14 }}>
+        <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Validation & Double Signature :</div>
+        
+        {/* Signature Technicien */}
+        <SignatureCanvasPad 
+          title="1. Signature du Technicien Exécutant"
+          lang={lang} 
+          onSave={(signData) => {
+            setTechSignature(signData);
+            showToast("Signature technicien enregistrée !");
+          }} 
+        />
+        
+        {/* Signature Superviseur */}
+        <SignatureCanvasPad 
+          title="2. Signature d'Approbation du Superviseur"
+          lang={lang} 
+          onSave={(signData) => {
+            setSupSignature(signData);
+            onSignAndClose(techSignature || signData, signData);
+          }} 
+        />
       </div>
 
       {showPdf && <PrintableCimkoReport report={ot} users={users} onClose={() => setShowPdf(false)} />}
@@ -1847,7 +2149,7 @@ function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdv
 }
 
 // =====================================================================
-// 4) Module Planning avec VUE CALENDRIER & VUE DIAGRAMME DE GANTT
+// 4) Module Planning avec VUE CALENDRIER & VUE GANTT
 // =====================================================================
 function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
@@ -1886,7 +2188,7 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
   async function createTask(data) {
     try {
       const o = await Api.post("/api/ots", {
-        ...data, type: "preventif", status: "planifie", priority: "normale",
+        ...data, type: "preventif", status: "planification", priority: "normale",
         dept: "electrique", zoneCode: data.zoneCode || "100",
         createdOn: data.date, tasks: [], partsUsed: [], rca: null
       });
@@ -1931,7 +2233,7 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
           <button className="icon-btn" onClick={()=>setMonth(m => m === 11 ? 0 : m + 1)}><Icon name="chevron-right" /></button>
         </div>
         <div style={{ fontSize: 12, color: COLORS.muted }}>
-          <b>{monthTasks.length}</b> intervention(s) sur cette période
+          <b>{monthTasks.length}</b> intervention(s) sur ce mois
         </div>
       </div>
 
@@ -1970,14 +2272,14 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
             </div>
           </div>
           {monthTasks.length === 0 ? (
-            <div style={{ padding: 24, textAlign: "center", color: "#888" }}>Aucune tâche sur ce mois pour le Gantt.</div>
+            <div style={{ padding: 24, textAlign: "center", color: "#888" }}>Aucune intervention planifiée sur ce mois pour le Gantt.</div>
           ) : (
             monthTasks.map(task => {
               const startDay = new Date(task.createdOn).getDate();
               const duration = 2;
               const leftPercent = ((startDay - 1) / daysInMonth) * 100;
               const widthPercent = Math.max(3.5, (duration / daysInMonth) * 100);
-              const barColor = task.status === "cloture" ? COLORS.primaireDark : (task.status === "termine" ? COLORS.ok : (task.status === "en_cours" ? COLORS.warn : COLORS.primaire));
+              const barColor = task.status === "cloture" ? COLORS.primaireDark : (task.status === "execution" ? COLORS.warn : COLORS.primaire);
 
               return (
                 <div key={task.id} className="gantt-row">
@@ -2856,276 +3158,4 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
           <div className="field"><span>{t.partName}</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} placeholder="Moteur broyeur" required /></div>
           <div className="field-row">
             <div className="field"><span>Département</span>
-              <select value={form.subdept} onChange={e=>setForm({...form, subdept:e.target.value})}>
-                <option value="electrique">Électrique</option>
-                <option value="mecanique">Mécanique</option>
-              </select>
-            </div>
-            <div className="field"><span>Criticité</span>
-              <select value={form.criticality} onChange={e=>setForm({...form, criticality:e.target.value})}>
-                <option value="faible">Faible</option>
-                <option value="moyen">Moyen</option>
-                <option value="critique">Critique</option>
-              </select>
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      <QrScannerModal isOpen={showScanner} onClose={() => setShowScanner(false)} onDetected={handleScannedTag} lang={lang} />
-    </div>
-  );
-}
-
-// =====================================================================
-// Racine App (avec Détection Réactive et Synchronisation Réseau)
-// =====================================================================
-function App() {
-  const [lang, setLang] = useState("fr");
-  const [user, setUser] = useState(null);
-  const [booted, setBooted] = useState(false);
-  const [tab, setTab] = useState("dash");
-  const [users, setUsers] = useState([]);
-  const [equipments, setEquipments] = useState([]);
-  const [ots, setOts] = useState([]);
-  const [parts, setParts] = useState([]);
-  const [notifs, setNotifs] = useState([]);
-  const [showNotifs, setShowNotifs] = useState(false);
-  const [prefillOt, setPrefillOt] = useState(null);
-  const [targetEquip, setTargetEquip] = useState(null);
-  const [toast, setToast] = useState(null);
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
-
-  const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 3000); };
-  const t = I18N[lang] || I18N.fr;
-
-  useEffect(() => {
-    const handleOnline = () => { setIsOnline(true); showToast("Réseau rétabli — Synchronisation active", "ok"); };
-    const handleOffline = () => { setIsOnline(false); showToast("Mode hors-ligne activé", "warn"); };
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
-
-  useEffect(() => {
-    Api.onAuthLost = () => { setUser(null); setTab("dash"); };
-    Api.refresh().then(res => {
-      if (res?.user) {
-        setUser(res.user);
-        setTab("dash");
-      }
-      setBooted(true);
-    }).catch(() => setBooted(true));
-  }, []);
-
-  const loadData = () => {
-    if (!user) return;
-    Promise.all([
-      Api.get("/api/directory").catch(()=>[]),
-      Api.get("/api/equipments").catch(()=>[]),
-      Api.get("/api/ots").catch(()=>[]),
-      Api.get("/api/parts").catch(()=>[]),
-      Api.get("/api/notifications").catch(()=>[])
-    ]).then(([dir, eq, list, pts, ntf]) => {
-      setUsers(toArr(dir, "users"));
-      setEquipments(toArr(eq, "equipments"));
-      setOts(toArr(list, "ots"));
-      setParts(toArr(pts, "parts"));
-      setNotifs(toArr(ntf, "notifications"));
-    }).catch(e => console.error("Chargement données:", e));
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [user?.id]);
-
-  if (!booted) return <div style={{ padding: 40, textAlign: "center" }}>Chargement GMAO CIMKO…</div>;
-  if (!user) return (
-    <>
-      <style>{globalCSS}</style>
-      <AuthScreen lang={lang} onLogin={u => {
-        const mods = u.allowedModules || [];
-        setUser(u);
-        setTab(mods.includes("dash") ? "dash" : (mods[0] || "dash"));
-      }} />
-    </>
-  );
-
-  const allowed = user.allowedModules || ["dash", "ot", "equip", "hist", "map"];
-
-  const NAV = [
-    { id: "dash",   label: t.dash,   icon: "activity" },
-    { id: "ot",     label: t.ot,     icon: "clipboard-list" },
-    { id: "plan",   label: t.plan,   icon: "calendar" },
-    { id: "equip",  label: t.equip,  icon: "package" },
-    { id: "stock",  label: t.stock,  icon: "boxes" },
-    { id: "prov",   label: t.prov,   icon: "truck" },
-    { id: "report", label: t.report, icon: "file-text" },
-    { id: "hist",   label: t.hist,   icon: "history" },
-    { id: "reco",   label: t.reco,   icon: "lightbulb" },
-    { id: "map",    label: t.map,    icon: "map-pin" },
-    { id: "admin",  label: t.admin,  icon: "users-cog" },
-  ];
-
-  const visibleNav = NAV.filter(n => allowed.includes(n.id));
-  const activeId = (tab === "account" || allowed.includes(tab)) ? tab : (visibleNav[0]?.id || "dash");
-  const safeNotifs = toArr(notifs);
-  const unreadNotifs = safeNotifs.filter(n => n && !n.read).length;
-
-  function planOtFromReco(reco) {
-    setPrefillOt({
-      type: "preventif",
-      priority: "haute",
-      tag: reco.tag,
-      equipmentTag: reco.tag,
-      equipmentName: reco.name,
-      zoneCode: reco.zoneCode,
-      dept: reco.dept,
-      description: `Révision suite pannes récurrentes (${reco.count} incidents récents).`
-    });
-    setTab("ot");
-  }
-
-  function handleMapSelectEquip(eq) {
-    setTargetEquip(eq);
-    setTab("equip");
-  }
-
-  const userAvatar = user?.avatar || localStorage.getItem("cimko_avatar_" + user?.id) || "/assets/logo.png";
-
-  function renderActive() {
-    switch (activeId) {
-      case "admin":   return <AdminModule user={user} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
-      case "ot":      return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} parts={parts} setParts={setParts} lang={lang} prefillForm={prefillOt} showToast={showToast} triggerRefresh={loadData} />;
-      case "plan":    return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
-      case "equip":   return <EquipmentModule equipments={equipments} setEquipments={setEquipments} targetEquip={targetEquip} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
-      case "stock":   return <StockModule parts={parts} setParts={setParts} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
-      case "prov":    return <ProvidersModule ots={ots} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
-      case "report":  return <ReportsModule ots={ots} users={users} lang={lang} />;
-      case "hist":    return <HistoryModule equipments={equipments} ots={ots} lang={lang} />;
-      case "reco":    return <RecommendationsModule ots={ots} lang={lang} onPlanOtFromReco={planOtFromReco} />;
-      case "map":     return <MapModule equipments={equipments} ots={ots} onSelectEquip={handleMapSelectEquip} lang={lang} />;
-      case "dash":    return <DashboardModule ots={ots} lang={lang} />;
-      case "account": return <AccountModule user={user} lang={lang} showToast={showToast} />;
-      default:        return <DashboardModule ots={ots} lang={lang} />;
-    }
-  }
-
-  return (
-    <div>
-      <style>{globalCSS}</style>
-      <ToastArea msg={toast} onClear={() => setToast(null)} />
-      
-      {/* BANDEAU PERMANENT DE SYNCHRONISATION */}
-      <div className="sync-bar" style={{ background: !isOnline ? "#C0392B" : "#0E3A5C" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Icon name={isOnline ? "wifi" : "wifi-off"} size={13} />
-          <span>{isOnline ? "Connecté au réseau de l'usine (Songololo)" : "Mode hors-ligne — Données sécurisées localement"}</span>
-        </div>
-        <button 
-          onClick={() => { loadData(); showToast("Données synchronisées !"); }} 
-          style={{ background: "rgba(255,255,255,0.18)", color: "white", border: "none", padding: "3px 10px", borderRadius: 4, fontSize: 11, cursor: "pointer", fontWeight: 700 }}
-        >
-          <Icon name="refresh-cw" size={11} /> Synchroniser
-        </button>
-      </div>
-
-      <nav className="nav">
-        <div className="nav-brand">
-          <img
-            src="/assets/logo.png"
-            alt="CIMKO"
-            className="nav-brand-logo"
-            onError={(e) => { e.target.src = "/logo.png"; }}
-          />
-          <span className="nav-brand-title">{t.appName}</span>
-        </div>
-
-        {visibleNav.map(item => (
-          <button key={item.id} className={`nav-btn ${activeId === item.id ? "active" : ""}`} onClick={() => setTab(item.id)}>
-            <Icon name={item.icon} size={13} /> {item.label}
-          </button>
-        ))}
-
-        <button className={`nav-btn ${activeId === "account" ? "active" : ""}`} onClick={() => setTab("account")} title={t.security}>
-          <Icon name="shield-check" size={13} /> {t.security}
-        </button>
-
-        {/* Espace Notifications */}
-        <div style={{ position: "relative" }}>
-          <button 
-            className="icon-btn" 
-            onClick={() => setShowNotifs(!showNotifs)} 
-            style={{ position: "relative", color: "white", background: "rgba(255,255,255,0.12)", padding: "7px 9px", borderRadius: 8 }}
-            title={t.notifications}
-          >
-            <Icon name="bell" size={14} />
-            {unreadNotifs > 0 && (
-              <span style={{ position: "absolute", top: -4, right: -4, background: "#C0392B", color: "white", borderRadius: "50%", padding: "1px 5px", fontSize: 9.5, fontWeight: 800 }}>
-                {unreadNotifs}
-              </span>
-            )}
-          </button>
-
-          {showNotifs && (
-            <div style={{ position: "absolute", right: 0, top: 40, width: 310, background: "white", borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,0.25)", zIndex: 500, padding: 14, color: COLORS.text }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #EEF2F4", paddingBottom: 8, marginBottom: 8 }}>
-                <b>{t.notifications}</b>
-                <button 
-                  className="btn tiny secondary" 
-                  onClick={() => {
-                    Api.post("/api/notifications/read-all").catch(()=>{});
-                    setNotifs(safeNotifs.map(n => ({ ...n, read: true })));
-                  }}
-                >
-                  {t.markAllRead}
-                </button>
-              </div>
-              <div style={{ maxHeight: 240, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
-                {safeNotifs.length === 0 ? (
-                  <div style={{ fontSize: 12, color: "#93A2AF", textAlign: "center", padding: 12 }}>{t.noNotifs}</div>
-                ) : (
-                  safeNotifs.map(n => (
-                    <div key={n.id} style={{ background: n.read ? "#F8FBFC" : "#E4F5FB", padding: "8px 10px", borderRadius: 6, fontSize: 12 }}>
-                      <div style={{ fontWeight: 700, color: COLORS.primaire }}>{n.title}</div>
-                      <div style={{ color: COLORS.muted, fontSize: 11.5 }}>{n.body}</div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="nav-lang">
-          <button className={lang === "fr" ? "active" : ""} onClick={() => setLang("fr")}>FR</button>
-          <button className={lang === "en" ? "active" : ""} onClick={() => setLang("en")}>EN</button>
-        </div>
-
-        {/* Profil utilisateur avec Avatar & Déconnexion */}
-        <div className="nav-user">
-          <img src={userAvatar} alt="User" className="nav-user-avatar" />
-          <div className="nav-user-info">
-            <div className="nav-user-name">{user.nom}</div>
-            <div className="nav-user-role">{ROLE_META[user.role]?.[lang] || user.role}</div>
-          </div>
-          <button className="icon-btn" onClick={() => Api.logout().then(() => setUser(null))} style={{ background: "rgba(255,255,255,0.12)", color: "white" }} title={t.signout}>
-            <Icon name="log-out" size={14} />
-          </button>
-        </div>
-      </nav>
-
-      <div>{renderActive()}</div>
-    </div>
-  );
-}
-
-const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(
-  <ErrorBoundary>
-    <App />
-  </ErrorBoundary>
-);
+              <select value={form.subdept} onChange={e=>setForm({...form, subdept:e.target.va
