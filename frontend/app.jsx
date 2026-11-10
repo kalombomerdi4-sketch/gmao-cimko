@@ -1247,7 +1247,259 @@ function OrgChartModal({ users, onClose }) {
     </Modal>
   );
 }
+// =====================================================================
+// Racine App (Lancement de l'application & Navigation principale)
+// =====================================================================
+function App() {
+  const [lang, setLang] = useState("fr");
+  const [user, setUser] = useState(null);
+  const [booted, setBooted] = useState(false);
+  const [tab, setTab] = useState("dash");
+  const [users, setUsers] = useState([]);
+  const [equipments, setEquipments] = useState([]);
+  const [ots, setOts] = useState([]);
+  const [parts, setParts] = useState([]);
+  const [notifs, setNotifs] = useState([]);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [prefillOt, setPrefillOt] = useState(null);
+  const [targetEquip, setTargetEquip] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
 
+  const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 3000); };
+  const t = I18N[lang] || I18N.fr;
+
+  useEffect(() => {
+    const handleOnline = () => { setIsOnline(true); showToast("Réseau rétabli — Synchronisation active", "ok"); };
+    const handleOffline = () => { setIsOnline(false); showToast("Mode hors-ligne activé", "warn"); };
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    Api.onAuthLost = () => { setUser(null); setTab("dash"); };
+    Api.refresh().then(res => {
+      if (res?.user) {
+        setUser(res.user);
+        setTab("dash");
+      }
+      setBooted(true);
+    }).catch(() => setBooted(true));
+  }, []);
+
+  const loadData = () => {
+    if (!user) return;
+    Promise.all([
+      Api.get("/api/directory").catch(()=>[]),
+      Api.get("/api/equipments").catch(()=>[]),
+      Api.get("/api/ots").catch(()=>[]),
+      Api.get("/api/parts").catch(()=>[]),
+      Api.get("/api/notifications").catch(()=>[])
+    ]).then(([dir, eq, list, pts, ntf]) => {
+      setUsers(toArr(dir, "users"));
+      setEquipments(toArr(eq, "equipments"));
+      setOts(toArr(list, "ots"));
+      setParts(toArr(pts, "parts"));
+      setNotifs(toArr(ntf, "notifications"));
+    }).catch(e => console.error("Chargement données:", e));
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [user?.id]);
+
+  if (!booted) return <div style={{ padding: 40, textAlign: "center", fontSize: 16, fontWeight: 700, color: "#175582" }}>Chargement GMAO CIMKO…</div>;
+  if (!user) return (
+    <>
+      <style>{globalCSS}</style>
+      <AuthScreen lang={lang} onLogin={u => {
+        const mods = u.allowedModules || [];
+        setUser(u);
+        setTab(mods.includes("dash") ? "dash" : (mods[0] || "dash"));
+      }} />
+    </>
+  );
+
+  const allowed = user.allowedModules || ["dash", "ot", "equip", "hist", "map"];
+
+  const NAV = [
+    { id: "dash",   label: t.dash,   icon: "activity" },
+    { id: "ot",     label: t.ot,     icon: "clipboard-list" },
+    { id: "plan",   label: t.plan,   icon: "calendar" },
+    { id: "equip",  label: t.equip,  icon: "package" },
+    { id: "stock",  label: t.stock,  icon: "boxes" },
+    { id: "prov",   label: t.prov,   icon: "truck" },
+    { id: "report", label: t.report, icon: "file-text" },
+    { id: "hist",   label: t.hist,   icon: "history" },
+    { id: "reco",   label: t.reco,   icon: "lightbulb" },
+    { id: "map",    label: t.map,    icon: "map-pin" },
+    { id: "admin",  label: t.admin,  icon: "users-cog" },
+  ];
+
+  const visibleNav = NAV.filter(n => allowed.includes(n.id));
+  const activeId = (tab === "account" || allowed.includes(tab)) ? tab : (visibleNav[0]?.id || "dash");
+  const safeNotifs = toArr(notifs);
+  const unreadNotifs = safeNotifs.filter(n => n && !n.read).length;
+
+  function planOtFromReco(reco) {
+    setPrefillOt({
+      type: "preventif",
+      priority: "haute",
+      tag: reco.tag,
+      equipmentTag: reco.tag,
+      equipmentName: reco.name,
+      zoneCode: reco.zoneCode,
+      dept: reco.dept,
+      description: `Révision suite pannes récurrentes (${reco.count} incidents récents).`
+    });
+    setTab("ot");
+  }
+
+  function handleMapSelectEquip(eq) {
+    setTargetEquip(eq);
+    setTab("equip");
+  }
+
+  const userAvatar = user?.avatar || localStorage.getItem("cimko_avatar_" + user?.id) || "/assets/logo.png";
+
+  function renderActive() {
+    switch (activeId) {
+      case "admin":   return <AdminModule user={user} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "ot":      return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} parts={parts} setParts={setParts} lang={lang} prefillForm={prefillOt} showToast={showToast} triggerRefresh={loadData} />;
+      case "plan":    return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "equip":   return <EquipmentModule equipments={equipments} setEquipments={setEquipments} targetEquip={targetEquip} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "stock":   return <StockModule parts={parts} setParts={setParts} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "prov":    return <ProvidersModule ots={ots} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "report":  return <ReportsModule ots={ots} users={users} lang={lang} />;
+      case "hist":    return <HistoryModule equipments={equipments} ots={ots} lang={lang} />;
+      case "reco":    return <RecommendationsModule ots={ots} lang={lang} onPlanOtFromReco={planOtFromReco} />;
+      case "map":     return <MapModule equipments={equipments} ots={ots} onSelectEquip={handleMapSelectEquip} lang={lang} />;
+      case "dash":    return <DashboardModule ots={ots} lang={lang} />;
+      case "account": return <AccountModule user={user} lang={lang} showToast={showToast} />;
+      default:        return <DashboardModule ots={ots} lang={lang} />;
+    }
+  }
+
+  return (
+    <div>
+      <style>{globalCSS}</style>
+      <ToastArea msg={toast} onClear={() => setToast(null)} />
+      
+      {/* BANDEAU PERMANENT DE SYNCHRONISATION */}
+      <div className="sync-bar" style={{ background: !isOnline ? "#C0392B" : "#0E3A5C" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Icon name={isOnline ? "wifi" : "wifi-off"} size={13} />
+          <span>{isOnline ? "Connecté au réseau de l'usine (Songololo)" : "Mode hors-ligne — Données sécurisées localement"}</span>
+        </div>
+        <button 
+          onClick={() => { loadData(); showToast("Données synchronisées !"); }} 
+          style={{ background: "rgba(255,255,255,0.18)", color: "white", border: "none", padding: "3px 10px", borderRadius: 4, fontSize: 11, cursor: "pointer", fontWeight: 700 }}
+        >
+          <Icon name="refresh-cw" size={11} /> Synchroniser
+        </button>
+      </div>
+
+      <nav className="nav">
+        <div className="nav-brand">
+          <img
+            src="/assets/logo.png"
+            alt="CIMKO"
+            className="nav-brand-logo"
+            onError={(e) => { e.target.src = "/logo.png"; }}
+          />
+          <span className="nav-brand-title">{t.appName}</span>
+        </div>
+
+        {visibleNav.map(item => (
+          <button key={item.id} className={`nav-btn ${activeId === item.id ? "active" : ""}`} onClick={() => setTab(item.id)}>
+            <Icon name={item.icon} size={13} /> {item.label}
+          </button>
+        ))}
+
+        <button className={`nav-btn ${activeId === "account" ? "active" : ""}`} onClick={() => setTab("account")} title={t.security}>
+          <Icon name="shield-check" size={13} /> {t.security}
+        </button>
+
+        {/* Espace Notifications */}
+        <div style={{ position: "relative" }}>
+          <button 
+            className="icon-btn" 
+            onClick={() => setShowNotifs(!showNotifs)} 
+            style={{ position: "relative", color: "white", background: "rgba(255,255,255,0.12)", padding: "7px 9px", borderRadius: 8 }}
+            title={t.notifications}
+          >
+            <Icon name="bell" size={14} />
+            {unreadNotifs > 0 && (
+              <span style={{ position: "absolute", top: -4, right: -4, background: "#C0392B", color: "white", borderRadius: "50%", padding: "1px 5px", fontSize: 9.5, fontWeight: 800 }}>
+                {unreadNotifs}
+              </span>
+            )}
+          </button>
+
+          {showNotifs && (
+            <div style={{ position: "absolute", right: 0, top: 40, width: 310, background: "white", borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,0.25)", zIndex: 500, padding: 14, color: COLORS.text }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #EEF2F4", paddingBottom: 8, marginBottom: 8 }}>
+                <b>{t.notifications}</b>
+                <button 
+                  className="btn tiny secondary" 
+                  onClick={() => {
+                    Api.post("/api/notifications/read-all").catch(()=>{});
+                    setNotifs(safeNotifs.map(n => ({ ...n, read: true })));
+                  }}
+                >
+                  {t.markAllRead}
+                </button>
+              </div>
+              <div style={{ maxHeight: 240, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+                {safeNotifs.length === 0 ? (
+                  <div style={{ fontSize: 12, color: "#93A2AF", textAlign: "center", padding: 12 }}>{t.noNotifs}</div>
+                ) : (
+                  safeNotifs.map(n => (
+                    <div key={n.id} style={{ background: n.read ? "#F8FBFC" : "#E4F5FB", padding: "8px 10px", borderRadius: 6, fontSize: 12 }}>
+                      <div style={{ fontWeight: 700, color: COLORS.primaire }}>{n.title}</div>
+                      <div style={{ color: COLORS.muted, fontSize: 11.5 }}>{n.body}</div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="nav-lang">
+          <button className={lang === "fr" ? "active" : ""} onClick={() => setLang("fr")}>FR</button>
+          <button className={lang === "en" ? "active" : ""} onClick={() => setLang("en")}>EN</button>
+        </div>
+
+        {/* Profil utilisateur avec Avatar & Déconnexion */}
+        <div className="nav-user">
+          <img src={userAvatar} alt="User" className="nav-user-avatar" />
+          <div className="nav-user-info">
+            <div className="nav-user-name">{user.nom}</div>
+            <div className="nav-user-role">{ROLE_META[user.role]?.[lang] || user.role}</div>
+          </div>
+          <button className="icon-btn" onClick={() => Api.logout().then(() => setUser(null))} style={{ background: "rgba(255,255,255,0.12)", color: "white" }} title={t.signout}>
+            <Icon name="log-out" size={14} />
+          </button>
+        </div>
+      </nav>
+
+      <div>{renderActive()}</div>
+    </div>
+  );
+}
+
+// POINT D'ENTRÉE REACT : DÉMARRE L'AFFICHAGE DANS LA PAGE
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>
+);
 // =====================================================================
 // FIN DU FICHIER app.jsx
 // =====================================================================
