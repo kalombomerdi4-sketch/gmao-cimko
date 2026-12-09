@@ -1,6 +1,12 @@
 // =====================================================================
-// Adaptateur SQLite : utilise better-sqlite3 si disponible (binaire natif),
-// sinon le module intégré node:sqlite (Node >= 22.5) — aucun build requis.
+// Adaptateur base de données.
+//  1) Si TURSO_DATABASE_URL est défini → Turso (libSQL) en « réplique
+//     embarquée » : lectures locales ultra-rapides, écritures envoyées à
+//     la base distante persistante (les données survivent aux redémarrages
+//     de Render).
+//  2) Sinon → SQLite local : better-sqlite3 si disponible, sinon le module
+//     intégré node:sqlite (Node >= 22.5). Ce mode est TEMPORAIRE sur Render
+//     gratuit : le disque est effacé à chaque redémarrage.
 // =====================================================================
 import fs from "node:fs";
 import path from "node:path";
@@ -22,6 +28,16 @@ function loadNodeSqlite() {
     const { DatabaseSync } = require("node:sqlite");
     return DatabaseSync;
   } catch {
+    return null;
+  }
+}
+
+function loadLibsql() {
+  try {
+    const mod = require("libsql");
+    return mod.default || mod;
+  } catch (e) {
+    console.error("[db] module « libsql » introuvable :", e.message);
     return null;
   }
 }
@@ -62,8 +78,85 @@ class NodeSqliteAdapter {
   }
 }
 
+/** Turso / libSQL — réplique embarquée synchronisée avec la base distante. */
+class TursoAdapter {
+  constructor(file, url, authToken) {
+    const Database = loadLibsql();
+    if (!Database) {
+      throw new Error(
+        "TURSO_DATABASE_URL est défini mais le module « libsql » n'est pas installé (npm install)."
+      );
+    }
+    try {
+      this.db = new Database(file, { syncUrl: url, authToken });
+      this.db.sync();
+    } catch (e) {
+      throw new Error(
+        "Connexion à Turso impossible : " + e.message +
+          " — vérifiez TURSO_DATABASE_URL et TURSO_AUTH_TOKEN."
+      );
+    }
+    this.kind = "turso";
+
+    // Resynchronisation périodique (utile si la base est modifiée ailleurs).
+    const every = Number(process.env.TURSO_SYNC_SECONDS || 300);
+    if (every > 0) {
+      const timer = setInterval(() => {
+        try {
+          this.db.sync();
+        } catch (e) {
+          console.warn("[turso] synchronisation périodique échouée :", e.message);
+        }
+      }, every * 1000);
+      if (timer.unref) timer.unref();
+    }
+  }
+  exec(sql) {
+    this.db.exec(sql);
+    return this;
+  }
+  pragma(stmt) {
+    try {
+      if (typeof this.db.pragma === "function") this.db.pragma(stmt);
+      else this.db.exec(`PRAGMA ${stmt}`);
+    } catch (e) {
+      console.warn("[turso] pragma ignoré:", stmt, "-", e.message);
+    }
+    return this;
+  }
+  prepare(sql) {
+    const stmt = this.db.prepare(sql);
+    return {
+      all: (...params) => stmt.all(...params),
+      get: (...params) => stmt.get(...params),
+      run: (...params) => stmt.run(...params),
+    };
+  }
+  close() {
+    this.db.close();
+  }
+}
+
 export function openDatabase(file) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true });
+
+  const tursoUrl = (process.env.TURSO_DATABASE_URL || "").trim();
+  if (tursoUrl) {
+    const token = (process.env.TURSO_AUTH_TOKEN || "").trim();
+    if (!token) throw new Error("TURSO_AUTH_TOKEN manquant (jeton d'accès Turso).");
+    const db = new TursoAdapter(path.join(dir, "turso-replica.db"), tursoUrl, token);
+    console.log("[db] Turso connecté (réplique embarquée) → données persistantes.");
+    return db;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    console.warn(
+      "[db] ⚠ Aucune base externe configurée (TURSO_DATABASE_URL absent) : " +
+        "les données seront EFFACÉES à chaque redémarrage."
+    );
+  }
+
   const BetterSqlite = loadBetterSqlite();
   if (BetterSqlite) {
     const db = new BetterSqlite(file);
