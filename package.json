@@ -1,6 +1,6 @@
 {
   "name": "gmao-cimko",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "GMAO CIMKO — gestion de maintenance assistée par ordinateur (API sécurisée + interface React)",
   "type": "module",
@@ -8,8 +8,8 @@
     "node": ">=18.18.0"
   },
   "scripts": {
-    "start": "node backend/server.js",
-    "dev": "node --watch backend/server.js",
+    "start": "node --import ./backend/bootstrap.js backend/server.js",
+    "dev": "node --watch --import ./backend/bootstrap.js backend/server.js",
     "seed": "node backend/seed-cli.js",
     "test": "node test/smoke.mjs"
   },
@@ -22,7 +22,8 @@
     "express": "^4.19.2",
     "express-rate-limit": "^7.4.1",
     "helmet": "^7.1.0",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.2",
+    "libsql": "^0.5.17"
   },
   "devDependencies": {
     "@babel/cli": "^7.25.6",
