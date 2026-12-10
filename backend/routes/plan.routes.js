@@ -1,5 +1,5 @@
 // =====================================================================
-// Routes planning — circuit Brouillon → Approuvé → Attribué
+// Routes planning — circuit Brouillon → Approuvé → Attribué → Réalisé
 // =====================================================================
 import express from "express";
 import crypto from "node:crypto";
@@ -11,7 +11,10 @@ const router = express.Router();
 router.use(authenticate, requireModule("plan"));
 
 const STATUS = ["brouillon", "approuve", "attribue", "realise"];
-const TYPES = ["preventif", "correctif", "urgent"];
+const TYPES = [
+  "preventif", "correctif", "curatif", "predictif", "inspection", "calibration",
+  "amelioration", "modification", "securite", "environnement", "projet", "urgent",
+];
 
 router.get("/", (req, res) => {
   const rows = db.prepare("SELECT * FROM plan_tasks ORDER BY date, zoneCode").all();
@@ -23,7 +26,7 @@ router.post("/", (req, res, next) => {
     if (!hasPerm(req.user, "plan_edit") && req.user.role !== "gestionnaire") {
       throw forbidden("Création au planning non autorisée pour votre rôle.");
     }
-    const body = pick(req.body, ["date", "zoneCode", "type", "technicianId", "title", "notes", "otId"]);
+    const body = pick(req.body, ["date", "zoneCode", "type", "technicianId", "title", "notes", "otId", "status"]);
     const day = date(body.date, { name: "date" });
     const zone = str(body.zoneCode || "100", { name: "zone", max: 12 }).replace(/^z/i, "");
     const type = oneOf(body.type || "preventif", TYPES, "type");
@@ -33,11 +36,14 @@ router.post("/", (req, res, next) => {
       const t = db.prepare("SELECT * FROM users WHERE id=? AND actif=1").get(technicianId);
       if (!t) throw bad("Technicien invalide.");
     }
+    // Une tâche est créée directement « approuvée » seulement par un responsable habilité à signer le planning.
+    const canApprove = hasPerm(req.user, "plan_sign") || req.user.role === "gestionnaire";
+    const status = clean(body.status) === "approuve" && canApprove ? "approuve" : "brouillon";
     const id = "pl_" + crypto.randomBytes(8).toString("hex");
     db.prepare(
       `INSERT INTO plan_tasks(id,otId,date,zoneCode,type,technicianId,title,status,notes,createdBy,created_at)
        VALUES(?,?,?,?,?,?,?,?,?,?,?)`
-    ).run(id, body.otId ? clean(body.otId) : null, day, zone, type, technicianId, title, "brouillon", clean(body.notes).slice(0, 500), req.user.id, nowIso());
+    ).run(id, body.otId ? clean(body.otId) : null, day, zone, type, technicianId, title, status, clean(body.notes).slice(0, 500), req.user.id, nowIso());
     audit({ actor: req.user, action: "plan_created", entity: "plan", entityId: id, detail: `${day} ${zone} ${title}`, req });
     res.status(201).json(shape.planTask(db.prepare("SELECT * FROM plan_tasks WHERE id=?").get(id)));
   } catch (e) {
