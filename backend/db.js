@@ -1,5 +1,5 @@
 // =====================================================================
-// Couche base de données — SQLite (better-sqlite3), schéma versionné,
+// Couche base de données — SQLite / Turso (libSQL), schéma versionné,
 // migrations idempotentes et accès typés.
 // =====================================================================
 import { openDatabase } from "./sqlite.js";
@@ -243,6 +243,13 @@ ensureColumns("ots", {
   createdBy: "TEXT",
   created_at: "TEXT",
   updated_at: "TEXT",
+  // Workflow industriel en 7 étapes : signature superviseur, chronomètre,
+  // réouverture, rapport « 5 Pourquoi » complet, consignation LOTO.
+  signature_supervisor: "TEXT",
+  durationMinutes: "INTEGER NOT NULL DEFAULT 0",
+  reopenedAt: "TEXT",
+  rcaJson: "TEXT",
+  loto: "INTEGER NOT NULL DEFAULT 0",
 });
 ensureColumns("parts", {
   location: "TEXT DEFAULT ''",
@@ -255,6 +262,19 @@ ensureColumns("providers", {
   updated_at: "TEXT",
 });
 
+/* Anciens statuts d'OT → vocabulaire du workflow en 7 étapes (idempotent) */
+const LEGACY_OT_STATUS = {
+  cree: "demande",
+  planifie: "planification",
+  en_cours: "execution",
+  termine: "controle",
+};
+function normalizeLegacyOtStatuses() {
+  for (const [from, to] of Object.entries(LEGACY_OT_STATUS)) {
+    db.prepare("UPDATE ots SET status=? WHERE status=?").run(to, from);
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Helpers de (dé)sérialisation                                        */
 /* ------------------------------------------------------------------ */
@@ -265,6 +285,16 @@ function jsonArray(value) {
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+function jsonObject(value) {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
   }
 }
 
@@ -318,10 +348,10 @@ export const shape = {
   },
   ot(row) {
     if (!row) return null;
-    const rca =
-      row.rcaSymptom || row.rcaCause || row.rcaRemedy
-        ? { symptom: row.rcaSymptom || "", cause: row.rcaCause || "", remedy: row.rcaRemedy || "" }
-        : null;
+    let rca = jsonObject(row.rcaJson);
+    if (!rca && (row.rcaSymptom || row.rcaCause || row.rcaRemedy)) {
+      rca = { symptom: row.rcaSymptom || "", cause: row.rcaCause || "", remedy: row.rcaRemedy || "" };
+    }
     return {
       id: row.id,
       number: row.number,
@@ -330,7 +360,7 @@ export const shape = {
       dept: row.dept,
       zoneCode: row.zoneCode,
       type: row.type,
-      status: row.status,
+      status: LEGACY_OT_STATUS[row.status] || row.status,
       priority: row.priority,
       technicianId: row.technicianId || null,
       superviseur: row.superviseur || "",
@@ -342,9 +372,13 @@ export const shape = {
       rca,
       comments: jsonArray(row.comments),
       history: jsonArray(row.history),
+      durationMinutes: row.durationMinutes || 0,
+      loto: !!row.loto,
       signature_tech: row.signature_tech || null,
+      signature_supervisor: row.signature_supervisor || null,
       closedAt: row.closedAt || null,
       closedBy: row.closedBy || null,
+      reopenedAt: row.reopenedAt || null,
     };
   },
   part(row) {
@@ -496,7 +530,7 @@ function seedIfEmpty() {
   );
   for (const o of SEED_OTs) {
     const history = [
-      { at: `${o.createdOn}T08:00:00.000Z`, by: "système", action: "Création de l'OT", status: "cree" },
+      { at: `${o.createdOn}T08:00:00.000Z`, by: "système", action: "Création de l'OT", status: "demande" },
       { at: `${o.createdOn}T09:00:00.000Z`, by: "système", action: `Statut initial : ${o.status}`, status: o.status },
     ];
     insOt.run(
@@ -534,5 +568,6 @@ function seedIfEmpty() {
 }
 
 if (config.seedDemo) seedIfEmpty();
+normalizeLegacyOtStatuses();
 
 export { seedIfEmpty };
