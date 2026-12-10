@@ -217,6 +217,7 @@ const I18N = {
     type_securite: "Sécurité",
     type_environnement: "Environnement",
     type_projet: "Projet",
+    type_urgent: "Urgent",
     pr_normale: "Normale", pr_haute: "Haute", pr_critique: "Critique",
     newOt: "Nouvel Ordre de Travail (OT)",
     equipConcerned: "Équipement concerné",
@@ -332,6 +333,7 @@ const I18N = {
     type_securite: "Safety",
     type_environnement: "Environmental",
     type_projet: "Project",
+    type_urgent: "Urgent",
     pr_normale: "Normal", pr_haute: "High", pr_critique: "Critical",
     newOt: "New Work Order (WO)",
     equipConcerned: "Target Machine / Equipment",
@@ -554,6 +556,10 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
   .no-print { display: none !important; }
   .pdf-page-break { page-break-after: always; }
 }
+
+.credit-line { text-align: center; font-size: 11px; color: #93A2AF; margin-top: 12px; letter-spacing: 0.03em; }
+.app-credit { text-align: center; font-size: 11.5px; color: #93A2AF; padding: 18px 12px calc(24px + env(safe-area-inset-bottom)); letter-spacing: 0.03em; }
+.app-credit b { color: #175582; font-weight: 700; }
 
 /* ===== Adaptation téléphone / tablette / application installée ===== */
 .nav-links { display: contents; }
@@ -1367,6 +1373,7 @@ function AuthScreen({ onLogin, lang = "fr", notice = "" }) {
           </div>
           <button className="auth-submit" disabled={loading}><Icon name="lock" size={14} /> &nbsp;{loading ? t.signingIn : t.signin}</button>
           <div className="auth-note">{lang === "en" ? "Access reserved for CIMKO staff. Forgot your password? Contact your administrator." : "Accès réservé au personnel CIMKO. Mot de passe oublié ? Contactez votre administrateur."}</div>
+          <div className="credit-line">Developed by Merdi Kadima</div>
         </form>
       </div>
     </div>
@@ -1401,14 +1408,14 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
 
   async function save() {
     if (!form.nom || !form.matricule || !form.email) return alert("Remplissez tous les champs obligatoires.");
-    const chosenPwd = form.password?.trim() || "Cimko123";
+    const chosenPwd = form.password?.trim() || "";
 
     try {
       if (form._new) {
         const u = await Api.post("/api/users", {
           nom: form.nom.trim(), matricule: form.matricule.trim(), email: form.email.trim(),
           role: form.role, dept: form.role === "gestionnaire" ? null : form.dept,
-          actif: true, password: chosenPwd
+          actif: true, password: chosenPwd || undefined
         });
         const finalPwd = u.temporaryPassword || chosenPwd;
         setUsers([...safeUsers, { ...u, actif: true }]);
@@ -1451,7 +1458,7 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
           <button className="btn secondary" onClick={() => setShowOrgChart(true)} style={{ background: "white", color: COLORS.primaire }}>
             <Icon name="git-pull-request" size={14} /> Organigramme Départemental
           </button>
-          <button className="btn primary" onClick={()=>setForm({ _new:true, nom:"", matricule:"", email:"", role:"technicien", dept:"electrique", actif:true, password:"Cimko123" })}>
+          <button className="btn primary" onClick={()=>setForm({ _new:true, nom:"", matricule:"", email:"", role:"technicien", dept:"electrique", actif:true, password:"" })}>
             <Icon name="user-plus" size={14} /> Nouveau compte
           </button>
         </div>
@@ -1522,8 +1529,9 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
           </div>
           {form._new && (
             <div className="field">
-              <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Mot de passe initial :</span>
-              <input value={form.password || ""} onChange={e=>setForm({...form, password: e.target.value})} placeholder="Cimko123" required />
+              <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Mot de passe provisoire (facultatif) :</span>
+              <input value={form.password || ""} onChange={e=>setForm({...form, password: e.target.value})} placeholder="Laisser vide : un mot de passe sécurisé sera généré" />
+              <span style={{ fontSize: 11, fontWeight: 400, color: COLORS.subtle }}>L'agent devra le remplacer à sa première connexion (10 caractères minimum si vous en saisissez un).</span>
             </div>
           )}
           <div className="field-row">
@@ -2472,7 +2480,7 @@ function StockModule({ parts, setParts, lang = "fr", showToast, triggerRefresh }
 
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder={t.search} value={q} onChange={e=>setQ(e.target.value)} /></div>
-        <button className="btn primary" onClick={()=>setForm({ ref:"", name:"", category:"roulements", zone:"100", qty: 5, threshold: 3, supplier:"SKF DRC", price: 150 })}>
+        <button className="btn primary" onClick={()=>setForm({ ref:"", name:"", category:"autre", zone:"100", qty: 0, threshold: 0, supplier:"", price: 0, location:"" })}>
           <Icon name="plus" size={14} /> {t.newPart}
         </button>
       </div>
@@ -2521,6 +2529,33 @@ function StockModule({ parts, setParts, lang = "fr", showToast, triggerRefresh }
             <div className="field"><span>{t.partQty}</span><input type="number" value={form.qty} onChange={e=>setForm({...form, qty:e.target.value})} /></div>
             <div className="field"><span>{t.partThreshold}</span><input type="number" value={form.threshold} onChange={e=>setForm({...form, threshold:e.target.value})} /></div>
           </div>
+          <div className="field-row">
+            <div className="field"><span>Catégorie</span>
+              <select value={form.category} onChange={e=>setForm({...form, category:e.target.value})}>
+                <option value="roulements">Roulements</option>
+                <option value="courroies">Courroies</option>
+                <option value="joints">Joints</option>
+                <option value="filtres">Filtres</option>
+                <option value="electrique">Électrique</option>
+                <option value="instrumentation">Instrumentation</option>
+                <option value="lubrifiants">Lubrifiants</option>
+                <option value="mecanique">Mécanique</option>
+                <option value="visserie">Visserie</option>
+                <option value="autre">Autre</option>
+              </select>
+            </div>
+            <div className="field"><span>Zone</span>
+              <select value={form.zone} onChange={e=>setForm({...form, zone:e.target.value})}>
+                <option value="100">Zone 100</option><option value="200">Zone 200</option><option value="300">Zone 300</option>
+                <option value="400">Zone 400</option><option value="500">Zone 500</option><option value="600">Zone 600</option>
+              </select>
+            </div>
+          </div>
+          <div className="field-row">
+            <div className="field"><span>Fournisseur</span><input value={form.supplier} onChange={e=>setForm({...form, supplier:e.target.value})} /></div>
+            <div className="field"><span>{t.partPrice} (USD)</span><input type="number" min="0" step="0.01" value={form.price} onChange={e=>setForm({...form, price:e.target.value})} /></div>
+          </div>
+          <div className="field"><span>Emplacement magasin</span><input value={form.location} onChange={e=>setForm({...form, location:e.target.value})} placeholder="Rayon / casier" /></div>
         </Modal>
       )}
 
@@ -2597,7 +2632,7 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
 
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder={t.search} value={q} onChange={e=>setQ(e.target.value)} /></div>
-        <button className="btn primary" onClick={()=>setForm({ name:"", specialty:"electrique", phone:"+243 ", email:"", contractStatus:"actif", contractAmount:"25 000 USD" })}>
+        <button className="btn primary" onClick={()=>setForm({ name:"", specialty:"electrique", phone:"", email:"", contractStatus:"actif", contractAmount:"", contractStart:"", contractEnd:"" })}>
           <Icon name="plus" size={14} /> Nouveau prestataire
         </button>
       </div>
@@ -2651,11 +2686,28 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
               <option value="mecanique">Mécanique lourde</option>
               <option value="levage">Levage</option>
               <option value="instrumentation">Instrumentation</option>
+              <option value="generateurs">Groupes électrogènes</option>
+              <option value="genie_civil">Génie civil</option>
+              <option value="autre">Autre</option>
             </select>
           </div>
           <div className="field-row">
-            <div className="field"><span>Téléphone</span><input value={form.phone} onChange={e=>setForm({...form, phone:e.target.value})} /></div>
-            <div className="field"><span>Montant contrat</span><input value={form.contractAmount} onChange={e=>setForm({...form, contractAmount:e.target.value})} /></div>
+            <div className="field"><span>Téléphone</span><input value={form.phone} onChange={e=>setForm({...form, phone:e.target.value})} placeholder="+243 …" /></div>
+            <div className="field"><span>Email</span><input value={form.email} onChange={e=>setForm({...form, email:e.target.value})} /></div>
+          </div>
+          <div className="field-row">
+            <div className="field"><span>Début du contrat</span><input type="date" value={form.contractStart} onChange={e=>setForm({...form, contractStart:e.target.value})} /></div>
+            <div className="field"><span>Fin du contrat</span><input type="date" value={form.contractEnd} onChange={e=>setForm({...form, contractEnd:e.target.value})} /></div>
+          </div>
+          <div className="field-row">
+            <div className="field"><span>Montant du contrat</span><input value={form.contractAmount} onChange={e=>setForm({...form, contractAmount:e.target.value})} placeholder="ex. 25 000 USD" /></div>
+            <div className="field"><span>Statut du contrat</span>
+              <select value={form.contractStatus} onChange={e=>setForm({...form, contractStatus:e.target.value})}>
+                <option value="actif">Actif</option>
+                <option value="expire">Expiré</option>
+                <option value="suspendu">Suspendu</option>
+              </select>
+            </div>
           </div>
         </Modal>
       )}
@@ -2870,7 +2922,7 @@ function MapModule({ equipments, ots, onSelectEquip, lang = "fr" }) {
       <div className="map-flow" style={{ marginTop: 20 }}>
         {ZONES.map((z, i) => {
           const zoneEquips = safeEquips.filter(e => String(e.zoneId).replace("z","") === z.code);
-          const hasAlert = zoneEquips.some(e => safeOts.some(o => (o.equipmentTag===e.tag||o.tag===e.tag) && o.type==="urgent" && o.status!=="cloture"));
+          const hasAlert = zoneEquips.some(e => safeOts.some(o => (o.equipmentTag===e.tag||o.tag===e.tag) && (o.type==="urgent" || o.priority==="critique") && o.status!=="cloture"));
           return (
             <React.Fragment key={z.code}>
               <div className={`flow-box ${hasAlert ? "alert" : ""}`} onClick={()=>setSelected({ ...z, list: zoneEquips })}>
@@ -2911,28 +2963,107 @@ function MapModule({ equipments, ots, onSelectEquip, lang = "fr" }) {
 // =====================================================================
 // 11) Module Dashboard (Calculs Réactifs en temps réel)
 // =====================================================================
-function DashboardModule({ ots, lang = "fr" }) {
-  const t = I18N[lang] || I18N.fr;
-  const safeOts = toArr(ots);
-  const totalOt = safeOts.length;
-  const preventif = safeOts.filter(o => o?.type === "preventif").length;
-  const correctif = safeOts.filter(o => o?.type === "correctif").length;
-  const urgent = safeOts.filter(o => o?.type === "urgent").length;
+// Calcul des indicateurs à partir des données réelles (OT, équipements, stock)
+function computeDashboardStats(ots, equipments, parts, lang) {
+  const DAY = 86400000;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const isFailure = (o) => ["correctif", "curatif", "urgent"].includes(o.type);
+  const open = ots.filter(o => o.status !== "cloture");
+  const closed = ots.filter(o => o.status === "cloture");
+  const overdue = open.filter(o => o.dueDate && new Date(o.dueDate) < today);
+  const failures = ots.filter(isFailure);
 
-  const mtbf = preventif > 0 ? Math.round(700 / (correctif + urgent || 1)) : 420;
-  const availability = totalOt > 0 ? (97.8 - (urgent * 0.4)).toFixed(1) : 97.8;
-  const failureRate = totalOt > 0 ? (((urgent + correctif) / totalOt) * 100).toFixed(1) : 4.2;
+  const monthKey = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  const thisMonth = monthKey(new Date());
+  const closedThisMonth = closed.filter(o => o.closedAt && monthKey(new Date(o.closedAt)) === thisMonth).length;
 
-  const months = ["Mars","Avril","Mai","Juin","Juil","Août"];
-  const trendData = months.map((m, i) => ({ m, mtbf: 380 + i*15, mttr: +(4.8 - i*0.2).toFixed(1) }));
-  const paretoData = [
-    { cause: "Défaut alignement", count: 14 },
-    { cause: "Usure roulements", count: 11 },
-    { cause: "Surchauffe", count: 7 },
-    { cause: "Câblage", count: 5 },
-  ];
+  // MTTR : durée moyenne (heures) des interventions correctives clôturées dont la durée a été saisie
+  const repaired = closed.filter(o => isFailure(o) && Number(o.durationMinutes) > 0);
+  const mttr = repaired.length ? repaired.reduce((a, o) => a + Number(o.durationMinutes), 0) / repaired.length / 60 : null;
+
+  // MTBF : intervalle moyen (heures) entre deux pannes successives d'un même équipement
+  const perEquip = {};
+  failures.forEach(o => { (perEquip[o.equipmentTag] = perEquip[o.equipmentTag] || []).push(new Date(o.createdOn).getTime()); });
+  const gaps = [];
+  Object.values(perEquip).forEach(list => {
+    list.sort((a, b) => a - b);
+    for (let i = 1; i < list.length; i++) gaps.push((list[i] - list[i - 1]) / 36e5);
+  });
+  const mtbf = gaps.length ? gaps.reduce((a, g) => a + g, 0) / gaps.length : null;
+
+  // Disponibilité technique sur 30 jours : 100 % - arrêts déclarés / temps total du parc
+  const since = new Date(today.getTime() - 30 * DAY);
+  const downMinutes = failures.filter(o => new Date(o.createdOn) >= since).reduce((a, o) => a + (Number(o.durationMinutes) || 0), 0);
+  const availability = equipments.length > 0 ? Math.max(0, 100 - (downMinutes / (equipments.length * 30 * 1440)) * 100) : null;
+
+  const failureRate = ots.length ? (failures.length / ots.length) * 100 : null;
+
+  // Réalisation du préventif : OT préventifs échus déjà clôturés
+  const duePrev = ots.filter(o => o.type === "preventif" && o.dueDate && new Date(o.dueDate) <= today);
+  const preventiveRate = duePrev.length ? (duePrev.filter(o => o.status === "cloture").length / duePrev.length) * 100 : null;
+
+  // 6 derniers mois : OT créés / clôturés
+  const monthly = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+    const key = monthKey(d);
+    monthly.push({
+      m: d.toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { month: "short" }),
+      created: ots.filter(o => o.createdOn && monthKey(new Date(o.createdOn)) === key).length,
+      closed: closed.filter(o => o.closedAt && monthKey(new Date(o.closedAt)) === key).length,
+    });
+  }
+
+  const byType = Object.entries(ots.reduce((acc, o) => { acc[o.type] = (acc[o.type] || 0) + 1; return acc; }, {}))
+    .map(([type, total]) => ({ type, total })).sort((a, b) => b.total - a.total);
+
+  const stageOrder = ["demande", "validation", "planification", "assignation", "execution", "attente_pieces", "controle", "cloture"];
+  const byStage = stageOrder.map(st => ({ stage: st, total: ots.filter(o => o.status === st).length }));
+
+  // Pareto des pannes par équipement
+  const failCount = {};
+  failures.forEach(o => { failCount[o.equipmentTag] = failCount[o.equipmentTag] || { tag: o.equipmentTag, name: o.equipmentName, count: 0 }; failCount[o.equipmentTag].count++; });
+  const ranked = Object.values(failCount).sort((a, b) => b.count - a.count).slice(0, 8);
+  const rankedTotal = Object.values(failCount).reduce((a, x) => a + x.count, 0);
   let cum = 0;
-  const paretoCum = paretoData.map(p => { cum += p.count; return { ...p, cumPct: Math.round((cum / 37) * 100) }; });
+  const pareto = ranked.map(x => { cum += x.count; return { ...x, label: x.tag, cumPct: Math.round((cum / rankedTotal) * 100) }; });
+
+  // Causes racines saisies dans les rapports 5 Pourquoi
+  const causeCount = {};
+  closed.filter(isFailure).forEach(o => {
+    const c = String(o.rca?.cause || "").trim();
+    if (c) { const k = c.toLowerCase(); causeCount[k] = causeCount[k] || { cause: c, count: 0 }; causeCount[k].count++; }
+  });
+  const causes = Object.values(causeCount).sort((a, b) => b.count - a.count).slice(0, 6);
+
+  return {
+    total: ots.length, open: open.length, overdue: overdue.length, closedThisMonth,
+    mttr, mtbf, availability, failureRate, preventiveRate,
+    monthly, byType, byStage, pareto, causes,
+    equipTotal: equipments.length,
+    equipDown: equipments.filter(e => e.status && e.status !== "en_service").length,
+    lowStock: parts.filter(p => Number(p.qty) <= Number(p.threshold)).length,
+    partsTotal: parts.length,
+  };
+}
+
+function EmptyChart({ lang }) {
+  return <div style={{ height: 160, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", color: "#93A2AF", fontSize: 12.5, padding: 12 }}>
+    {lang === "en" ? "No data yet — figures appear as work orders are recorded." : "Pas encore de données — les graphiques se remplissent au fil des OT enregistrés."}
+  </div>;
+}
+
+function DashboardModule({ ots, equipments, parts, lang = "fr" }) {
+  const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
+  const stats = useMemo(
+    () => computeDashboardStats(toArr(ots).filter(Boolean), toArr(equipments).filter(Boolean), toArr(parts).filter(Boolean), lang),
+    [ots, equipments, parts, lang]
+  );
+  const fmt = (v, digits = 1) => (v === null || v === undefined || Number.isNaN(v) ? null : Number(v).toFixed(digits));
+  const typeLabel = (k) => t["type_" + k] || k;
+  const stageLabel = (k) => t["st_" + k] || k;
+  const noData = stats.total === 0;
 
   return (
     <div className="module">
@@ -2942,60 +3073,116 @@ function DashboardModule({ ots, lang = "fr" }) {
           <div className="sub">{t.dashSub} · « {t.motto} »</div>
         </div>
         <div className="module-stats">
-          <div className="stat"><div className="stat-num">{totalOt}</div><div className="stat-label">{t.activeOts}</div></div>
-          <div className="stat"><div className="stat-num ok">{availability}%</div><div className="stat-label">{t.availability}</div></div>
+          <div className="stat"><div className="stat-num">{stats.open}</div><div className="stat-label">{t.activeOts}</div></div>
+          <div className="stat"><div className={"stat-num " + (stats.overdue > 0 ? "danger" : "ok")}>{stats.overdue}</div><div className="stat-label">{t.overdue}</div></div>
         </div>
       </div>
 
+      {noData && (
+        <div style={{ background: "#E4F5FB", color: "#175582", border: "1px solid #BFE3F2", borderRadius: 10, padding: "12px 14px", marginBottom: 16, fontSize: 13 }}>
+          {en
+            ? "No data recorded yet. Add equipment, then create work orders: every indicator below is calculated automatically from your real data."
+            : "Aucune donnée enregistrée pour l'instant. Ajoutez vos équipements puis créez des ordres de travail : tous les indicateurs ci-dessous se calculent automatiquement à partir de vos données réelles."}
+        </div>
+      )}
+
       <div className="kpi-grid">
-        <KPI icon="activity" label={t.mtbf} value={mtbf} unit="h" />
-        <KPI icon="clock" label={t.mttr} value={3.8} unit="h" />
-        <KPI icon="shield-check" label={t.availability} value={availability} unit="%" />
-        <KPI icon="alert-triangle" label={t.failureRate} value={failureRate} unit="%" />
+        <KPI icon="clipboard-list" label={en ? "Work orders (total)" : "OT enregistrés"} value={stats.total} />
+        <KPI icon="check-circle" label={en ? "Closed this month" : "Clôturés ce mois"} value={stats.closedThisMonth} />
+        <KPI icon="alert-triangle" label={t.failureRate} value={fmt(stats.failureRate)} unit="%" />
+        <KPI icon="clock" label={t.mttr} value={fmt(stats.mttr)} unit="h" />
+        <KPI icon="activity" label={t.mtbf} value={fmt(stats.mtbf, 0)} unit="h" />
+        <KPI icon="shield-check" label={en ? "Availability (30 d)" : "Disponibilité (30 j)"} value={fmt(stats.availability, 2)} unit="%" />
+        <KPI icon="calendar" label={en ? "Preventive done" : "Préventif réalisé"} value={fmt(stats.preventiveRate, 0)} unit="%" />
+        <KPI icon="package" label={en ? "Machines stopped / in repair" : "Machines à l'arrêt / en réparation"} value={stats.equipDown} />
+        <KPI icon="boxes" label={en ? "Parts below threshold" : "Pièces sous le seuil"} value={stats.lowStock} />
+      </div>
+      <div style={{ fontSize: 11, color: "#93A2AF", margin: "-6px 2px 18px" }}>
+        {en
+          ? "MTTR: mean duration of closed corrective jobs · MTBF: mean time between failures of the same machine · Availability: 100 % minus declared downtime over 30 days · \"—\" means not enough data yet."
+          : "MTTR : durée moyenne des interventions correctives clôturées · MTBF : intervalle moyen entre deux pannes d'une même machine · Disponibilité : 100 % moins les arrêts déclarés sur 30 jours · « — » : pas encore assez de données."}
       </div>
 
       <div className="chart-grid-2">
         <div className="chart-card">
-          <div className="chart-title">{t.evolution}</div>
-          <ResponsiveContainer width="100%" height={240}>
-            <LineChart data={trendData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="m" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="mtbf" name="MTBF (h)" stroke={COLORS.primaire} strokeWidth={2.5} />
-              <Line type="monotone" dataKey="mttr" name="MTTR (h)" stroke={COLORS.warn} strokeWidth={2.5} />
-            </LineChart>
-          </ResponsiveContainer>
+          <div className="chart-title">{en ? "Monthly activity (last 6 months)" : "Activité mensuelle (6 derniers mois)"}</div>
+          {noData ? <EmptyChart lang={lang} /> : (
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={stats.monthly}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="m" />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Legend />
+                <Bar dataKey="created" name={en ? "Created" : "Créés"} fill={COLORS.primaire} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="closed" name={en ? "Closed" : "Clôturés"} fill={COLORS.ok} radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </div>
 
         <div className="chart-card">
           <div className="chart-title">{t.distribution}</div>
-          <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={[{ name: t.type_preventif, total: preventif }, { name: t.type_correctif, total: correctif }, { name: t.type_urgent, total: urgent }]}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey="total" fill="#175582" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          {noData ? <EmptyChart lang={lang} /> : (
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={stats.byType.map(x => ({ name: typeLabel(x.type), total: x.total }))}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="name" interval={0} angle={-25} textAnchor="end" height={60} />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Bar dataKey="total" name={en ? "Work orders" : "OT"} fill="#175582" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+
+        <div className="chart-card">
+          <div className="chart-title">{en ? "Work orders by workflow stage" : "OT par étape du workflow"}</div>
+          {noData ? <EmptyChart lang={lang} /> : (
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={stats.byStage.map(x => ({ name: stageLabel(x.stage), total: x.total }))}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="name" interval={0} angle={-25} textAnchor="end" height={60} />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Bar dataKey="total" name={en ? "Work orders" : "OT"} fill={COLORS.accent} radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+
+        <div className="chart-card">
+          <div className="chart-title">{en ? "Failures by machine (Pareto)" : "Pannes par équipement (Pareto)"}</div>
+          {stats.pareto.length === 0 ? <EmptyChart lang={lang} /> : (
+            <ResponsiveContainer width="100%" height={240}>
+              <ComposedChart data={stats.pareto}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="label" />
+                <YAxis yAxisId="left" allowDecimals={false} />
+                <YAxis yAxisId="right" orientation="right" domain={[0, 100]} />
+                <Tooltip />
+                <Bar yAxisId="left" dataKey="count" name={en ? "Failures" : "Pannes"} fill={COLORS.accent} radius={[4, 4, 0, 0]} />
+                <Line yAxisId="right" type="monotone" dataKey="cumPct" name="% cumulé" stroke={COLORS.danger} strokeWidth={2.5} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          )}
         </div>
 
         <div className="chart-card" style={{ gridColumn: "1/-1" }}>
-          <div className="chart-title">{t.pareto}</div>
-          <ResponsiveContainer width="100%" height={250}>
-            <ComposedChart data={paretoCum}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="cause" />
-              <YAxis yAxisId="left" />
-              <YAxis yAxisId="right" orientation="right" domain={[0, 100]} />
-              <Tooltip />
-              <Bar yAxisId="left" dataKey="count" fill={COLORS.accent} radius={[4, 4, 0, 0]} />
-              <Line yAxisId="right" type="monotone" dataKey="cumPct" stroke={COLORS.danger} strokeWidth={2.5} />
-            </ComposedChart>
-          </ResponsiveContainer>
+          <div className="chart-title">{en ? "Main root causes (from 5-Whys reports)" : "Principales causes racines (rapports 5 Pourquoi)"}</div>
+          {stats.causes.length === 0 ? (
+            <div style={{ color: "#93A2AF", fontSize: 12.5, padding: "10px 2px" }}>
+              {en ? "No root cause recorded yet — they appear once corrective jobs are closed with a report." : "Aucune cause enregistrée pour l'instant — elles apparaissent quand des OT correctifs sont clôturés avec leur rapport."}
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+              {stats.causes.map(c => (
+                <div key={c.cause} style={{ display: "flex", justifyContent: "space-between", gap: 10, background: "#F8FBFC", padding: "8px 12px", borderRadius: 8, fontSize: 13 }}>
+                  <span>{c.cause}</span><b style={{ color: COLORS.primaire }}>{c.count}</b>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -3003,10 +3190,11 @@ function DashboardModule({ ots, lang = "fr" }) {
 }
 
 function KPI({ icon, label, value, unit }) {
+  const empty = value === null || value === undefined;
   return (
     <div className="kpi-card">
       <div className="kpi-icon"><Icon name={icon} size={18} /></div>
-      <div><div className="kpi-val">{value}<span style={{ fontSize:13, color:"#93A2AF" }}>{unit}</span></div><div style={{ fontSize:11.5, color:"#5B6B7A" }}>{label}</div></div>
+      <div><div className="kpi-val">{empty ? "—" : value}{!empty && unit && <span style={{ fontSize:13, color:"#93A2AF" }}>{unit}</span>}</div><div style={{ fontSize:11.5, color:"#5B6B7A" }}>{label}</div></div>
     </div>
   );
 }
@@ -3162,7 +3350,7 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
         <button className="btn secondary" onClick={() => setShowScanner(true)}>
           <Icon name="camera" size={14} /> {t.scanQr}
         </button>
-        <button className="btn primary" onClick={()=>setForm({ tag:"", name:"", subdept:"electrique", zoneId:"z100", criticality:"moyen", status:"en_service", manufacturer:"Siemens", serial:"SN-" + Math.floor(Math.random()*100000) })}>
+        <button className="btn primary" onClick={()=>setForm({ tag:"", name:"", subdept:"electrique", zoneId:"z100", criticality:"moyen", status:"en_service", manufacturer:"", serial:"" })}>
           <Icon name="plus" size={14} /> Nouvel équipement
         </button>
       </div>
@@ -3317,6 +3505,7 @@ function ForcePasswordScreen({ user, lang = "fr", onDone, onCancel }) {
           <button type="button" className="auth-submit" onClick={onCancel} style={{ background: "transparent", color: "#5B6B7A", border: "1px solid #D3DBE1", marginTop: 8 }}>
             {en ? "Sign out" : "Se déconnecter"}
           </button>
+          <div className="credit-line">Developed by Merdi Kadima</div>
         </form>
       </div>
     </div>
@@ -3500,9 +3689,9 @@ function App() {
       case "hist":    return <HistoryModule equipments={equipments} ots={ots} lang={lang} />;
       case "reco":    return <RecommendationsModule ots={ots} lang={lang} onPlanOtFromReco={planOtFromReco} />;
       case "map":     return <MapModule equipments={equipments} ots={ots} onSelectEquip={handleMapSelectEquip} lang={lang} />;
-      case "dash":    return <DashboardModule ots={ots} lang={lang} />;
+      case "dash":    return <DashboardModule ots={ots} equipments={equipments} parts={parts} lang={lang} />;
       case "account": return <AccountModule user={user} lang={lang} showToast={showToast} onPasswordChanged={() => { Api.logout().finally(() => { setUser(null); setNotice(lang === "en" ? "Password updated. Please sign in again." : "Mot de passe mis à jour. Reconnectez-vous."); }); }} />;
-      default:        return <DashboardModule ots={ots} lang={lang} />;
+      default:        return <DashboardModule ots={ots} equipments={equipments} parts={parts} lang={lang} />;
     }
   }
 
@@ -3623,6 +3812,10 @@ function App() {
       </nav>
 
       <div>{renderActive()}</div>
+
+      <footer className="app-credit no-print">
+        GMAO CIMKO · Developed by <b>Merdi Kadima</b>
+      </footer>
     </div>
   );
 }
