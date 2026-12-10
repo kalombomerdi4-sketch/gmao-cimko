@@ -127,7 +127,8 @@ const Icon = ({ name, size = 15, strokeWidth = 2, ...rest }) => {
   useEffect(() => {
     if (ref.current && window.lucide) {
       ref.current.innerHTML = "";
-      const svg = window.lucide.createElement(window.lucide[name] || window.lucide.icons?.[name]);
+      const iconDef = window.lucide[name] || window.lucide.icons?.[name];
+      const svg = iconDef ? window.lucide.createElement(iconDef) : null;
       if (svg) {
         svg.setAttribute("width", size);
         svg.setAttribute("height", size);
@@ -424,7 +425,7 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
 .auth-motto { font-size: 11px; color: #175582; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 4px; }
 .auth-error { display: flex; align-items: center; gap: 8px; background: #FBE9E7; color: #C0392B; font-size: 12.5px; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 500; }
 .auth-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #5B6B7A; font-weight: 600; margin-bottom: 14px; }
-.auth-field input { border: 1px solid #D3DBE1; background: #F8FBFC; border-radius: 8px; padding: 11px 13px; font-size: 13.5px; outline: none; }
+.auth-field input { width: 100%; border: 1px solid #D3DBE1; background: #F8FBFC; border-radius: 8px; padding: 11px 13px; font-size: 13.5px; outline: none; }
 .auth-submit { width: 100%; background: #175582; color: white; border: none; border-radius: 9px; padding: 12px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 4px; }
 .auth-submit:hover { background: #0E3A5C; }
 .auth-note { font-size: 11px; color: #93A2AF; text-align: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid #EEF2F4; line-height: 1.5; }
@@ -553,6 +554,67 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
   .no-print { display: none !important; }
   .pdf-page-break { page-break-after: always; }
 }
+
+/* ===== Adaptation téléphone / tablette / application installée ===== */
+.nav-links { display: contents; }
+.nav-burger { display: none; }
+.nav { padding-top: max(8px, env(safe-area-inset-top)); }
+body { overscroll-behavior-y: contain; -webkit-text-size-adjust: 100%; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.sync-bar > div:first-child { min-width: 0; flex: 1; }
+.sync-bar > div:first-child span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .nav { padding: 8px 10px; gap: 8px; }
+  .nav-burger { display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.14); color: white; border: none; border-radius: 8px; padding: 7px 9px; cursor: pointer; margin-left: auto; }
+  .nav-links { display: none; order: 20; width: 100%; flex-direction: column; gap: 4px; padding-top: 8px; margin-top: 2px; border-top: 1px solid rgba(255,255,255,0.15); }
+  .nav-links.open { display: flex; }
+  .nav-links .nav-btn { width: 100%; padding: 12px 14px; font-size: 14px; justify-content: flex-start; }
+  .nav-user { margin-left: 0; gap: 6px; }
+  .nav-user-info { display: none; }
+  .module { padding: 12px; }
+  .module-header { padding: 14px; border-radius: 12px; }
+  .module-stats { gap: 14px; flex-wrap: wrap; }
+  .module-stats .stat { align-items: flex-start; }
+  .toolbar { gap: 8px; }
+  .toolbar .search { min-width: 100%; }
+  .filter-pills { width: 100%; }
+  .table-wrap table { min-width: 680px; }
+  .table-wrap th, .table-wrap td { white-space: nowrap; }
+  .table-wrap td:nth-child(2) { white-space: normal; min-width: 170px; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .kpi-card { padding: 12px; }
+  .chart-card { padding: 12px; }
+  .overlay { padding: 8px; }
+  .modal, .drawer { max-width: 100%; max-height: 94vh; border-radius: 14px; }
+  .modal { padding: 16px; }
+  .drawer-head { padding: 14px 14px 10px; }
+  .drawer-body { padding: 12px 14px; }
+  .field-row { flex-wrap: wrap; }
+  .field-row .field { min-width: 140px; }
+  .field input, .field select, .field textarea, .auth-field input, .toolbar .search input { font-size: 16px; }
+  .calendar-cell { min-height: 54px; padding: 3px; }
+  .calendar-head div { padding: 6px 2px; font-size: 10px; }
+  .cal-chip { font-size: 9px; padding: 2px 3px; }
+  .flow-box { width: calc(50% - 6px); }
+  .reco-grid, .card-list { grid-template-columns: 1fr; }
+  .notif-panel { position: fixed !important; left: 8px !important; right: 8px !important; top: 58px !important; width: auto !important; }
+  .sync-bar { padding: 5px 10px; font-size: 11px; }
+}
+@media (max-width: 520px) {
+  .nav-brand-title { display: none; }
+  .nav-lang button { padding: 4px 6px; }
+  .auth-bg { padding: 12px; align-items: flex-start; }
+  .auth-card { padding: 24px 18px; margin-top: 24px; }
+  .module-title-block .title { font-size: 15px; }
+  .btn { padding: 10px 12px; }
+}
+@media screen and (max-width: 720px) {
+  #root div[style*="grid-template-columns: 1fr 1fr"]:not(#cimko-pdf-print-area *),
+  #root div[style*="grid-template-columns: 260px 1fr"]:not(#cimko-pdf-print-area *),
+  #root div[style*="grid-template-columns: 1.3fr 1fr"]:not(#cimko-pdf-print-area *) { grid-template-columns: 1fr !important; }
+}
+@media screen { #cimko-pdf-print-area { overflow-x: auto; } }
 `;
 
 const ROLE_META = {
@@ -1256,7 +1318,7 @@ function OrgChartModal({ users, onClose }) {
 // =====================================================================
 // 1) Authentification
 // =====================================================================
-function AuthScreen({ onLogin, lang = "fr" }) {
+function AuthScreen({ onLogin, lang = "fr", notice = "" }) {
   const t = I18N[lang] || I18N.fr;
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -1289,21 +1351,22 @@ function AuthScreen({ onLogin, lang = "fr" }) {
           <div className="auth-motto">« {t.motto} »</div>
         </div>
 
+        {notice && !err && <div className="auth-error" style={{ background: "#E4F5EC", color: "#1E8E5A" }}><Icon name="check-circle" size={14} /> {notice}</div>}
         {err && <div className="auth-error"><Icon name="alert-triangle" size={14} /> {err}</div>}
         <form onSubmit={submitLogin}>
           <div className="auth-field"><span>{t.badgeOrEmail}</span>
-            <input value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder="EL-0142 / k.mbuyi@cimko.cd" required />
+            <input value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder={lang === "en" ? "Badge number / email" : "Matricule / e-mail"} autoComplete="username" required />
           </div>
           <div className="auth-field"><span>{t.password}</span>
             <div style={{ position: "relative" }}>
-              <input type={showPwd ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required style={{ paddingRight: 38 }} />
+              <input type={showPwd ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required style={{ paddingRight: 38 }} />
               <button type="button" onClick={() => setShowPwd(v => !v)} style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", border: "none", background: "transparent", cursor: "pointer", color: "#93A2AF" }}>
                 <Icon name={showPwd ? "eye-off" : "eye"} size={15} />
               </button>
             </div>
           </div>
           <button className="auth-submit" disabled={loading}><Icon name="lock" size={14} /> &nbsp;{loading ? t.signingIn : t.signin}</button>
-          <div className="auth-note">{t.demoAccount} : <b>k.mbuyi@cimko.cd</b> / <b>Cimko@2026</b></div>
+          <div className="auth-note">{lang === "en" ? "Access reserved for CIMKO staff. Forgot your password? Contact your administrator." : "Accès réservé au personnel CIMKO. Mot de passe oublié ? Contactez votre administrateur."}</div>
         </form>
       </div>
     </div>
@@ -1542,6 +1605,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
   // Workflow en 7 étapes
   const STAGES_SEQUENCE = ["demande", "validation", "planification", "assignation", "execution", "controle", "cloture"];
   function getNextStage(s) {
+    if (s === "attente_pieces") return "execution";
     const idx = STAGES_SEQUENCE.indexOf(s);
     if (idx >= 0 && idx < STAGES_SEQUENCE.length - 1) return STAGES_SEQUENCE[idx + 1];
     return s;
@@ -1549,7 +1613,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
 
   async function updateStatus(ot, targetStatus, extraPayload = {}) {
     try {
-      const updated = await Api.put("/api/ots/" + ot.id, { ...ot, ...extraPayload, status: targetStatus });
+      const updated = await Api.put("/api/ots/" + ot.id, { ...extraPayload, status: targetStatus });
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
       showToast("Statut mis à jour : " + (t["st_" + targetStatus] || targetStatus));
@@ -1559,12 +1623,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
 
   async function reopenWorkOrder(ot) {
     try {
-      const updated = await Api.put("/api/ots/" + ot.id, {
-        ...ot,
-        status: "execution",
-        reopenedAt: new Date().toISOString(),
-        history: [...(ot.history || []), { at: new Date().toISOString(), action: "Réouverture de l'OT pour récidive" }]
-      });
+      const updated = await Api.put("/api/ots/" + ot.id, { status: "execution" });
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
       showToast("OT rouvert avec succès pour intervention !");
@@ -1574,7 +1633,9 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
 
   async function saveRca(ot, rcaData) {
     try {
-      const updated = await Api.put("/api/ots/" + ot.id, { ...ot, rca: rcaData, status: "controle" });
+      const payload = { rca: rcaData };
+      if (ot.status === "execution") payload.status = "controle";
+      const updated = await Api.put("/api/ots/" + ot.id, payload);
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
       showToast("Analyse 5 Pourquoi & Rapport enregistrés !");
@@ -1594,7 +1655,8 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
         type: "sortie",
         qty: amount,
         reason: `OT ${ot.number} - ${ot.equipmentName}`,
-        ot_number: ot.number
+        ot_number: ot.number,
+        otNumber: ot.number
       });
 
       // 2. Décompte financier et rattachement à l'OT
@@ -1607,7 +1669,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
         totalPrice: itemCost
       }];
 
-      const updatedOt = await Api.put("/api/ots/" + ot.id, { ...ot, partsUsed: newPartsUsed });
+      const updatedOt = await Api.put("/api/ots/" + ot.id, { partsUsed: newPartsUsed });
 
       // 3. Mise à jour synchrone de l'interface
       setParts(safeParts.map(p => p.id === partId ? { ...p, qty: Math.max(0, p.qty - amount) } : p));
@@ -1757,6 +1819,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
           users={toArr(users)} 
           parts={safeParts} 
           lang={lang} 
+          showToast={showToast}
           onConsumePart={consumePart} 
           onClose={()=>setDetail(null)} 
           onAdvanceDirect={() => updateStatus(detail, getNextStage(detail.status))}
@@ -1765,21 +1828,24 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
           onSignAndClose={(signData, supervisorSign) => updateStatus(detail, "cloture", { signature_tech: signData, signature_supervisor: supervisorSign, closedAt: new Date().toISOString() })}
           onSaveRca={rcaData => saveRca(detail, rcaData)}
           onUpdateDuration={async (minutes) => {
-            const updated = await Api.put("/api/ots/" + detail.id, { ...detail, durationMinutes: minutes });
-            setOts(safeOts.map(o => o.id === detail.id ? updated : o));
-            setDetail(updated);
+            try {
+              const updated = await Api.put("/api/ots/" + detail.id, { durationMinutes: minutes });
+              setOts(safeOts.map(o => o.id === detail.id ? updated : o));
+              setDetail(updated);
+            } catch (e) { showToast("Durée non enregistrée : " + e.message, "error"); }
           }}
           onToggleTask={async (taskIdx) => {
-            const newTasks = [...(detail.tasks || [])];
-            if (typeof newTasks[taskIdx] === "object") {
-              newTasks[taskIdx].checked = !newTasks[taskIdx].checked;
-            } else {
-              newTasks[taskIdx] = { label: newTasks[taskIdx], checked: true };
-            }
-            const updated = await Api.put("/api/ots/" + detail.id, { ...detail, tasks: newTasks });
-            setOts(safeOts.map(o => o.id === detail.id ? updated : o));
-            setDetail(updated);
-            triggerRefresh();
+            const newTasks = (detail.tasks || []).map((task, i) => {
+              if (i !== taskIdx) return task;
+              if (task && typeof task === "object") return { ...task, checked: !task.checked };
+              return { phase: "pendant", label: task, checked: true };
+            });
+            try {
+              const updated = await Api.put("/api/ots/" + detail.id, { tasks: newTasks });
+              setOts(safeOts.map(o => o.id === detail.id ? updated : o));
+              setDetail(updated);
+              triggerRefresh();
+            } catch (e) { showToast("Erreur : " + e.message, "error"); }
           }}
         />
       )}
@@ -1818,10 +1884,8 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
   function submit(ev) {
     if (ev) ev.preventDefault();
     if (!selectedTag || !f.equipmentName) return alert("Sélectionnez un équipement.");
-    const technicians = safeUsers.filter(u => u?.role === "technicien" && u?.actif);
-    const tech = techF || technicians[0]?.id;
-    const sup = supF || "Kabongo Muya";
-    onCreate({ ...f, technicianId: tech, superviseur: sup, dueDate: dueDateF });
+    const sup = supF || safeUsers.find(u => u?.role === "superviseur" && u?.actif && (!f.dept || u.dept === f.dept))?.nom || "";
+    onCreate({ ...f, technicianId: techF || null, superviseur: sup, dueDate: dueDateF });
   }
 
   return (
@@ -1869,7 +1933,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
         <div className="field">
           <span>{t.assignedTech}</span>
           <select value={techF} onChange={e=>setTechF(e.target.value)}>
-            <option value="">Auto (Premier technicien disponible)</option>
+            <option value="">Non assigné (à attribuer plus tard)</option>
             {safeUsers.filter(u=>u?.role==="technicien" && u?.actif).map(u => <option key={u.id} value={u.id}>{u.nom} ({u.matricule})</option>)}
           </select>
         </div>
@@ -1881,7 +1945,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
 // =====================================================================
 // TIROIR OT ENRICHI : 7 ÉTAPES, TIMER, CALCUL COÛTS, 5 POURQUOI & DOUBLE SIGNATURE
 // =====================================================================
-function OTDrawer({ ot, users, parts, lang = "fr", onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onUpdateDuration, onToggleTask }) {
+function OTDrawer({ ot, users, parts, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onUpdateDuration, onToggleTask }) {
   const t = I18N[lang] || I18N.fr;
   
   // États 5 Pourquoi (RCA)
@@ -2182,8 +2246,9 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
     try {
       const o = await Api.post("/api/ots", {
         ...data, type: "preventif", status: "planification", priority: "normale",
-        dept: "electrique", zoneCode: data.zoneCode || "100",
-        createdOn: data.date, tasks: [], partsUsed: [], rca: null
+        description: data.description || `Maintenance préventive ${data.tag || ""}`.trim(),
+        zoneCode: data.zoneCode || "100",
+        createdOn: data.date, dueDate: data.date, tasks: [], partsUsed: [], rca: null
       });
       Api.post("/api/plan", {
         otId: o.id, date: data.date, zoneCode: data.zoneCode || "100",
@@ -2949,7 +3014,7 @@ function KPI({ icon, label, value, unit }) {
 // =====================================================================
 // 12) Sécurité & Profil avec Photo de Profil
 // =====================================================================
-function AccountModule({ user, lang = "fr", showToast }) {
+function AccountModule({ user, lang = "fr", showToast, onPasswordChanged }) {
   const t = I18N[lang] || I18N.fr;
   const [currentPassword, setCurrent] = useState("");
   const [newPassword, setNew] = useState("");
@@ -2962,11 +3027,22 @@ function AccountModule({ user, lang = "fr", showToast }) {
     if (file) {
       const reader = new FileReader();
       reader.onload = (ev) => {
-        const base64 = ev.target.result;
-        setAvatar(base64);
-        localStorage.setItem("cimko_avatar_" + user?.id, base64);
-        Api.put("/api/users/" + user.id, { ...user, avatar: base64 }).catch(() => {});
-        showToast("Photo de profil mise à jour !");
+        const img = new Image();
+        img.onload = () => {
+          // Réduction à 256 px max : évite de saturer le stockage du téléphone et le serveur
+          const ratio = Math.min(1, 256 / Math.max(img.width, img.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * ratio));
+          canvas.height = Math.max(1, Math.round(img.height * ratio));
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          const base64 = canvas.toDataURL("image/jpeg", 0.85);
+          setAvatar(base64);
+          try { localStorage.setItem("cimko_avatar_" + user?.id, base64); } catch (_) {}
+          Api.put("/api/users/" + user.id, { ...user, avatar: base64 }).catch(() => {});
+          showToast("Photo de profil mise à jour !");
+        };
+        img.onerror = () => showToast("Image illisible.", "error");
+        img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
     }
@@ -2979,7 +3055,8 @@ function AccountModule({ user, lang = "fr", showToast }) {
     try {
       await Api.post("/api/auth/change-password", { currentPassword, oldPassword: currentPassword, newPassword });
       setCurrent(""); setNew(""); setConfirm("");
-      showToast("Mot de passe mis à jour !");
+      showToast("Mot de passe mis à jour ! Reconnectez-vous.");
+      if (onPasswordChanged) onPasswordChanged();
     } catch (ex) { showToast(ex.message, "error"); }
     finally { setBusy(false); }
   }
@@ -3191,10 +3268,77 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
 }
 
 // =====================================================================
+// Changement de mot de passe obligatoire à la première connexion
+// =====================================================================
+function ForcePasswordScreen({ user, lang = "fr", onDone, onCancel }) {
+  const en = lang === "en";
+  const [currentPassword, setCurrent] = useState("");
+  const [newPassword, setNew] = useState("");
+  const [confirmPwd, setConfirm] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault(); setErr("");
+    if (newPassword !== confirmPwd) return setErr(en ? "Passwords do not match." : "Les mots de passe ne correspondent pas.");
+    setBusy(true);
+    try {
+      await Api.post("/api/auth/change-password", { currentPassword, newPassword });
+      onDone(en ? "Password updated. Please sign in with your new password." : "Mot de passe mis à jour. Connectez-vous avec votre nouveau mot de passe.");
+    } catch (ex) { setErr(ex.message); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="auth-bg">
+      <div className="auth-card">
+        <div className="auth-head">
+          <img src="/assets/logo.png" alt="CIMKO" className="auth-logo-img" />
+          <div className="auth-title">{en ? "Choose your new password" : "Choisissez votre nouveau mot de passe"}</div>
+          <div className="auth-sub">{user?.nom} ({user?.matricule})</div>
+        </div>
+        <div className="auth-note" style={{ borderTop: "none", marginTop: 0, paddingTop: 0, marginBottom: 12, textAlign: "left" }}>
+          {en
+            ? "For your security, you must replace the temporary password before using the application (10 characters minimum)."
+            : "Pour votre sécurité, vous devez remplacer le mot de passe temporaire avant d'utiliser l'application (10 caractères minimum)."}
+        </div>
+        {err && <div className="auth-error"><Icon name="alert-triangle" size={14} /> {err}</div>}
+        <form onSubmit={submit}>
+          <div className="auth-field"><span>{en ? "Temporary password" : "Mot de passe temporaire"}</span>
+            <input type="password" value={currentPassword} onChange={e => setCurrent(e.target.value)} autoComplete="current-password" required />
+          </div>
+          <div className="auth-field"><span>{en ? "New password" : "Nouveau mot de passe"}</span>
+            <input type="password" value={newPassword} onChange={e => setNew(e.target.value)} autoComplete="new-password" required minLength={10} />
+          </div>
+          <div className="auth-field"><span>{en ? "Confirm new password" : "Confirmer le nouveau mot de passe"}</span>
+            <input type="password" value={confirmPwd} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" required minLength={10} />
+          </div>
+          <button className="auth-submit" disabled={busy}>{busy ? "…" : (en ? "Save and continue" : "Enregistrer et continuer")}</button>
+          <button type="button" className="auth-submit" onClick={onCancel} style={{ background: "transparent", color: "#5B6B7A", border: "1px solid #D3DBE1", marginTop: 8 }}>
+            {en ? "Sign out" : "Se déconnecter"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// =====================================================================
 // Racine App (Lancement de l'application & Navigation principale)
 // =====================================================================
 function App() {
-  const [lang, setLang] = useState("fr");
+  // Langue : choix mémorisé, sinon langue du téléphone / ordinateur (français par défaut)
+  const [lang, setLangState] = useState(() => {
+    try {
+      const saved = localStorage.getItem("cimko_lang");
+      if (saved === "fr" || saved === "en") return saved;
+    } catch (_) {}
+    return String(navigator.language || "fr").toLowerCase().startsWith("en") ? "en" : "fr";
+  });
+  const setLang = (l) => { setLangState(l); try { localStorage.setItem("cimko_lang", l); } catch (_) {} };
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [installEvt, setInstallEvt] = useState(null);
   const [user, setUser] = useState(null);
   const [booted, setBooted] = useState(false);
   const [tab, setTab] = useState("dash");
@@ -3211,6 +3355,26 @@ function App() {
 
   const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 3000); };
   const t = I18N[lang] || I18N.fr;
+
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => { e.preventDefault(); setInstallEvt(e); };
+    const onInstalled = () => setInstallEvt(null);
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  async function installApp() {
+    if (!installEvt) return;
+    installEvt.prompt();
+    try { await installEvt.userChoice; } catch (_) {}
+    setInstallEvt(null);
+  }
 
   useEffect(() => {
     const handleOnline = () => { setIsOnline(true); showToast("Réseau rétabli — Synchronisation active", "ok"); };
@@ -3259,13 +3423,28 @@ function App() {
   if (!user) return (
     <>
       <style>{globalCSS}</style>
-      <AuthScreen lang={lang} onLogin={u => {
+      <AuthScreen lang={lang} notice={notice} onLogin={u => {
         const mods = u.allowedModules || [];
+        setNotice("");
         setUser(u);
         setTab(mods.includes("dash") ? "dash" : (mods[0] || "dash"));
       }} />
     </>
   );
+
+  if (user.mustChangePassword) {
+    return (
+      <>
+        <style>{globalCSS}</style>
+        <ForcePasswordScreen
+          user={user}
+          lang={lang}
+          onDone={(msg) => { Api.logout().finally(() => { setUser(null); setNotice(msg); }); }}
+          onCancel={() => { Api.logout().finally(() => setUser(null)); }}
+        />
+      </>
+    );
+  }
 
   const allowed = user.allowedModules || ["dash", "ot", "equip", "hist", "map"];
 
@@ -3322,7 +3501,7 @@ function App() {
       case "reco":    return <RecommendationsModule ots={ots} lang={lang} onPlanOtFromReco={planOtFromReco} />;
       case "map":     return <MapModule equipments={equipments} ots={ots} onSelectEquip={handleMapSelectEquip} lang={lang} />;
       case "dash":    return <DashboardModule ots={ots} lang={lang} />;
-      case "account": return <AccountModule user={user} lang={lang} showToast={showToast} />;
+      case "account": return <AccountModule user={user} lang={lang} showToast={showToast} onPasswordChanged={() => { Api.logout().finally(() => { setUser(null); setNotice(lang === "en" ? "Password updated. Please sign in again." : "Mot de passe mis à jour. Reconnectez-vous."); }); }} />;
       default:        return <DashboardModule ots={ots} lang={lang} />;
     }
   }
@@ -3357,15 +3536,27 @@ function App() {
           <span className="nav-brand-title">{t.appName}</span>
         </div>
 
-        {visibleNav.map(item => (
-          <button key={item.id} className={`nav-btn ${activeId === item.id ? "active" : ""}`} onClick={() => setTab(item.id)}>
-            <Icon name={item.icon} size={13} /> {item.label}
-          </button>
-        ))}
-
-        <button className={`nav-btn ${activeId === "account" ? "active" : ""}`} onClick={() => setTab("account")} title={t.security}>
-          <Icon name="shield-check" size={13} /> {t.security}
+        <button className="nav-burger" onClick={() => setMenuOpen(v => !v)} aria-label="Menu" aria-expanded={menuOpen}>
+          <Icon name={menuOpen ? "x" : "menu"} size={18} />
         </button>
+
+        <div className={"nav-links" + (menuOpen ? " open" : "")}>
+          {visibleNav.map(item => (
+            <button key={item.id} className={`nav-btn ${activeId === item.id ? "active" : ""}`} onClick={() => { setTab(item.id); setMenuOpen(false); }}>
+              <Icon name={item.icon} size={13} /> {item.label}
+            </button>
+          ))}
+
+          <button className={`nav-btn ${activeId === "account" ? "active" : ""}`} onClick={() => { setTab("account"); setMenuOpen(false); }} title={t.security}>
+            <Icon name="shield-check" size={13} /> {t.security}
+          </button>
+
+          {installEvt && (
+            <button className="nav-btn" onClick={installApp}>
+              <Icon name="download" size={13} /> {lang === "en" ? "Install app" : "Installer l'app"}
+            </button>
+          )}
+        </div>
 
         {/* Espace Notifications */}
         <div style={{ position: "relative" }}>
@@ -3384,7 +3575,7 @@ function App() {
           </button>
 
           {showNotifs && (
-            <div style={{ position: "absolute", right: 0, top: 40, width: 310, background: "white", borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,0.25)", zIndex: 500, padding: 14, color: COLORS.text }}>
+            <div className="notif-panel" style={{ position: "absolute", right: 0, top: 40, width: 310, background: "white", borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,0.25)", zIndex: 500, padding: 14, color: COLORS.text }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #EEF2F4", paddingBottom: 8, marginBottom: 8 }}>
                 <b>{t.notifications}</b>
                 <button
@@ -3434,6 +3625,11 @@ function App() {
       <div>{renderActive()}</div>
     </div>
   );
+}
+
+// Application installable (téléphone / ordinateur) : service worker
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 
 // POINT D'ENTRÉE REACT : DÉMARRE L'AFFICHAGE DANS LA PAGE
