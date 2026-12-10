@@ -14,13 +14,19 @@ const sha256 = (v) => crypto.createHash("sha256").update(String(v)).digest("hex"
 /* ----------------------------- Access JWT ----------------------------- */
 
 export function signAccess(user) {
+  // La version de session doit TOUJOURS être celle de la base : sinon, après un
+  // changement de mot de passe, tous les nouveaux jetons seraient refusés
+  // (« Session invalidée, reconnectez-vous »).
+  const ver =
+    user.tokenVersion ??
+    (db.prepare("SELECT token_version FROM users WHERE id=?").get(user.id)?.token_version || 0);
   return jwt.sign(
     {
       sub: user.id,
       role: user.role,
       dept: user.dept || null,
       nom: user.nom,
-      ver: user.tokenVersion ?? 0,
+      ver,
       mods: ROLE_MODULES[user.role] || [],
       perms: PERMISSION_MATRIX[user.role] || [],
     },
@@ -80,7 +86,7 @@ export function rotateRefresh(rawToken, { req } = {}) {
   db.prepare("UPDATE refresh_tokens SET revokedAt=?, replacedBy=? WHERE id=?").run(nowIso(), next.id, row.id);
 
   const user = shape.user(userRow);
-  return { user, accessToken: signAccess(user), refresh: next };
+  return { user, accessToken: signAccess({ ...user, tokenVersion: userRow.token_version || 0 }), refresh: next };
 }
 
 export function revokeFamilyByRaw(rawToken) {
