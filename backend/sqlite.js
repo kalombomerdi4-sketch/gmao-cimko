@@ -159,10 +159,14 @@ export function openDatabase(file) {
 
   const BetterSqlite = loadBetterSqlite();
   if (BetterSqlite) {
-    const db = new BetterSqlite(file);
-    db.kind = "better-sqlite3";
-    return db;
+    try {
+      const db = new BetterSqlite(file);
+      db.kind = "better-sqlite3";
+      return db;
+    } catch (e) {
+      console.warn("[sqlite] better-sqlite3 indisponible → bascule sur node:sqlite:", e.message);
+    }
   }
-  console.log("[sqlite] better-sqlite3 absent → bascule sur node:sqlite");
+  console.log("[sqlite] utilisation de node:sqlite");
   return new NodeSqliteAdapter(file);
 }

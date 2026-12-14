@@ -1,4 +1,4 @@
-# GMAO CIMKO — v2.0 (production)
+# GMAO CIMKO — v2.1
 
 Application de **Gestion de Maintenance Assistée par Ordinateur** pour la cimenterie CIMKO.
 Cette version transforme le prototype en application **réellement utilisable** : authentification
@@ -22,8 +22,8 @@ complète et modules métier complets.
 | Autorisation | filtrage de menus côté frontend uniquement | **contrôle serveur** sur chaque route (`requireModule`, `requirePerm`, `requireRoles`), périmètre département pour les managers |
 | Validation des entrées | aucune (mass-assignment possible) | liste blanche de champs, bornes de longueur, enums, dates ISO, échappement LIKE |
 | En-têtes HTTP | aucun | **helmet** (CSP, HSTS, nosniff, DENY frame) + `Permissions-Policy` + `Referrer-Policy` |
-| CORS | `origin: *` | **liste blanche** d'origines + `credentials` |
-| CSRF | — | jeton jamais en cookie lisible + **garde d'origine** sur toutes les méthodes mutantes |
+| CORS | `origin: *` | liste blanche `CORS_ORIGINS` appliquée à l'API ; les origines non configurées reçoivent une réponse 403 |
+| CSRF | — | cookie de refresh `SameSite=Strict`; les requêtes API avec une origine non configurée sont rejetées |
 | Rate limiting | — | global 300 req/min, écritures 90/min, connexion 20/15 min |
 | Journal d'audit | — | table `audit_log` : connexions, échecs, CRUD, mouvements de stock, clôtures d'OT |
 | Secrets | aucun | `.env` + `.env.example`, **refus de démarrer en production sans `JWT_SECRET`** |
@@ -39,10 +39,18 @@ complète et modules métier complets.
 - **Stock** : table de mouvements dédiée (`part_movements`), motif obligatoire, blocage si stock
   insuffisant, valorisation, alertes de seuil, endpoint `/api/parts/alerts`.
 - **Planning** : circuit **Brouillon → Approuvé → Attribué → Réalisé** avec permissions distinctes
-  (édition / approbation / attribution).
+  (édition / approbation / attribution). Les tâches sont liées à leur OT ; l'approbation et
+  l'attribution sont affichées dans le planning, et la clôture de l'OT clôture la tâche associée.
+- **Rapports d'intervention** : le technicien complète l'analyse et les signatures dans l'OT ;
+  les données, les signatures et jusqu'à deux photos compressées sont conservées sur l'OT.
+  Les utilisateurs dotés du droit `reports_view` consultent le même rapport depuis le registre
+  Rapports et peuvent l'imprimer ou l'enregistrer en PDF depuis le navigateur.
+- **Synchronisation** : après une modification, le registre et les rapports lisent le même OT
+  persisté. Les autres sessions se synchronisent au retour sur la fenêtre et toutes les 30 secondes.
 - **Notifications** : centre de notifications persistant (affectation d'OT, OT urgent, clôture,
   stock bas), compteur de non-lues, marquage lu.
-- **Analytique calculée serveur** (`/api/stats/*`) : MTTR, MTBF, disponibilité, taux de préventif,
+- **Analytique calculée serveur** (`/api/stats/*`) : MTTR, MTBF, taux du parc actuellement en service,
+  taux de préventif,
   Pareto des causes, répartition par zone/département, charge par technicien, détection de pannes
   récurrentes, recommandations générées (préventifs en retard, récurrences, équipements critiques
   sans PM).
@@ -76,9 +84,15 @@ npm install
 npm start
 ```
 
+Le jeu d'exemples est désactivé par défaut. Configurez les variables `BOOTSTRAP_ADMIN_*` dans
+`.env` pour créer votre premier gestionnaire ; utilisez `SEED_DEMO=true` uniquement si vous
+souhaitez présenter les comptes et données de démonstration décrits ci-dessous.
 Ouvrir **http://localhost:3000**.
 
 ### Comptes de démonstration (mot de passe : `Cimko@2026`)
+
+Les données de démonstration sont **désactivées par défaut**. Pour créer volontairement les
+comptes et exemples ci-dessous, définissez `SEED_DEMO=true` avant le premier démarrage.
 
 | Matricule | Email | Rôle |
 |---|---|---|
@@ -125,8 +139,9 @@ ALLOW_SELF_REGISTER=false
    (premier démarrage uniquement, puis `false`).
 5. **Disks** → *Add Disk* : mount path `/data`, 1 Go. **Sans ce disque, la base SQLite est effacée
    à chaque redéploiement.**
-6. Deploy → l'application est servie sur `https://<votre-service>.onrender.com`
-   (le frontend et l'API sont sur la même origine, donc aucune configuration CORS supplémentaire).
+6. Deploy → l'application est servie sur `https://<votre-service>.onrender.com`. Le domaine public doit
+   figurer exactement dans `CORS_ORIGINS`; ajoutez chaque origine du frontend séparée par une virgule
+   si le frontend et l'API sont hébergés séparément. N'ajoutez pas de joker (`*`).
 
 ### Alternatives équivalentes
 
@@ -209,6 +224,21 @@ gmao-cimko-fullstack/
 ├── package.json
 └── README.md
 ```
+
+### Exécuter les tests de fumée
+
+Lancez l'application sur une base temporaire dédiée, puis fournissez au test les identifiants
+du compte gestionnaire de cette base :
+
+```bash
+SMOKE_ADMIN_EMAIL=admin-test@example.com \
+SMOKE_ADMIN_PASSWORD='<mot-de-passe-temporaire>' \
+BASE_URL=http://127.0.0.1:3000 \
+npm test
+```
+
+Le test crée un technicien, un équipement, une pièce, un prestataire et des OT. Ne le lancez pas
+sur une base ou un environnement de présentation contenant des données à conserver.
 
 ---
 

@@ -37,10 +37,10 @@ router.post("/", (req, res, next) => {
     const body = pick(req.body, ["tag", "name", "subdept", "zoneId", "criticality", "status", "manufacturer", "serial", "installDate", "location", "notes"]);
     const tag = str(body.tag, { name: "tag", max: 40 }).toUpperCase();
     const name = str(body.name, { name: "désignation", max: 160 });
-    const subdept = oneOf(body.subdept || "electrique", ["electrique", "mecanique"], "département");
-    const zone = str(body.zoneId || "100", { name: "zone", max: 12 }).replace(/^z/i, "");
-    const criticality = oneOf(body.criticality || "moyen", CRIT, "criticité");
-    const status = oneOf(body.status || "en_service", STATUS, "état");
+    const subdept = oneOf(body.subdept, ["electrique", "mecanique"], "département");
+    const zone = str(body.zoneId, { name: "zone", max: 12 }).replace(/^z/i, "");
+    const criticality = oneOf(body.criticality, CRIT, "criticité");
+    const status = oneOf(body.status, STATUS, "état");
     const install = body.installDate ? date(body.installDate, { name: "date d'installation" }) : null;
 
     const newId = "e_" + crypto.randomBytes(8).toString("hex");

@@ -70,8 +70,7 @@ app.use(
   cors({
     origin(origin, cb) {
       if (!origin) return cb(null, true);
-      if (config.corsOrigins.includes(origin)) return cb(null, true);
-      return cb(null, true);
+      return cb(null, config.corsOrigins.includes(origin));
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -79,6 +78,14 @@ app.use(
     maxAge: 600,
   })
 );
+
+app.use("/api", (req, res, next) => {
+  const origin = req.get("Origin");
+  if (origin && !config.corsOrigins.includes(origin)) {
+    return res.status(403).json({ error: "Origine non autorisée." });
+  }
+  next();
+});
 
 app.use(express.json({ limit: config.maxBody }));
 app.use(express.urlencoded({ extended: false, limit: config.maxBody }));

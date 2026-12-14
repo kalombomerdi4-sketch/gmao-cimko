@@ -127,6 +127,16 @@ function normSignature(value, name) {
   return v;
 }
 
+function normImages(value) {
+  return array(value, { max: 2, name: "photos du rapport" }).map((image) => {
+    const data = String(image || "");
+    if (!data.startsWith("data:image/") || data.length > 400_000) {
+      throw bad("Chaque photo doit être une image valide de 400 Ko maximum.");
+    }
+    return data;
+  });
+}
+
 /* ----------------------------- Règles de workflow ----------------------- */
 
 /**
@@ -284,6 +294,24 @@ router.post("/", (req, res, next) => {
   }
 });
 
+router.put("/:id/report-images", (req, res, next) => {
+  try {
+    const row = db.prepare("SELECT * FROM ots WHERE id=?").get(req.params.id);
+    if (!row) throw notFound("OT introuvable.");
+    assertDeptAccess(req.user, row);
+    const isManager = MANAGERS.includes(req.user.role);
+    const isAssignedTech = req.user.role === "technicien" && row.technicianId === req.user.id;
+    if (!isManager && !isAssignedTech) throw forbidden("Seul le technicien assigné ou un responsable peut joindre des photos.");
+    const images = normImages(req.body?.images);
+    db.prepare("UPDATE ots SET reportImages=?,updated_at=? WHERE id=?")
+      .run(JSON.stringify(images), nowIso(), row.id);
+    audit({ actor: req.user, action: "ot_report_images_updated", entity: "ot", entityId: row.id, detail: row.number, req });
+    res.json(shape.ot(db.prepare("SELECT * FROM ots WHERE id=?").get(row.id)));
+  } catch (e) {
+    next(e);
+  }
+});
+
 /* ------------------------------- Modification --------------------------- */
 
 router.put("/:id", (req, res, next) => {
@@ -412,6 +440,13 @@ router.put("/:id", (req, res, next) => {
       signatureTech, signatureSupervisor, closedAt, closedBy, reopenedAt, ts, row.id
     );
 
+    if (technicianId !== row.technicianId) {
+      db.prepare("UPDATE plan_tasks SET technicianId=? WHERE otId=?").run(technicianId, row.id);
+    }
+    if (closing) {
+      db.prepare("UPDATE plan_tasks SET status='realise' WHERE otId=? AND status='attribue'").run(row.id);
+    }
+
     if (status !== row.status) {
       if (status === "validation") {
         notifyDeptManagers(row.dept, { title: `OT ${row.number} à valider`, body: `${row.equipmentTag} — étape Validation`, level: "info", otId: row.id });
@@ -450,6 +485,9 @@ router.post("/:id/advance", (req, res, next) => {
     db.prepare("UPDATE ots SET status=?, history=?, closedAt=?, closedBy=?, updated_at=? WHERE id=?").run(
       target, JSON.stringify(history.slice(-200)), closing ? nowIso() : row.closedAt, closing ? req.user.nom : row.closedBy, nowIso(), row.id
     );
+    if (closing) {
+      db.prepare("UPDATE plan_tasks SET status='realise' WHERE otId=? AND status='attribue'").run(row.id);
+    }
     audit({ actor: req.user, action: "ot_advanced", entity: "ot", entityId: row.id, detail: `${row.number} → ${target}`, req });
     res.json(shape.ot(db.prepare("SELECT * FROM ots WHERE id=?").get(row.id)));
   } catch (e) {

@@ -32,9 +32,16 @@ router.post("/", (req, res, next) => {
     const type = oneOf(body.type || "preventif", TYPES, "type");
     const title = str(body.title, { name: "intitulé", max: 160 });
     const technicianId = body.technicianId ? clean(body.technicianId) : null;
+    const linkedOt = body.otId ? db.prepare("SELECT * FROM ots WHERE id=?").get(clean(body.otId)) : null;
+    if (body.otId && !linkedOt) throw bad("OT lié introuvable.");
+    if (linkedOt && req.user.role !== "gestionnaire" && linkedOt.dept !== req.user.dept) {
+      throw forbidden("OT hors de votre département.");
+    }
     if (technicianId) {
       const t = db.prepare("SELECT * FROM users WHERE id=? AND actif=1").get(technicianId);
-      if (!t) throw bad("Technicien invalide.");
+      if (!t || t.role !== "technicien") throw bad("Technicien invalide.");
+      const expectedDept = linkedOt?.dept || req.user.dept;
+      if (expectedDept && t.dept !== expectedDept) throw bad("Le technicien doit appartenir au département de l'OT.");
     }
     // Une tâche est créée directement « approuvée » seulement par un responsable habilité à signer le planning.
     const canApprove = hasPerm(req.user, "plan_sign") || req.user.role === "gestionnaire";
@@ -85,6 +92,13 @@ router.post("/:id/status", (req, res, next) => {
     }
     if (target === "attribue" && !hasPerm(req.user, "ot_assign") && req.user.role !== "gestionnaire") {
       throw forbidden("Attribution non autorisée pour votre rôle.");
+    }
+    if (target === "attribue" && !row.technicianId) {
+      throw bad("Attribuez un technicien avant d'engager cette tâche.");
+    }
+    if (target === "realise" && row.otId) {
+      const ot = db.prepare("SELECT status FROM ots WHERE id=?").get(row.otId);
+      if (ot?.status !== "cloture") throw bad("La tâche ne peut être réalisée qu'après la clôture de son OT.");
     }
     db.prepare("UPDATE plan_tasks SET status=? WHERE id=?").run(target, row.id);
     if (target === "attribue" && row.technicianId) {

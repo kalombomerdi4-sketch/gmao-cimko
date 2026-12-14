@@ -63,7 +63,7 @@ export const config = {
     .filter(Boolean),
 
   allowSelfRegister: bool(env.ALLOW_SELF_REGISTER, false),
-  seedDemo: bool(env.SEED_DEMO, true),
+  seedDemo: bool(env.SEED_DEMO, false),
   seedPassword: env.SEED_PASSWORD || "Cimko@2026",
   exposeResetToken: bool(env.EXPOSE_RESET_TOKEN, !isProd),
 
