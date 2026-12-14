@@ -249,6 +249,7 @@ ensureColumns("ots", {
   durationMinutes: "INTEGER NOT NULL DEFAULT 0",
   reopenedAt: "TEXT",
   rcaJson: "TEXT",
+  reportImages: "TEXT",
   loto: "INTEGER NOT NULL DEFAULT 0",
 });
 ensureColumns("parts", {
@@ -370,6 +371,7 @@ export const shape = {
       tasks: jsonArray(row.tasks),
       partsUsed: jsonArray(row.partsUsed),
       rca,
+      images: jsonArray(row.reportImages),
       comments: jsonArray(row.comments),
       history: jsonArray(row.history),
       durationMinutes: row.durationMinutes || 0,

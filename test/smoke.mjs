@@ -5,15 +5,23 @@
 import assert from "node:assert/strict";
 
 const BASE = process.env.BASE_URL || `http://127.0.0.1:${process.env.PORT || 3000}`;
-const PWD = process.env.SEED_PASSWORD || "Cimko@2026";
+const ADMIN_EMAIL = process.env.SMOKE_ADMIN_EMAIL;
+const PWD = process.env.SMOKE_ADMIN_PASSWORD;
+const ALLOWED_ORIGIN = (process.env.CORS_ORIGINS || "http://localhost:3000,http://127.0.0.1:3000")
+  .split(",")[0]
+  .trim();
+if (!ADMIN_EMAIL || !PWD) {
+  throw new Error("Définissez SMOKE_ADMIN_EMAIL et SMOKE_ADMIN_PASSWORD pour le compte isolé de test.");
+}
 let pass = 0;
 let fail = 0;
 
-async function call(path, { method = "GET", token, body, cookie } = {}) {
+async function call(path, { method = "GET", token, body, cookie, origin } = {}) {
   const headers = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   if (cookie) headers.Cookie = cookie;
+  if (origin) headers.Origin = origin;
   const res = await fetch(BASE + path, {
     method,
     headers,
@@ -22,7 +30,13 @@ async function call(path, { method = "GET", token, body, cookie } = {}) {
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch { /* non JSON */ }
-  return { status: res.status, body: json, raw: text, setCookie: res.headers.getSetCookie?.() || [] };
+  return {
+    status: res.status,
+    body: json,
+    raw: text,
+    setCookie: res.headers.getSetCookie?.() || [],
+    allowOrigin: res.headers.get("access-control-allow-origin"),
+  };
 }
 
 function check(name, fn) {
@@ -46,13 +60,22 @@ await check("GET /api/health répond 200", async () => {
   assert.equal(r.body.ok, true);
 });
 
+await check("CORS accepte une origine configurée et refuse une autre origine", async () => {
+  const allowed = await call("/api/health", { origin: ALLOWED_ORIGIN });
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.allowOrigin, ALLOWED_ORIGIN);
+
+  const denied = await call("/api/health", { origin: "https://untrusted.invalid" });
+  assert.equal(denied.status, 403);
+});
+
 await check("route protégée sans jeton → 401", async () => {
   const r = await call("/api/ots");
   assert.equal(r.status, 401);
 });
 
 await check("connexion valide renvoie un jeton et l'utilisateur", async () => {
-  const r = await call("/api/auth/login", { method: "POST", body: { identifier: "k.mbuyi@cimko.cd", password: PWD } });
+  const r = await call("/api/auth/login", { method: "POST", body: { identifier: ADMIN_EMAIL, password: PWD } });
   assert.equal(r.status, 200, r.raw);
   assert.ok(r.body.accessToken?.length > 50);
   assert.equal(r.body.user.role, "gestionnaire");
@@ -60,12 +83,12 @@ await check("connexion valide renvoie un jeton et l'utilisateur", async () => {
 });
 
 await check("mot de passe erroné → 401", async () => {
-  const r = await call("/api/auth/login", { method: "POST", body: { identifier: "k.mbuyi@cimko.cd", password: "faux-mot-de-passe" } });
+  const r = await call("/api/auth/login", { method: "POST", body: { identifier: ADMIN_EMAIL, password: "faux-mot-de-passe" } });
   assert.equal(r.status, 401);
 });
 
 await check("refresh par cookie httpOnly → nouveau jeton", async () => {
-  const login = await call("/api/auth/login", { method: "POST", body: { identifier: "k.mbuyi@cimko.cd", password: PWD } });
+  const login = await call("/api/auth/login", { method: "POST", body: { identifier: ADMIN_EMAIL, password: PWD } });
   const cookie = login.setCookie.find((c) => c.startsWith("gmao_rt="))?.split(";")[0];
   assert.ok(cookie, "cookie de refresh absent");
   const r = await call("/api/auth/refresh", { method: "POST", cookie });
@@ -73,18 +96,111 @@ await check("refresh par cookie httpOnly → nouveau jeton", async () => {
   assert.ok(r.body.accessToken?.length > 50);
 });
 
-const admin = await call("/api/auth/login", { method: "POST", body: { identifier: "k.mbuyi@cimko.cd", password: PWD } });
+const admin = await call("/api/auth/login", { method: "POST", body: { identifier: ADMIN_EMAIL, password: PWD } });
 const T = admin.body.accessToken;
 
+let createdEquipment;
+let createdPart;
+let technician;
+let technicianId;
+await check("création d'un compte, d'un équipement et d'un prestataire", async () => {
+  const user = await call("/api/users", {
+    method: "POST", token: T,
+    body: { nom: "Compte Test", matricule: `T-${Date.now()}`, email: `test-${Date.now()}@cimko.cd`, role: "technicien", dept: "electrique" },
+  });
+  assert.equal(user.status, 201, user.raw);
+  assert.ok(user.body.temporaryPassword);
+  const technicianLogin = await call("/api/auth/login", {
+    method: "POST",
+    body: { identifier: user.body.email, password: user.body.temporaryPassword },
+  });
+  assert.equal(technicianLogin.status, 200, technicianLogin.raw);
+  technician = technicianLogin.body.accessToken;
+  technicianId = technicianLogin.body.user.id;
+
+  const equipment = await call("/api/equipments", {
+    method: "POST", token: T,
+    body: { tag: `TEST.${Date.now()}`, name: "Équipement de test", subdept: "electrique", zoneId: "100", criticality: "moyen", status: "en_service" },
+  });
+  assert.equal(equipment.status, 201, equipment.raw);
+  createdEquipment = equipment.body;
+
+  const provider = await call("/api/providers", {
+    method: "POST", token: T,
+    body: { name: "Prestataire de test", specialty: "autre", contractStatus: "actif" },
+  });
+  assert.equal(provider.status, 201, provider.raw);
+
+  const part = await call("/api/parts", {
+    method: "POST", token: T,
+    body: { ref: `TEST-${Date.now()}`, name: "Pièce de test", category: "autre", zone: "100", qty: 3, threshold: 1 },
+  });
+  assert.equal(part.status, 201, part.raw);
+  createdPart = part.body;
+});
+
+await check("le rapport OT est partagé avec le registre et clôture le planning", async () => {
+  const created = await call("/api/ots", {
+    method: "POST", token: T,
+    body: { equipmentTag: createdEquipment.tag, type: "correctif", description: "Test synchronisation rapport", technicianId },
+  });
+  assert.equal(created.status, 201, created.raw);
+  const ot = created.body;
+
+  const plan = await call("/api/plan", {
+    method: "POST", token: T,
+    body: { otId: ot.id, date: new Date().toISOString().slice(0, 10), zoneCode: "100", type: "preventif", title: "Test workflow", technicianId },
+  });
+  assert.equal(plan.status, 201, plan.raw);
+  assert.equal(plan.body.status, "brouillon");
+  let approved = await call(`/api/plan/${plan.body.id}/status`, { method: "POST", token: T, body: { status: "approuve" } });
+  assert.equal(approved.status, 200, approved.raw);
+  const assigned = await call(`/api/plan/${plan.body.id}/status`, { method: "POST", token: T, body: { status: "attribue" } });
+  assert.equal(assigned.status, 200, assigned.raw);
+
+  for (const status of ["validation", "planification", "assignation", "execution", "controle"]) {
+    const r = await call(`/api/ots/${ot.id}`, { method: "PUT", token: T, body: { status } });
+    assert.equal(r.status, 200, `${status}: ${r.raw}`);
+  }
+  const closed = await call(`/api/ots/${ot.id}`, {
+    method: "PUT", token: T,
+    body: {
+      status: "cloture",
+      signature_supervisor: "data:image/png;base64,dGVzdA==",
+      rca: { symptom: "Symptôme test", why1: "cause test", cause: "cause test", remedy: "remède test" },
+    },
+  });
+  assert.equal(closed.status, 200, closed.raw);
+  assert.equal(closed.body.rca.cause, "cause test");
+
+  const imageSaved = await call(`/api/ots/${ot.id}/report-images`, {
+    method: "PUT", token: T,
+    body: { images: ["data:image/png;base64,dGVzdA=="] },
+  });
+  assert.equal(imageSaved.status, 200, imageSaved.raw);
+  assert.equal(imageSaved.body.images.length, 1);
+
+  const reports = await call("/api/stats/reports?days=365", { token: T });
+  assert.equal(reports.status, 200, reports.raw);
+  assert.ok(reports.body.ots.some(item => item.id === ot.id && item.rca?.cause === "cause test" && item.images.length === 1));
+
+  const plans = await call("/api/plan", { token: T });
+  assert.equal(plans.status, 200, plans.raw);
+  assert.equal(plans.body.find(item => item.id === plan.body.id)?.status, "realise");
+});
+
 await check("RBAC : technicien refusé sur /api/users", async () => {
-  const tech = await call("/api/auth/login", { method: "POST", body: { identifier: "b.ntambwe@cimko.cd", password: PWD } });
-  const r = await call("/api/users", { token: tech.body.accessToken });
+  const r = await call("/api/users", { token: technician });
+  assert.equal(r.status, 403);
+});
+
+await check("RBAC : technicien sans permission refusé sur les rapports", async () => {
+  const r = await call("/api/stats/reports", { token: technician });
   assert.equal(r.status, 403);
 });
 
 await check("RBAC : technicien autorisé sur /api/ots", async () => {
-  const tech = await call("/api/auth/login", { method: "POST", body: { identifier: "b.ntambwe@cimko.cd", password: PWD } });
-  const r = await call("/api/ots", { token: tech.body.accessToken });
+  const r = await call("/api/ots", { token: technician });
   assert.equal(r.status, 200);
   assert.ok(Array.isArray(r.body));
 });
@@ -92,17 +208,17 @@ await check("RBAC : technicien autorisé sur /api/ots", async () => {
 await check("création d'OT avec données valides", async () => {
   const r = await call("/api/ots", {
     method: "POST", token: T,
-    body: { equipmentTag: "111.AF060M01", type: "correctif", priority: "haute", description: "Test de fumée automatisé" },
+    body: { equipmentTag: createdEquipment.tag, type: "correctif", priority: "haute", description: "Test de fumée automatisé" },
   });
   assert.equal(r.status, 201, r.raw);
   assert.match(r.body.number, /^OT-EL-\d{4}-\d{4}$/);
-  assert.equal(r.body.status, "cree");
+  assert.equal(r.body.status, "demande");
 });
 
 await check("création d'OT refusée : type invalide", async () => {
   const r = await call("/api/ots", {
     method: "POST", token: T,
-    body: { equipmentTag: "111.AF060M01", type: "nimporte", description: "x" },
+    body: { equipmentTag: createdEquipment.tag, type: "nimporte", description: "x" },
   });
   assert.equal(r.status, 400);
 });
@@ -116,13 +232,13 @@ await check("création d'OT refusée : équipement inexistant", async () => {
 });
 
 await check("mouvement de stock : entrée acceptée", async () => {
-  const r = await call("/api/parts/p1/movement", { method: "POST", token: T, body: { type: "entree", qty: 3, reason: "Test" } });
+  const r = await call(`/api/parts/${createdPart.id}/movement`, { method: "POST", token: T, body: { type: "entree", qty: 3, reason: "Test" } });
   assert.equal(r.status, 200);
   assert.ok(r.body.qty > 0);
 });
 
 await check("mouvement de stock : sortie excessive refusée", async () => {
-  const r = await call("/api/parts/p1/movement", { method: "POST", token: T, body: { type: "sortie", qty: 999999, reason: "Test" } });
+  const r = await call(`/api/parts/${createdPart.id}/movement`, { method: "POST", token: T, body: { type: "sortie", qty: 999999, reason: "Test" } });
   assert.equal(r.status, 400);
 });
 
@@ -136,13 +252,12 @@ await check("endpoints analytiques disponibles", async () => {
 await check("journal d'audit réservé au gestionnaire", async () => {
   const ok = await call("/api/stats/audit", { token: T });
   assert.equal(ok.status, 200);
-  const tech = await call("/api/auth/login", { method: "POST", body: { identifier: "b.ntambwe@cimko.cd", password: PWD } });
-  const ko = await call("/api/stats/audit", { token: tech.body.accessToken });
+  const ko = await call("/api/stats/audit", { token: technician });
   assert.equal(ko.status, 403);
 });
 
 await check("déconnexion révoque la session", async () => {
-  const login = await call("/api/auth/login", { method: "POST", body: { identifier: "k.mbuyi@cimko.cd", password: PWD } });
+  const login = await call("/api/auth/login", { method: "POST", body: { identifier: ADMIN_EMAIL, password: PWD } });
   const cookie = login.setCookie.find((c) => c.startsWith("gmao_rt="))?.split(";")[0];
   await call("/api/auth/logout", { method: "POST", cookie });
   const r = await call("/api/auth/refresh", { method: "POST", cookie });

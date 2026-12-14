@@ -924,38 +924,55 @@ function QrScannerModal({ isOpen, onClose, onDetected, lang = "fr" }) {
 // =====================================================================
 // COMPOSANT : RAPPORT PDF OFFICIEL CIMKO (DYNAMIQUE, BILINGUE & VRAIS NOMS)
 // =====================================================================
-function PrintableCimkoReport({ report, users, onClose }) {
+function PrintableCimkoReport({ report, users, onClose, onSaved, canEditImages = false }) {
   const [reportLang, setReportLang] = useState("fr");
   const [images, setImages] = useState(report?.images || []);
 
   const safeUsers = toArr(users);
-  const dept = report?.dept || "electrique";
-
-  const techUser = safeUsers.find(u => u.id === report?.technicianId || u.nom === report?.technician) ||
-    safeUsers.find(u => u.role === "technicien" && (u.dept === dept || !u.dept)) ||
-    { nom: "Technicien Assigné", matricule: "EL-0201", role: "technicien" };
-
-  const supUser = safeUsers.find(u => u.role === "superviseur" && u.dept === dept) ||
-    { nom: "Kabongo Muya", matricule: "EL-0155", role: "superviseur" };
-
-  const deputyUser = safeUsers.find(u => u.role === "deputy" && u.dept === dept) ||
-    { nom: "Nsimba Kanku", matricule: "EL-0104", role: "deputy" };
-
-  const managerUser = safeUsers.find(u => u.role === "manager" && u.dept === dept) ||
-    safeUsers.find(u => u.role === "gestionnaire") ||
-    { nom: "Tshibangu Kabeya", matricule: "EL-0089", role: "manager" };
+  const techUser = safeUsers.find(u => u.id === report?.technicianId) ||
+    { nom: report?.technicianId ? "Utilisateur non disponible" : "Non attribué", matricule: "—", role: "technicien" };
+  const supervisor = safeUsers.find(u => u.nom === report?.superviseur) ||
+    { nom: report?.superviseur || "—", matricule: "—", role: "superviseur" };
+  const closer = safeUsers.find(u => u.nom === report?.closedBy) ||
+    { nom: report?.closedBy || "—", matricule: "—", role: "" };
+  const deputy = { nom: "—", matricule: "—", role: "deputy" };
 
   const techAvatar = techUser?.avatar || localStorage.getItem("cimko_avatar_" + techUser?.id) || "/assets/logo.png";
 
   const handleAddImage = (e) => {
     const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        setImages([...images, ev.target.result]);
+    if (!file) return;
+    if (!canEditImages) return alert("Seul le technicien assigné ou un responsable peut joindre des photos.");
+    if (images.length >= 2) return alert("Le rapport accepte au maximum deux photos.");
+    const reader = new FileReader();
+    reader.onerror = () => alert("Impossible de lire cette image.");
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onerror = () => alert("Le fichier sélectionné n'est pas une image lisible.");
+      img.onload = async () => {
+        const ratio = Math.min(1, 1200 / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * ratio));
+        canvas.height = Math.max(1, Math.round(img.height * ratio));
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        let quality = 0.75;
+        let imageData = canvas.toDataURL("image/jpeg", quality);
+        while (imageData.length > 400_000 && quality > 0.35) {
+          quality -= 0.1;
+          imageData = canvas.toDataURL("image/jpeg", quality);
+        }
+        if (imageData.length > 400_000) return alert("Cette photo reste trop volumineuse après compression.");
+        try {
+          const updated = await Api.put(`/api/ots/${report.id}/report-images`, { images: [...images, imageData] });
+          setImages(updated.images || [...images, imageData]);
+          if (onSaved) onSaved(updated);
+        } catch (error) {
+          alert("La photo n'a pas été enregistrée : " + error.message);
+        }
       };
-      reader.readAsDataURL(file);
-    }
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
   };
 
   const isFr = reportLang === "fr";
@@ -975,10 +992,12 @@ function PrintableCimkoReport({ report, users, onClose }) {
             <button className={reportLang === "en" ? "active" : ""} onClick={() => setReportLang("en")}>EN</button>
           </div>
         </div>
-        <label className="btn tiny primary" style={{ cursor: "pointer" }}>
-          <Icon name="camera" size={13} /> {isFr ? "Ajouter photo (afficheur, travaux…)" : "Attach Photo"}
-          <input type="file" accept="image/*" onChange={handleAddImage} style={{ display: "none" }} />
-        </label>
+        {canEditImages && images.length < 2 && (
+          <label className="btn tiny primary" style={{ cursor: "pointer" }}>
+            <Icon name="camera" size={13} /> {isFr ? "Joindre une photo au rapport" : "Attach a report photo"}
+            <input type="file" accept="image/*" onChange={handleAddImage} style={{ display: "none" }} />
+          </label>
+        )}
       </div>
 
       <div id="cimko-pdf-print-area" style={{ background: "white", padding: 24, border: "1px solid #000", fontFamily: "'Times New Roman', serif", color: "#000", lineHeight: 1.35 }}>
@@ -1033,9 +1052,9 @@ function PrintableCimkoReport({ report, users, onClose }) {
               <div style={{ fontWeight: "bold", borderBottom: "1px solid #999", paddingBottom: 3 }}>
                 {isFr ? "Vérifié par (Sup.)" : "Reviewed By"}
               </div>
-              <div style={{ marginTop: 8, fontWeight: "bold", fontSize: 11 }}>{supUser.nom}</div>
-              <div style={{ fontSize: 9.5, color: "#333" }}>{supUser.matricule}</div>
-              <div style={{ marginTop: 4 }}><b>Title :</b> {supUser.dept ? `${supUser.dept.toUpperCase()} SUPERVISOR` : "SUPERVISOR"}</div>
+              <div style={{ marginTop: 8, fontWeight: "bold", fontSize: 11 }}>{supervisor.nom}</div>
+              <div style={{ fontSize: 9.5, color: "#333" }}>{supervisor.matricule}</div>
+              <div style={{ marginTop: 4 }}><b>Title :</b> {isFr ? "Superviseur associé à l'OT" : "Supervisor recorded on work order"}</div>
               <div style={{ height: 36, marginTop: 4 }} />
               <div style={{ fontSize: 9.5 }}><b>Date :</b> —</div>
             </div>
@@ -1045,9 +1064,9 @@ function PrintableCimkoReport({ report, users, onClose }) {
               <div style={{ fontWeight: "bold", borderBottom: "1px solid #999", paddingBottom: 3 }}>
                 {isFr ? "Contrôlé par (D.M)" : "Reviewed By"}
               </div>
-              <div style={{ marginTop: 8, fontWeight: "bold", fontSize: 11 }}>{deputyUser.nom}</div>
-              <div style={{ fontSize: 9.5, color: "#333" }}>{deputyUser.matricule}</div>
-              <div style={{ marginTop: 4 }}><b>Title :</b> DEPUTY MANAGER</div>
+              <div style={{ marginTop: 8, fontWeight: "bold", fontSize: 11 }}>{deputy.nom}</div>
+              <div style={{ fontSize: 9.5, color: "#333" }}>{deputy.matricule}</div>
+              <div style={{ marginTop: 4 }}><b>Title :</b> {isFr ? "Aucun contrôle enregistré" : "No review recorded"}</div>
               <div style={{ height: 36, marginTop: 4 }} />
               <div style={{ fontSize: 9.5 }}><b>Date :</b> —</div>
             </div>
@@ -1055,13 +1074,15 @@ function PrintableCimkoReport({ report, users, onClose }) {
             {/* 4. APPROVED BY */}
             <div style={{ padding: 8 }}>
               <div style={{ fontWeight: "bold", borderBottom: "1px solid #999", paddingBottom: 3 }}>
-                {isFr ? "Approuvé par (H.O.D)" : "Approved By"}
+                {isFr ? "Clôturé par" : "Closed By"}
               </div>
-              <div style={{ marginTop: 8, fontWeight: "bold", fontSize: 11 }}>{managerUser.nom}</div>
-              <div style={{ fontSize: 9.5, color: "#333" }}>{managerUser.matricule}</div>
-              <div style={{ marginTop: 4 }}><b>Title :</b> H.O.D / PLANT MANAGER</div>
-              <div style={{ height: 36, marginTop: 4 }} />
-              <div style={{ fontSize: 9.5 }}><b>Date :</b> —</div>
+              <div style={{ marginTop: 8, fontWeight: "bold", fontSize: 11 }}>{closer.nom}</div>
+              <div style={{ fontSize: 9.5, color: "#333" }}>{closer.matricule}</div>
+              <div style={{ marginTop: 4 }}><b>Title :</b> {isFr ? "Utilisateur ayant clôturé l'OT" : "Work-order closer"}</div>
+              <div style={{ height: 36, marginTop: 4 }}>
+                {report?.signature_supervisor && <img src={report.signature_supervisor} alt="Signature de clôture" style={{ height: 32 }} />}
+              </div>
+              <div style={{ fontSize: 9.5 }}><b>Date :</b> {report?.closedAt?.slice(0, 10) || "—"}</div>
             </div>
 
           </div>
@@ -1081,8 +1102,8 @@ function PrintableCimkoReport({ report, users, onClose }) {
           </p>
           <ul style={{ fontSize: 11.5, paddingLeft: 18 }}>
             <li><b>{isFr ? "N° d'Ordre de Travail" : "Work Order Ref"} :</b> {report?.number}</li>
-            <li><b>{isFr ? "Zone Usine" : "Plant Area"} :</b> Zone {report?.zoneCode || "100"}</li>
-            <li><b>{isFr ? "Département émetteur" : "Department"} :</b> {report?.dept?.toUpperCase() || "ELECTRICAL"}</li>
+            <li><b>{isFr ? "Zone Usine" : "Plant Area"} :</b> {report?.zoneCode ? `Zone ${report.zoneCode}` : "—"}</li>
+            <li><b>{isFr ? "Département émetteur" : "Department"} :</b> {report?.dept?.toUpperCase() || "—"}</li>
             <li><b>{isFr ? "Description" : "Intervention Scope"} :</b> {report?.description || "—"}</li>
           </ul>
         </div>
@@ -1111,9 +1132,7 @@ function PrintableCimkoReport({ report, users, onClose }) {
                 ))
               ) : (
                 <tr>
-                  <td style={{ border: "1px solid #000", padding: 5 }}>Outillage métrologique & équipements de calibration étalonnés</td>
-                  <td style={{ border: "1px solid #000", padding: 5, textAlign: "center" }}>1 lot</td>
-                  <td style={{ border: "1px solid #000", padding: 5 }}>{isFr ? "Conforme" : "Compliant"}</td>
+                  <td colSpan="3" style={{ border: "1px solid #000", padding: 5 }}>{isFr ? "Aucune pièce renseignée." : "No parts recorded."}</td>
                 </tr>
               )}
             </tbody>
@@ -1127,13 +1146,13 @@ function PrintableCimkoReport({ report, users, onClose }) {
           </h3>
           <div style={{ fontSize: 11.5, display: "grid", gridTemplateColumns: "170px 1fr", gap: 6, marginTop: 8 }}>
             <b>{isFr ? "Symptôme observé" : "Observed Symptom"} :</b>
-            <div>{report?.rca?.symptom || report?.description || "Anomalie fonctionnelle détectée lors de l'exploitation"}</div>
+            <div>{report?.rca?.symptom || "—"}</div>
             
             <b>{isFr ? "Cause racine identifiée" : "Root Cause Identified"} :</b>
-            <div>{report?.rca?.cause || "Contraintes thermiques / vibratoires en régime continu"}</div>
+            <div>{report?.rca?.cause || "—"}</div>
             
             <b>{isFr ? "Action corrective appliquée" : "Corrective Action Applied"} :</b>
-            <div>{report?.rca?.remedy || "Réglage, réalignement, remplacement des pièces et tests concluants"}</div>
+            <div>{report?.rca?.remedy || "—"}</div>
           </div>
         </div>
 
@@ -1157,12 +1176,12 @@ function PrintableCimkoReport({ report, users, onClose }) {
         {/* SECTION 5 : ATTESTATION FINALE */}
         <div style={{ marginTop: 22, borderTop: "2px solid #000", paddingTop: 8 }}>
           <div style={{ fontSize: 11, fontWeight: "bold", textTransform: "uppercase" }}>
-            {isFr ? "DÉCLARATION DE CONFORMITÉ INDUSTRIELLE :" : "CERTIFICATION STATEMENT :"}
+            {isFr ? "ENREGISTREMENT DE L'INTERVENTION :" : "INTERVENTION RECORD :"}
           </div>
           <p style={{ fontSize: 10.5, fontStyle: "italic", margin: "4px 0" }}>
             {isFr
-              ? `L'équipe de maintenance certifie que l'équipement ${report?.equipmentTag} a été inspecté et réparé conformément aux normes de sécurité et de productivité de la cimenterie CIMKO Songololo.`
-              : `The engineering and maintenance team certifies that equipment ${report?.equipmentTag} has been calibrated, adjusted, and tested in accordance with CIMKO Songololo plant operational safety and reliability standards.`}
+              ? `Ce document reprend les informations enregistrées pour l'ordre de travail ${report?.number || "—"}.`
+              : `This document records the information saved for work order ${report?.number || "—"}.`}
           </p>
         </div>
 
@@ -1174,11 +1193,14 @@ function PrintableCimkoReport({ report, users, onClose }) {
 // =====================================================================
 // COMPOSANT : EXPORT DU REGISTRE EXCEL EXACT (NYA-PLN-FRM-003.00)
 // =====================================================================
-function exportToExactExcelRegister(ots, equipments, selectedDept = "electrique") {
+function exportToExactExcelRegister(ots, equipments, users) {
   const safeOts = toArr(ots);
   const safeEq = toArr(equipments);
-
-  const deptTitle = selectedDept === "mecanique" ? "MECHANICAL" : "ELECTRICAL";
+  const departments = new Set(safeOts.map(o => o.dept).filter(Boolean));
+  const deptTitle = departments.size === 1
+    ? (departments.has("mecanique") ? "MECHANICAL" : "ELECTRICAL")
+    : "ALL DEPARTMENTS";
+  const safeUsers = toArr(users);
 
   const tableHeaders = [
     "Nos", "Area Code", "Eqpt No", "Eqpt Name", "Problem faced",
@@ -1215,13 +1237,13 @@ function exportToExactExcelRegister(ots, equipments, selectedDept = "electrique"
 
   safeOts.forEach((o, index) => {
     const eq = safeEq.find(e => e.tag === o.equipmentTag);
-    const areaCode = o.zoneCode || (eq ? String(eq.zoneId).replace("z","") : "100");
+    const areaCode = o.zoneCode || (eq ? String(eq.zoneId).replace("z","") : "—");
     const problem = (o.description || o.rca?.symptom || "").replace(/[\n\r]/g, " ");
     const action = (o.rca?.remedy || "").replace(/[\n\r]/g, " ");
-    const dept = o.dept === "mecanique" ? "Mechanical" : "Electrical";
+    const dept = o.dept === "mecanique" ? "Mechanical" : o.dept === "electrique" ? "Electrical" : "—";
     const status = o.status === "cloture" ? "Closed" : (o.status === "execution" ? "Ongoing" : (o.status === "attente_pieces" ? "Awaiting Parts" : o.status));
     const comment = (o.rca?.cause || "").replace(/[\n\r]/g, " ");
-    const resp = o.technicianId || o.superviseur || "Inst. Team";
+    const resp = safeUsers.find(u => u.id === o.technicianId)?.nom || o.superviseur || "—";
     const feedbackDate = o.closedAt ? o.closedAt.slice(0, 10) : "";
 
     html += `
@@ -1578,7 +1600,7 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
 // =====================================================================
 // 3) Module Work Orders (11 Types, 7 Étapes, Coûts, 5 Pourquoi, Timer)
 // =====================================================================
-function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr", prefillForm = null, showToast, triggerRefresh }) {
+function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang = "fr", prefillForm = null, showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const [q, setQ] = useState("");
   const [statusF, setStatusF] = useState("all");
@@ -1697,8 +1719,6 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
         tag: data.tag,
         equipmentTag: data.tag,
         equipmentName: data.equipmentName,
-        zoneCode: data.zoneCode || "100",
-        dept: data.dept || "electrique",
         status: "demande",
         createdOn: new Date().toISOString().slice(0, 10),
         tasks: [
@@ -1826,10 +1846,16 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, lang = "fr"
           ot={detail} 
           users={toArr(users)} 
           parts={safeParts} 
+          user={user}
           lang={lang} 
           showToast={showToast}
           onConsumePart={consumePart} 
           onClose={()=>setDetail(null)} 
+          onReportSaved={updated => {
+            setOts(safeOts.map(o => o.id === updated.id ? updated : o));
+            setDetail(updated);
+            triggerRefresh();
+          }}
           onAdvanceDirect={() => updateStatus(detail, getNextStage(detail.status))}
           onSetWaitingParts={() => updateStatus(detail, "attente_pieces")}
           onReopen={() => reopenWorkOrder(detail)}
@@ -1884,7 +1910,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
     if (eq) {
       setF(prev => ({
         ...prev, tag: eq.tag, equipmentTag: eq.tag, equipmentName: eq.name,
-        zoneCode: String(eq.zoneId || "100").replace("z", ""), dept: eq.subdept || "electrique"
+        zoneCode: String(eq.zoneId || "").replace("z", ""), dept: eq.subdept || ""
       }));
     }
   }
@@ -1953,7 +1979,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
 // =====================================================================
 // TIROIR OT ENRICHI : 7 ÉTAPES, TIMER, CALCUL COÛTS, 5 POURQUOI & DOUBLE SIGNATURE
 // =====================================================================
-function OTDrawer({ ot, users, parts, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onUpdateDuration, onToggleTask }) {
+function OTDrawer({ ot, users, parts, user, onReportSaved, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onUpdateDuration, onToggleTask }) {
   const t = I18N[lang] || I18N.fr;
   
   // États 5 Pourquoi (RCA)
@@ -2013,7 +2039,7 @@ function OTDrawer({ ot, users, parts, lang = "fr", showToast = () => {}, onConsu
   const grandTotalCost = partsTotalCost + laborTotalCost;
 
   return (
-    <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · Zone ${ot.zoneCode || "100"}`} onClose={onClose}
+    <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · ${ot.zoneCode ? `Zone ${ot.zoneCode}` : "—"}`} onClose={onClose}
       footer={
         <div style={{ display: "flex", gap: 8, width: "100%", justifyContent: "space-between", flexWrap: "wrap", alignItems: "center" }}>
           <button className="btn secondary" onClick={() => setShowPdf(true)}>
@@ -2208,7 +2234,13 @@ function OTDrawer({ ot, users, parts, lang = "fr", showToast = () => {}, onConsu
         />
       </div>
 
-      {showPdf && <PrintableCimkoReport report={ot} users={users} onClose={() => setShowPdf(false)} />}
+      {showPdf && <PrintableCimkoReport
+        report={ot}
+        users={users}
+        onClose={() => setShowPdf(false)}
+        onSaved={onReportSaved}
+        canEditImages={["gestionnaire", "manager", "deputy", "assistant", "superviseur"].includes(user?.role) || ot.technicianId === user?.id}
+      />}
     </Drawer>
   );
 }
@@ -2216,7 +2248,7 @@ function OTDrawer({ ot, users, parts, lang = "fr", showToast = () => {}, onConsu
 // =====================================================================
 // 4) Module Planning avec VUE CALENDRIER & VUE GANTT
 // =====================================================================
-function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, triggerRefresh }) {
+function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const today = new Date();
   const [viewMode, setViewMode] = useState("calendar");
@@ -2224,25 +2256,46 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
   const [month, setMonth] = useState(today.getMonth());
   const [form, setForm] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [planTasks, setPlanTasks] = useState([]);
+  const canEditPlan = user?.permissions?.includes("plan_edit") || user?.role === "gestionnaire";
 
   const monthsFr = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
   const monthsEn = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   const weekdays = lang === "en" ? ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"] : ["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
   const currentMonths = lang === "en" ? monthsEn : monthsFr;
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      Api.get("/api/plan")
+        .then(rows => { if (active) setPlanTasks(toArr(rows)); })
+        .catch(e => console.error("Chargement du planning:", e));
+    };
+    const onFocus = () => { if (document.visibilityState === "visible") refresh(); };
+    refresh();
+    const timer = setInterval(refresh, 30_000);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [user?.id]);
   
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
 
   const safeOts = toArr(ots);
   const monthTasks = useMemo(() => safeOts.filter(o => {
-    if (!o?.createdOn) return false;
-    const d = new Date(o.createdOn);
+    const plannedDate = o?.dueDate || o?.createdOn;
+    if (!plannedDate) return false;
+    const d = new Date(plannedDate);
     return d.getFullYear() === year && d.getMonth() === month;
   }), [safeOts, year, month]);
 
   const byDay = useMemo(() => {
     const m = {};
-    monthTasks.forEach(item => { const day = new Date(item.createdOn).getDate(); (m[day] = m[day] || []).push(item); });
+    monthTasks.forEach(item => { const day = new Date(item.dueDate || item.createdOn).getDate(); (m[day] = m[day] || []).push(item); });
     return m;
   }, [monthTasks]);
 
@@ -2251,23 +2304,45 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
   for (let d = 1; d <= daysInMonth; d++) allCells.push(d);
 
   async function createTask(data) {
+    let createdOt = null;
     try {
       const o = await Api.post("/api/ots", {
         ...data, type: "preventif", status: "planification", priority: "normale",
         description: data.description || `Maintenance préventive ${data.tag || ""}`.trim(),
-        zoneCode: data.zoneCode || "100",
-        createdOn: data.date, dueDate: data.date, tasks: [], partsUsed: [], rca: null
+        zoneCode: data.zoneCode,
+        dueDate: data.date, tasks: [], partsUsed: [], rca: null
       });
-      Api.post("/api/plan", {
-        otId: o.id, date: data.date, zoneCode: data.zoneCode || "100",
-        type: data.type || "preventif", title: `PM ${data.tag}`, status: "approuve"
-      }).catch(()=>{});
+      createdOt = o;
+      const plan = await Api.post("/api/plan", {
+        otId: o.id, date: data.date, zoneCode: data.zoneCode,
+        type: data.type === "vibration" ? "predictif" : data.type === "inspection" || data.type === "thermique" ? "inspection" : "preventif",
+        technicianId: data.technicianId || undefined,
+        title: `PM ${data.tag} · ${data.type || "preventif"}`,
+        notes: `OT lié : ${o.number}`
+      });
 
       setOts([o, ...safeOts]);
+      setPlanTasks([plan, ...planTasks]);
       showToast("Intervention planifiée !");
       setForm(null);
       triggerRefresh();
-    } catch (e) { alert("Erreur : " + e.message); }
+    } catch (e) {
+      alert(createdOt
+        ? `L'OT ${createdOt.number} a été créé, mais son inscription au planning a échoué. Vérifiez les données et le statut du planning avant de réessayer. ${e.message}`
+        : "La planification n'a pas pu être enregistrée. Vérifiez vos droits et réessayez. " + e.message);
+      if (createdOt) setOts([createdOt, ...safeOts]);
+    }
+  }
+
+  async function advancePlan(plan) {
+    const nextStatus = plan.status === "brouillon" ? "approuve" : "attribue";
+    try {
+      const updated = await Api.post(`/api/plan/${plan.id}/status`, { status: nextStatus });
+      setPlanTasks(planTasks.map(item => item.id === updated.id ? updated : item));
+      showToast(nextStatus === "approuve" ? "Planning approuvé." : "Tâche attribuée.");
+    } catch (e) {
+      showToast(e.message, "error");
+    }
   }
 
   return (
@@ -2286,9 +2361,11 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
               <Icon name="bar-chart-horizontal" size={12} /> Diagramme de Gantt
             </button>
           </div>
-          <button className="btn primary" onClick={()=>setForm({ date: new Date().toISOString().slice(0,10), type: "graissage" })}>
-            <Icon name="plus" size={14} /> {t.scheduleMaint}
-          </button>
+          {canEditPlan && (
+            <button className="btn primary" onClick={()=>setForm({ date: new Date().toISOString().slice(0,10), type: "graissage" })}>
+              <Icon name="plus" size={14} /> {t.scheduleMaint}
+            </button>
+          )}
         </div>
       </div>
 
@@ -2341,7 +2418,7 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
             <div style={{ padding: 24, textAlign: "center", color: "#888" }}>Aucune intervention planifiée sur ce mois pour le Gantt.</div>
           ) : (
             monthTasks.map(task => {
-              const startDay = new Date(task.createdOn).getDate();
+              const startDay = new Date(task.dueDate || task.createdOn).getDate();
               const duration = 2;
               const leftPercent = ((startDay - 1) / daysInMonth) * 100;
               const widthPercent = Math.max(3.5, (duration / daysInMonth) * 100);
@@ -2370,22 +2447,40 @@ function PlanningModule({ ots, setOts, equipments, lang = "fr", showToast, trigg
         </div>
       )}
 
-      {form && <PlanTaskModal form={form} equipments={toArr(equipments)} lang={lang} onClose={()=>setForm(null)} onCreate={createTask} />}
+      {form && <PlanTaskModal form={form} equipments={toArr(equipments)} users={toArr(users)} lang={lang} onClose={()=>setForm(null)} onCreate={createTask} />}
       {detail && (
         <Drawer eyebrow="Planning" title={detail.equipmentName} subtitle={detail.equipmentTag} onClose={()=>setDetail(null)}>
-          <div style={{ marginTop: 10 }}>Date : <b>{detail.createdOn}</b></div>
+          <div style={{ marginTop: 10 }}>Date prévue : <b>{detail.dueDate || detail.createdOn}</b></div>
           <div style={{ marginTop: 10 }}>{detail.description || "Maintenance programmée."}</div>
+          {(() => {
+            const plan = planTasks.find(item => item.otId === detail.id);
+            if (!plan) return <div style={{ marginTop: 12, color: COLORS.muted }}>Aucune approbation de planning associée.</div>;
+            const assigned = toArr(users).find(item => item.id === plan.technicianId);
+            const canApprove = plan.status === "brouillon" && user?.permissions?.includes("plan_sign");
+            const canAssign = plan.status === "approuve" && user?.permissions?.includes("ot_assign") && !!plan.technicianId;
+            return (
+              <div style={{ marginTop: 12, padding: 10, background: "#F8FBFC", borderRadius: 8 }}>
+                <div>Approbation : <b>{plan.status}</b></div>
+                <div>Technicien : <b>{assigned?.nom || "À attribuer"}</b></div>
+                {canApprove && <button className="btn primary tiny" style={{ marginTop: 8 }} onClick={() => advancePlan(plan)}>Approuver</button>}
+                {plan.status === "approuve" && !plan.technicianId && <div style={{ marginTop: 8, color: COLORS.warn }}>Attribuez un technicien sur l'OT avant de confirmer l'attribution.</div>}
+                {canAssign && <button className="btn primary tiny" style={{ marginTop: 8 }} onClick={() => advancePlan(plan)}>Confirmer l'attribution</button>}
+                {plan.status === "attribue" && detail.status !== "cloture" && <div style={{ marginTop: 8, color: COLORS.muted }}>La réalisation sera confirmée à la clôture de l'OT et de son rapport.</div>}
+              </div>
+            );
+          })()}
         </Drawer>
       )}
     </div>
   );
 }
 
-function PlanTaskModal({ form, equipments, lang = "fr", onClose, onCreate }) {
+function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate }) {
   const t = I18N[lang] || I18N.fr;
   const [f, setF] = useState(form);
   const [selectedTag, setSelectedTag] = useState("");
   const safeEquips = toArr(equipments);
+  const technicians = toArr(users).filter(u => u?.role === "technicien" && u.actif);
 
   function onSelectEquipment(tag) {
     setSelectedTag(tag);
@@ -2393,7 +2488,7 @@ function PlanTaskModal({ form, equipments, lang = "fr", onClose, onCreate }) {
     if (eq) {
       setF(prev => ({
         ...prev, tag: eq.tag, equipment: eq.tag, equipmentName: eq.name,
-        zoneCode: String(eq.zoneId || "100").replace("z", ""), dept: eq.subdept || "electrique"
+        zoneCode: String(eq.zoneId || "").replace("z", ""), dept: eq.subdept || ""
       }));
     }
   }
@@ -2426,6 +2521,12 @@ function PlanTaskModal({ form, equipments, lang = "fr", onClose, onCreate }) {
       </div>
       <div className="field"><span>Date</span>
         <input type="date" value={f.date} onChange={e=>setF({...f, date:e.target.value})} required />
+      </div>
+      <div className="field"><span>Technicien à attribuer (facultatif)</span>
+        <select value={f.technicianId || ""} onChange={e=>setF({...f, technicianId:e.target.value || null})}>
+          <option value="">À attribuer ultérieurement</option>
+          {technicians.map(u => <option key={u.id} value={u.id}>{u.nom} · {u.matricule}</option>)}
+        </select>
       </div>
     </Modal>
   );
@@ -2718,7 +2819,7 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
 // =====================================================================
 // 7) Module Rapports avec Visualisation & Extraction PDF CIMKO
 // =====================================================================
-function ReportsModule({ ots, users, lang = "fr" }) {
+function ReportsModule({ ots, setOts, users, user, lang = "fr", triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const safeOts = toArr(ots);
   const reports = safeOts.filter(ot => ot?.rca || ot?.status === "cloture");
@@ -2765,7 +2866,17 @@ function ReportsModule({ ots, users, lang = "fr" }) {
       </div>
 
       {selectedReport && (
-        <PrintableCimkoReport report={selectedReport} users={users} onClose={() => setSelectedReport(null)} />
+        <PrintableCimkoReport
+          report={selectedReport}
+          users={users}
+          onClose={() => setSelectedReport(null)}
+          canEditImages={["gestionnaire", "manager", "deputy", "assistant", "superviseur"].includes(user?.role) || selectedReport.technicianId === user?.id}
+          onSaved={updated => {
+            setSelectedReport(updated);
+            setOts(toArr(ots).map(item => item.id === updated.id ? updated : item));
+            triggerRefresh();
+          }}
+        />
       )}
     </div>
   );
@@ -2774,7 +2885,7 @@ function ReportsModule({ ots, users, lang = "fr" }) {
 // =====================================================================
 // 8) Module Historique avec Export Excel NYA-PLN-FRM-003.00 Exact
 // =====================================================================
-function HistoryModule({ equipments, ots, lang = "fr" }) {
+function HistoryModule({ equipments, ots, users, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState(null);
@@ -2783,7 +2894,7 @@ function HistoryModule({ equipments, ots, lang = "fr" }) {
 
   const meta = safeEquips.map(e => {
     const entries = safeOts.filter(o => o && (o.equipmentTag === e.tag || o.tag === e.tag));
-    const urgentCount = entries.filter(o => o && (o.type === "urgent" || o.type === "correctif")).length;
+    const urgentCount = entries.filter(o => o && ["urgent", "correctif", "curatif"].includes(o.type)).length;
     return { ...e, entries, isRecurring: urgentCount >= 3 };
   });
 
@@ -2798,7 +2909,7 @@ function HistoryModule({ equipments, ots, lang = "fr" }) {
         </div>
         <button 
           className="btn secondary" 
-          onClick={() => exportToExactExcelRegister(ots, equipments, "electrique")}
+          onClick={() => exportToExactExcelRegister(ots, equipments, users)}
           style={{ background: "white", color: COLORS.primaire, fontWeight: 700 }}
         >
           <Icon name="download" size={14} /> Exporter Registre Excel (NYA-PLN-FRM-003.00)
@@ -2863,8 +2974,8 @@ function RecommendationsModule({ ots, lang = "fr", onPlanOtFromReco }) {
         id: "auto-" + tag,
         tag,
         name: sample?.equipmentName || tag,
-        zoneCode: sample?.zoneCode || "100",
-        dept: sample?.dept || "electrique",
+        zoneCode: sample?.zoneCode || null,
+        dept: sample?.dept || null,
         count,
         title: `${count} pannes récentes détectées`,
         desc: "Cet équipement dépasse le seuil critique de récurrence. Une révision préventive est recommandée."
@@ -2965,7 +3076,6 @@ function MapModule({ equipments, ots, onSelectEquip, lang = "fr" }) {
 // =====================================================================
 // Calcul des indicateurs à partir des données réelles (OT, équipements, stock)
 function computeDashboardStats(ots, equipments, parts, lang) {
-  const DAY = 86400000;
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const isFailure = (o) => ["correctif", "curatif", "urgent"].includes(o.type);
   const open = ots.filter(o => o.status !== "cloture");
@@ -2991,10 +3101,9 @@ function computeDashboardStats(ots, equipments, parts, lang) {
   });
   const mtbf = gaps.length ? gaps.reduce((a, g) => a + g, 0) / gaps.length : null;
 
-  // Disponibilité technique sur 30 jours : 100 % - arrêts déclarés / temps total du parc
-  const since = new Date(today.getTime() - 30 * DAY);
-  const downMinutes = failures.filter(o => new Date(o.createdOn) >= since).reduce((a, o) => a + (Number(o.durationMinutes) || 0), 0);
-  const availability = equipments.length > 0 ? Math.max(0, 100 - (downMinutes / (equipments.length * 30 * 1440)) * 100) : null;
+  const inServiceRate = equipments.length > 0
+    ? (equipments.filter(e => e.status === "en_service").length / equipments.length) * 100
+    : null;
 
   const failureRate = ots.length ? (failures.length / ots.length) * 100 : null;
 
@@ -3038,7 +3147,7 @@ function computeDashboardStats(ots, equipments, parts, lang) {
 
   return {
     total: ots.length, open: open.length, overdue: overdue.length, closedThisMonth,
-    mttr, mtbf, availability, failureRate, preventiveRate,
+    mttr, mtbf, inServiceRate, failureRate, preventiveRate,
     monthly, byType, byStage, pareto, causes,
     equipTotal: equipments.length,
     equipDown: equipments.filter(e => e.status && e.status !== "en_service").length,
@@ -3092,15 +3201,15 @@ function DashboardModule({ ots, equipments, parts, lang = "fr" }) {
         <KPI icon="alert-triangle" label={t.failureRate} value={fmt(stats.failureRate)} unit="%" />
         <KPI icon="clock" label={t.mttr} value={fmt(stats.mttr)} unit="h" />
         <KPI icon="activity" label={t.mtbf} value={fmt(stats.mtbf, 0)} unit="h" />
-        <KPI icon="shield-check" label={en ? "Availability (30 d)" : "Disponibilité (30 j)"} value={fmt(stats.availability, 2)} unit="%" />
+        <KPI icon="shield-check" label={en ? "Equipment in service" : "Parc actuellement en service"} value={fmt(stats.inServiceRate, 1)} unit="%" />
         <KPI icon="calendar" label={en ? "Preventive done" : "Préventif réalisé"} value={fmt(stats.preventiveRate, 0)} unit="%" />
         <KPI icon="package" label={en ? "Machines stopped / in repair" : "Machines à l'arrêt / en réparation"} value={stats.equipDown} />
         <KPI icon="boxes" label={en ? "Parts below threshold" : "Pièces sous le seuil"} value={stats.lowStock} />
       </div>
       <div style={{ fontSize: 11, color: "#93A2AF", margin: "-6px 2px 18px" }}>
         {en
-          ? "MTTR: mean duration of closed corrective jobs · MTBF: mean time between failures of the same machine · Availability: 100 % minus declared downtime over 30 days · \"—\" means not enough data yet."
-          : "MTTR : durée moyenne des interventions correctives clôturées · MTBF : intervalle moyen entre deux pannes d'une même machine · Disponibilité : 100 % moins les arrêts déclarés sur 30 jours · « — » : pas encore assez de données."}
+          ? "MTTR: recorded repair duration · MTBF: interval between recorded failures of the same machine · In-service rate: equipment currently marked in service · \"—\" means not enough data yet."
+            : "MTTR : durée saisie des interventions correctives clôturées · MTBF : intervalle entre les pannes enregistrées d'une même machine · Parc en service : état opérationnel déclaré actuellement · « — » : pas encore assez de données."}
       </div>
 
       <div className="chart-grid-2">
@@ -3309,7 +3418,9 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
   const filtered = safeEquips.filter(e => e && ((e.tag || "") + " " + (e.name || "")).toLowerCase().includes(q.toLowerCase()));
 
   async function createEquip() {
-    if (!form.tag || !form.name) return alert("Remplissez le tag et la désignation.");
+    if (!form.tag || !form.name || !form.subdept || !form.zoneId || !form.criticality || !form.status) {
+      return alert("Renseignez le tag, la désignation, le département, la zone, la criticité et l'état opérationnel.");
+    }
     try {
       const e = await Api.post("/api/equipments", form);
       setEquipments([e, ...safeEquips]);
@@ -3350,7 +3461,7 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
         <button className="btn secondary" onClick={() => setShowScanner(true)}>
           <Icon name="camera" size={14} /> {t.scanQr}
         </button>
-        <button className="btn primary" onClick={()=>setForm({ tag:"", name:"", subdept:"electrique", zoneId:"z100", criticality:"moyen", status:"en_service", manufacturer:"", serial:"" })}>
+        <button className="btn primary" onClick={()=>setForm({ tag:"", name:"", subdept:"", zoneId:"", criticality:"", status:"", manufacturer:"", serial:"" })}>
           <Icon name="plus" size={14} /> Nouvel équipement
         </button>
       </div>
@@ -3378,9 +3489,9 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Département</div><b>{detail.subdept}</b></div>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Zone usine</div><b>Zone {String(detail.zoneId).replace("z","")}</b></div>
-              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Fabricant / Modèle</div><b>{detail.manufacturer || "Siemens / ABB"}</b></div>
-              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>N° Série</div><b className="mono">{detail.serial || "SN-849204"}</b></div>
-              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Compteur heures</div><b className="mono" style={{ color: COLORS.ok }}>4 820 h</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Fabricant / Modèle</div><b>{detail.manufacturer || "—"}</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>N° Série</div><b className="mono">{detail.serial || "—"}</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Compteur heures</div><b className="mono" style={{ color: COLORS.muted }}>—</b></div>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>État actuel</div><b>{detail.status || "en_service"}</b></div>
             </div>
 
@@ -3416,13 +3527,15 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
           <div className="field"><span>{t.partName}</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} placeholder="Moteur broyeur" required /></div>
           <div className="field-row">
             <div className="field"><span>Département</span>
-              <select value={form.subdept} onChange={e=>setForm({...form, subdept:e.target.value})}>
+              <select required value={form.subdept} onChange={e=>setForm({...form, subdept:e.target.value})}>
+                <option value="">Sélectionner un département</option>
                 <option value="electrique">Électrique & Instrumentation</option>
                 <option value="mecanique">Mécanique</option>
               </select>
             </div>
             <div className="field"><span>Zone</span>
-              <select value={form.zoneId} onChange={e=>setForm({...form, zoneId:e.target.value})}>
+              <select required value={form.zoneId} onChange={e=>setForm({...form, zoneId:e.target.value})}>
+                <option value="">Sélectionner une zone</option>
                 <option value="z100">Zone 100 — Manutention MP (Concassage)</option>
                 <option value="z200">Zone 200 — Additifs & Charbon</option>
                 <option value="z300">Zone 300 — Farine Crue (Raw Meal)</option>
@@ -3434,18 +3547,28 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
           </div>
           <div className="field-row">
             <div className="field"><span>{t.criticality}</span>
-              <select value={form.criticality} onChange={e=>setForm({...form, criticality:e.target.value})}>
+              <select required value={form.criticality} onChange={e=>setForm({...form, criticality:e.target.value})}>
+                <option value="">Sélectionner une criticité</option>
                 <option value="faible">Faible</option>
                 <option value="moyen">Moyenne</option>
                 <option value="critique">Critique</option>
               </select>
             </div>
             <div className="field"><span>Fabricant</span>
-              <input value={form.manufacturer} onChange={e=>setForm({...form, manufacturer:e.target.value})} placeholder="Siemens / ABB" />
+              <input value={form.manufacturer} onChange={e=>setForm({...form, manufacturer:e.target.value})} placeholder="Fabricant / modèle" />
             </div>
           </div>
           <div className="field"><span>N° de série</span>
             <input value={form.serial} onChange={e=>setForm({...form, serial:e.target.value})} />
+          </div>
+          <div className="field"><span>État opérationnel</span>
+            <select required value={form.status} onChange={e=>setForm({...form, status:e.target.value})}>
+              <option value="">Sélectionner un état</option>
+              <option value="en_service">En service</option>
+              <option value="arret">À l'arrêt</option>
+              <option value="maintenance">En maintenance</option>
+              <option value="hors_service">Hors service</option>
+            </select>
           </div>
         </Modal>
       )}
@@ -3587,25 +3710,44 @@ function App() {
     }).catch(() => setBooted(true));
   }, []);
 
-  const loadData = () => {
+  const loadData = async () => {
     if (!user) return;
-    Promise.all([
-      Api.get("/api/directory").catch(()=>[]),
-      Api.get("/api/equipments").catch(()=>[]),
-      Api.get("/api/ots").catch(()=>[]),
-      Api.get("/api/parts").catch(()=>[]),
-      Api.get("/api/notifications").catch(()=>[])
-    ]).then(([dir, eq, list, pts, ntf]) => {
+    try {
+      const allowed = user.allowedModules || [];
+      const [dir, eq, list, pts, ntf] = await Promise.all([
+        Api.get("/api/directory"),
+        Api.get("/api/equipments"),
+        allowed.includes("ot") ? Api.get("/api/ots") : Promise.resolve([]),
+        allowed.includes("stock") ? Api.get("/api/parts") : Promise.resolve([]),
+        Api.get("/api/notifications")
+      ]);
       setUsers(toArr(dir, "users"));
       setEquipments(toArr(eq, "equipments"));
       setOts(toArr(list, "ots"));
       setParts(toArr(pts, "parts"));
       setNotifs(toArr(ntf, "notifications"));
-    }).catch(e => console.error("Chargement données:", e));
+      return true;
+    } catch (e) {
+      console.error("Chargement données:", e);
+      return false;
+    }
   };
 
   useEffect(() => {
     loadData();
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const syncWhenVisible = () => {
+      if (document.visibilityState === "visible") loadData();
+    };
+    const timer = setInterval(syncWhenVisible, 30_000);
+    window.addEventListener("focus", syncWhenVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", syncWhenVisible);
+    };
   }, [user?.id]);
 
   if (!booted) return <div style={{ padding: 40, textAlign: "center", fontSize: 16, fontWeight: 700, color: "#175582" }}>Chargement GMAO CIMKO…</div>;
@@ -3680,13 +3822,13 @@ function App() {
   function renderActive() {
     switch (activeId) {
       case "admin":   return <AdminModule user={user} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
-      case "ot":      return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} parts={parts} setParts={setParts} lang={lang} prefillForm={prefillOt} showToast={showToast} triggerRefresh={loadData} />;
-      case "plan":    return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "ot":      return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} parts={parts} setParts={setParts} user={user} lang={lang} prefillForm={prefillOt} showToast={showToast} triggerRefresh={loadData} />;
+      case "plan":    return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} users={users} user={user} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "equip":   return <EquipmentModule equipments={equipments} setEquipments={setEquipments} targetEquip={targetEquip} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "stock":   return <StockModule parts={parts} setParts={setParts} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "prov":    return <ProvidersModule ots={ots} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
-      case "report":  return <ReportsModule ots={ots} users={users} lang={lang} />;
-      case "hist":    return <HistoryModule equipments={equipments} ots={ots} lang={lang} />;
+      case "report":  return <ReportsModule ots={ots} setOts={setOts} users={users} user={user} lang={lang} triggerRefresh={loadData} />;
+      case "hist":    return <HistoryModule equipments={equipments} ots={ots} users={users} lang={lang} />;
       case "reco":    return <RecommendationsModule ots={ots} lang={lang} onPlanOtFromReco={planOtFromReco} />;
       case "map":     return <MapModule equipments={equipments} ots={ots} onSelectEquip={handleMapSelectEquip} lang={lang} />;
       case "dash":    return <DashboardModule ots={ots} equipments={equipments} parts={parts} lang={lang} />;
@@ -3707,7 +3849,10 @@ function App() {
           <span>{isOnline ? "Connecté au réseau de l'usine (Songololo)" : "Mode hors-ligne — Données sécurisées localement"}</span>
         </div>
         <button
-          onClick={() => { loadData(); showToast("Données synchronisées !"); }}
+          onClick={async () => {
+            if (await loadData()) showToast("Données synchronisées !");
+            else showToast("Synchronisation impossible. Vérifiez votre connexion et vos accès.", "error");
+          }}
           style={{ background: "rgba(255,255,255,0.18)", color: "white", border: "none", padding: "3px 10px", borderRadius: 4, fontSize: 11, cursor: "pointer", fontWeight: 700 }}
         >
           <Icon name="refresh-cw" size={11} /> Synchroniser

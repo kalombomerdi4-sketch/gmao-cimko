@@ -4,7 +4,7 @@
 // =====================================================================
 import express from "express";
 import { db, shape } from "../db.js";
-import { authenticate } from "../auth.js";
+import { authenticate, hasPerm, requireModule } from "../auth.js";
 
 const router = express.Router();
 router.use(authenticate);
@@ -24,35 +24,58 @@ function scopedOts(user, { dept } = {}) {
   return rows;
 }
 
+function scopedEquipments(user, { dept } = {}) {
+  let rows = db.prepare("SELECT * FROM equipments").all().map(shape.equipment);
+  if (user.role !== "gestionnaire" && user.role !== "ingenieur") {
+    rows = rows.filter((e) => e.subdept === user.dept);
+  }
+  if (dept && ["electrique", "mecanique"].includes(dept)) {
+    rows = rows.filter((e) => e.subdept === dept);
+  }
+  return rows;
+}
+
 /* ------------------------------- Dashboard ------------------------------- */
-router.get("/dashboard", (req, res) => {
+router.get("/dashboard", requireModule("dash"), (req, res) => {
   const period = Math.min(365, Math.max(7, Number(req.query.days) || 90));
   const ots = scopedOts(req.user, { dept: req.query.dept });
-  const equipments = db.prepare("SELECT * FROM equipments").all().map(shape.equipment);
+  const equipments = scopedEquipments(req.user, { dept: req.query.dept });
 
   const from = daysAgo(period);
   const windowOts = ots.filter((o) => o.createdOn >= from);
   const closed = windowOts.filter((o) => o.status === "cloture" || o.status === "termine");
-  const corrective = windowOts.filter((o) => o.type !== "preventif");
+  const corrective = windowOts.filter((o) => ["correctif", "curatif", "urgent"].includes(o.type));
   const preventive = windowOts.filter((o) => o.type === "preventif");
   const open = ots.filter((o) => !["cloture"].includes(o.status));
   const overdue = open.filter((o) => o.dueDate && o.dueDate < new Date().toISOString().slice(0, 10));
 
   // MTTR : durée moyenne de réparation des OT correctifs clôturés
   const durations = closed
-    .filter((o) => o.closedAt)
-    .map((o) => (Date.parse(o.closedAt) - Date.parse(`${o.createdOn}T08:00:00Z`)) / 3_600_000)
-    .filter((h) => Number.isFinite(h) && h > 0 && h < 24 * 90);
-  const mttrHours = durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : 0;
+    .filter((o) => ["correctif", "curatif", "urgent"].includes(o.type) && Number(o.durationMinutes) > 0)
+    .map((o) => Number(o.durationMinutes) / 60)
+    .filter((h) => Number.isFinite(h));
+  const mttrHours = durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null;
 
-  // MTBF : période / nombre de pannes (OT correctifs + urgents)
   const failures = corrective.length;
-  const mtbfHours = failures > 0 ? (period * 24) / failures : period * 24;
-
-  // Disponibilité théorique
-  const totalHours = Math.max(1, equipments.length * period * 24);
-  const downtime = durations.reduce((a, b) => a + b, 0);
-  const availability = Math.max(0, Math.min(100, ((totalHours - downtime) / totalHours) * 100));
+  const failureTimes = new Map();
+  for (const o of corrective) {
+    const ts = Date.parse(o.createdOn);
+    if (!Number.isFinite(ts)) continue;
+    const list = failureTimes.get(o.equipmentTag) || [];
+    list.push(ts);
+    failureTimes.set(o.equipmentTag, list);
+  }
+  const intervals = [];
+  for (const list of failureTimes.values()) {
+    list.sort((a, b) => a - b);
+    for (let i = 1; i < list.length; i++) intervals.push((list[i] - list[i - 1]) / 3_600_000);
+  }
+  const mtbfHours = intervals.length
+    ? intervals.reduce((a, b) => a + b, 0) / intervals.length
+    : null;
+  const inServiceRate = equipments.length
+    ? equipments.filter((e) => e.status === "en_service").length / equipments.length * 100
+    : null;
 
   const byZone = {};
   for (const o of windowOts) {
@@ -63,7 +86,8 @@ router.get("/dashboard", (req, res) => {
 
   const paretoMap = new Map();
   for (const o of closed) {
-    const cause = (o.rca?.cause || "Cause non renseignée").slice(0, 60);
+    const cause = (o.rca?.cause || "").slice(0, 60);
+    if (!cause) continue;
     paretoMap.set(cause, (paretoMap.get(cause) || 0) + 1);
   }
   const pareto = [...paretoMap.entries()]
@@ -82,7 +106,7 @@ router.get("/dashboard", (req, res) => {
 
   const byDept = {};
   for (const o of windowOts) {
-    byDept[o.dept] = byDept[o.dept] || { dept: o.dept, total: 0, mttr: 0, closed: 0 };
+    byDept[o.dept] = byDept[o.dept] || { dept: o.dept, total: 0, closed: 0 };
     byDept[o.dept].total++;
     if (closed.find((c) => c.id === o.id)) byDept[o.dept].closed++;
   }
@@ -96,9 +120,10 @@ router.get("/dashboard", (req, res) => {
       overdueOts: overdue.length,
       closedOts: closed.length,
       preventiveRatio: windowOts.length ? Math.round((preventive.length / windowOts.length) * 100) : 0,
-      mttrHours: Math.round(mttrHours * 10) / 10,
-      mtbfHours: Math.round(mtbfHours * 10) / 10,
-      availability: Math.round(availability * 10) / 10,
+      mttrHours: mttrHours === null ? null : Math.round(mttrHours * 10) / 10,
+      mtbfHours: mtbfHours === null ? null : Math.round(mtbfHours * 10) / 10,
+      availability: null,
+      inServiceRate: inServiceRate === null ? null : Math.round(inServiceRate * 10) / 10,
       equipments: equipments.length,
       criticalEquipments: equipments.filter((e) => e.criticality === "critique").length,
       failures,
@@ -112,10 +137,14 @@ router.get("/dashboard", (req, res) => {
 
 /* ------------------------------- Rapports -------------------------------- */
 router.get("/reports", (req, res) => {
+  if (!hasPerm(req.user, "reports_view")) {
+    return res.status(403).json({ error: "Consultation des rapports non autorisée pour votre rôle." });
+  }
   const days = Math.min(365, Math.max(7, Number(req.query.days) || 30));
   const from = daysAgo(days);
   const ots = scopedOts(req.user, { dept: req.query.dept }).filter((o) => o.createdOn >= from);
-  const users = db.prepare("SELECT * FROM users").all().map((u) => shape.user(u));
+  const users = db.prepare("SELECT * FROM users").all().map((u) => shape.user(u))
+    .filter((u) => req.user.role === "gestionnaire" || req.user.role === "ingenieur" || u.dept === req.user.dept);
 
   const byStatus = {};
   const byType = {};
@@ -139,16 +168,16 @@ router.get("/reports", (req, res) => {
 });
 
 /* ------------------------- Historique / récurrences ---------------------- */
-router.get("/history/:tag", (req, res) => {
-  const rows = db.prepare("SELECT * FROM ots WHERE equipmentTag=? ORDER BY createdOn DESC").all(req.params.tag).map(shape.ot);
+router.get("/history/:tag", requireModule("hist"), (req, res) => {
+  const rows = scopedOts(req.user).filter((o) => o.equipmentTag === req.params.tag);
   res.json(rows);
 });
 
-router.get("/recurring", (req, res) => {
+router.get("/recurring", requireModule("reco"), (req, res) => {
   const minCount = Math.max(2, Number(req.query.min) || 2);
   const days = Math.max(7, Number(req.query.days) || 30);
   const from = daysAgo(days);
-  const rows = db.prepare("SELECT * FROM ots WHERE createdOn >= ?").all(from).map(shape.ot);
+  const rows = scopedOts(req.user).filter((o) => o.createdOn >= from);
   const grouped = new Map();
   for (const o of rows) {
     if (o.type === "preventif") continue;
@@ -163,9 +192,9 @@ router.get("/recurring", (req, res) => {
 });
 
 /* ----------------------------- Recommandations --------------------------- */
-router.get("/recommendations", (req, res) => {
-  const ots = db.prepare("SELECT * FROM ots ORDER BY createdOn DESC").all().map(shape.ot);
-  const equipments = db.prepare("SELECT * FROM equipments").all().map(shape.equipment);
+router.get("/recommendations", requireModule("reco"), (req, res) => {
+  const ots = scopedOts(req.user);
+  const equipments = scopedEquipments(req.user);
   const today = new Date().toISOString().slice(0, 10);
   const out = [];
 
@@ -219,9 +248,12 @@ router.get("/recommendations", (req, res) => {
 });
 
 /* ------------------------------- Charge --------------------------------- */
-router.get("/workload", (req, res) => {
-  const techs = db.prepare("SELECT * FROM users WHERE role='technicien' AND actif=1").all().map((u) => shape.user(u));
-  const ots = db.prepare("SELECT * FROM ots WHERE status NOT IN ('cloture')").all().map(shape.ot);
+router.get("/workload", requireModule("load"), (req, res) => {
+  let techs = db.prepare("SELECT * FROM users WHERE role='technicien' AND actif=1").all().map((u) => shape.user(u));
+  if (req.user.role !== "gestionnaire" && req.user.role !== "ingenieur") {
+    techs = techs.filter((t) => t.dept === req.user.dept);
+  }
+  const ots = scopedOts(req.user).filter((o) => o.status !== "cloture");
   const load = techs.map((t) => {
     const mine = ots.filter((o) => o.technicianId === t.id);
     const critical = mine.filter((o) => o.priority === "critique").length;
@@ -238,9 +270,9 @@ router.get("/workload", (req, res) => {
 });
 
 /* -------------------------------- Carte --------------------------------- */
-router.get("/map", (req, res) => {
-  const equipments = db.prepare("SELECT * FROM equipments").all().map(shape.equipment);
-  const ots = db.prepare("SELECT * FROM ots WHERE status NOT IN ('cloture','termine')").all().map(shape.ot);
+router.get("/map", requireModule("map"), (req, res) => {
+  const equipments = scopedEquipments(req.user);
+  const ots = scopedOts(req.user).filter((o) => o.status !== "cloture" && o.status !== "termine");
   const zones = {};
   for (const e of equipments) {
     zones[e.zoneId] = zones[e.zoneId] || { zone: e.zoneId, equipments: 0, critical: 0, openOts: 0 };
