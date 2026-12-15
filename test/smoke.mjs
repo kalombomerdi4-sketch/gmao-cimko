@@ -139,7 +139,7 @@ await check("création d'un compte, d'un équipement et d'un prestataire", async
 
   const equipment = await call("/api/equipments", {
     method: "POST", token: T,
-    body: { tag: `TEST.${Date.now()}`, name: "Équipement de test", subdept: "electrique", zoneId: "111", criticality: "moyen", status: "en_service", pmSchedule:[{frequency:"M",checkType:"R",task:"Mesurer la température du palier",unit:"°C",sourceSheet:"TEST-PM.pdf",sourcePage:1},{frequency:"M",checkType:"R",task:"Check vibration",sourceSheet:"TEST-ELECTRICAL.pdf",sourcePage:2}] },
+    body: { tag: `TEST.${Date.now()}`, name: "Équipement de test", subdept: "electrique", zoneId: "111", criticality: "moyen", status: "en_service", pmSchedule:[{frequency:"M",checkType:"R",task:"Mesurer la température du palier",unit:"°C",sourceSheet:"TEST-PM.pdf",sourcePage:1},{frequency:"M",checkType:"R",task:"Check vibration (DE/NDE, horizontal/vertical)",sourceSheet:"TEST-ELECTRICAL.pdf",sourcePage:2}] },
   });
   assert.equal(equipment.status, 201, equipment.raw);
   createdEquipment = equipment.body;
@@ -167,8 +167,18 @@ await check("les fiches PM mensuelles suivent approbation, attribution, exécuti
   assert.equal(sheet.checklist[0].sourceSheet, "TEST-PM.pdf");
   assert.equal(sheet.checklist[0].requiresValue, true, "un relevé température doit être obligatoire");
   assert.equal(sheet.checklist.filter(item=>/^Check vibration (DE|NDE)/.test(item.label)).length, 4, "les vibrations doivent séparer DE/NDE et vertical/horizontal");
+  assert.equal(sheet.checklist.some(item=>/Check vibration \(DE\/NDE/.test(item.label)), true, "le contrôle vibratoire général doit rester dans la fiche");
+  const register131 = generated.body.sheets.filter(item=>item.sourceSheet==="300ELECTRICAL.pdf"&&item.sourcePage===1&&item.areaCode==="100");
+  assert.equal(register131.length, 21, "le registre source 300 page 1 doit reprendre les 21 équipements du 131");
+  assert.equal(generated.body.sheets.filter(item=>item.sourceSheet==="DCS.pdf").length, 61, "les équipements DCS doivent être importés du registre source");
+  assert.equal(generated.body.sheets.filter(item=>item.sourceSheet==="HVAC.pdf").length, 55, "les unités HVAC doivent être importées du registre source");
+  if ([3,6,9,12].includes(Number(month.slice(5,7)))) assert.equal(generated.body.sheets.filter(item=>item.sourceSheet==="OFFICE AND ACCOMODATION.pdf").length, 85, "les fiches trimestrielles Office doivent être générées sur les mois du trimestre");
   assert.equal(sheet.areaCode, "100", "la PM doit être regroupée sous la zone mère");
   assert.equal(sheet.status, "brouillon");
+  const repeated = await call("/api/pm/generate", { method:"POST", token:T, body:{month} });
+  assert.equal(repeated.status, 201, repeated.raw);
+  assert.ok(repeated.body.refreshed > 0, "les brouillons existants doivent reprendre les données source actualisées");
+  assert.ok(repeated.body.sheets.some(item=>item.id===sheet.id), "la nouvelle génération doit conserver les fiches déjà créées");
   const premature = await call(`/api/pm/${sheet.id}/assign`, { method:"POST", token:T, body:{technicianId,supervisorId:supervisorUserId} });
   assert.equal(premature.status, 400);
   const approvedPlan = await call(`/api/pm/${sheet.id}/status`, { method:"POST", token:T, body:{status:"approuvee"} });

@@ -23,6 +23,12 @@ function visibleTo(user, row) {
 function requireManager(user) {
   if (!isManager(user) || (!hasPerm(user, "plan_edit") && user.role !== "gestionnaire")) throw forbidden("Action de planning PM réservée aux responsables autorisés.");
 }
+function frequencyDueInMonth(frequency, month) {
+  const value=String(frequency||"M").toUpperCase();
+  const number=Number(String(month).slice(5,7));
+  const cadence=value==="3M"?3:value==="6M"?6:value==="Y"?12:value==="2Y"?24:value==="3Y"?36:1;
+  return cadence===1 || (number>0 && number%Math.min(cadence,12)===0);
+}
 
 // Idempotent: each sheet produces one notification per assigned person per day.
 export function sendDailyPmReminders() {
@@ -59,10 +65,11 @@ router.post("/generate", (req, res, next) => {
     const assets = db.prepare("SELECT * FROM equipments ORDER BY tag").all().map(shape.equipment);
     const insert = db.prepare(`INSERT OR IGNORE INTO pm_sheets(id,equipmentTag,areaCode,dept,dueDate,frequency,sourceSheet,sourcePage,checklistJson,readingsJson,remarks,technicianId,supervisorId,status,createdBy,createdAt,updatedAt)
       VALUES(?,?,?,?,?,?,?,?,?,'{}','',NULL,NULL,'brouillon',?,?,?)`);
-    let created = 0;
+    let created = 0, refreshed = 0;
+    const refreshDraft=db.prepare("UPDATE pm_sheets SET areaCode=?,dept=?,frequency=?,sourceSheet=?,sourcePage=?,checklistJson=?,updatedAt=? WHERE equipmentTag=? AND dueDate=? AND status='brouillon'");
     for (const asset of assets) {
         if (req.user.role !== "gestionnaire" && asset.subdept && asset.subdept !== req.user.dept) continue;
-        const schedule = (asset.pmSchedule || []).filter(task => String(task.frequency || "M").toUpperCase() === "M");
+        const schedule = (asset.pmSchedule || []).filter(task => frequencyDueInMonth(task.frequency,month));
         const sourceDoc = (asset.sourceSheets || [])[0] || {};
         const fallback = (asset.pmChecklist || []).map(item => ({
           ...(typeof item === "string" ? { task:item, checkType:"R", frequency:"M" } : item),
@@ -76,7 +83,7 @@ router.post("/generate", (req, res, next) => {
         const sourceName=source.map(item=>item.sourceSheet||"").join(" ")+" "+String(sourceDoc.file||"");
         if (/ELECTRICAL/i.test(sourceName)) source=source.flatMap(item=>
           /vibration/i.test(String(item.task||item.label||""))
-            ? ["DE (V)","DE (H)","NDE (V)","NDE (H)"].map(position=>({...item,task:`Check vibration ${position}`,unit:"mm/s"}))
+            ? [item, ...["DE (V)","DE (H)","NDE (V)","NDE (H)"].map(position=>({...item,task:`Check vibration ${position}`,unit:"mm/s"}))]
             : [item]
         );
         const day = Number(asset.pmDay || 1);
@@ -95,12 +102,17 @@ router.post("/generate", (req, res, next) => {
         const exactZone = String(asset.zoneId || "").replace(/^z/i,"");
         const numericZone = Number.parseInt(exactZone,10);
         const parentZone = Number.isFinite(numericZone) ? String(Math.floor(numericZone/100)*100) : exactZone;
-        const result = insert.run(`pm_${crypto.randomBytes(9).toString("hex")}`,asset.tag,parentZone,asset.subdept || "",dueDate,"M",source[0]?.sourceSheet || "",source[0]?.sourcePage || null,JSON.stringify(checklist),req.user.id,nowIso(),nowIso());
+        const frequency=String(source[0]?.frequency||"M").toUpperCase(),sourceSheet=source[0]?.sourceSheet||sourceDoc.file||"",sourcePage=source[0]?.sourcePage||sourceDoc.page||null,checklistJson=JSON.stringify(checklist);
+        const result = insert.run(`pm_${crypto.randomBytes(9).toString("hex")}`,asset.tag,parentZone,asset.subdept || "",dueDate,frequency,sourceSheet,sourcePage,checklistJson,req.user.id,nowIso(),nowIso());
         created += result.changes;
+        if(!result.changes){
+          const updated=refreshDraft.run(parentZone,asset.subdept||"",frequency,sourceSheet,sourcePage,checklistJson,nowIso(),asset.tag,dueDate);
+          refreshed+=updated.changes;
+        }
     }
     audit({ actor:req.user, action:"pm_month_generated", entity:"pm_sheets", entityId:month, detail:`${created} fiches`, req });
     const visibleSheets = db.prepare("SELECT * FROM pm_sheets WHERE dueDate LIKE ? ORDER BY equipmentTag").all(`${month}-%`).filter(row=>visibleTo(req.user,row)).map(shapeSheet);
-    res.status(201).json({ month, created, sheets:visibleSheets });
+    res.status(201).json({ month, created, refreshed, sheets:visibleSheets });
   } catch (error) { next(error); }
 });
 
