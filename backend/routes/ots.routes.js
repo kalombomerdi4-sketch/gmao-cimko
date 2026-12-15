@@ -159,6 +159,8 @@ function normWorkOrder(value, existing = {}) {
     }));
   }
   if (value.manHours !== undefined) out.manHours = num(value.manHours, { name: "heures homme", min: 0, max: 100000, fallback: 0 });
+  if (value.laborRatePerHour !== undefined) out.laborRatePerHour = num(value.laborRatePerHour, { name: "taux horaire", min: 0, max: 1_000_000, fallback: 0 });
+  if (value.actualWorkers !== undefined) out.actualWorkers = int(value.actualWorkers, { name: "effectif réel", min: 0, max: 999, fallback: 0 });
   if (out.requestDate && !isDate(out.requestDate)) throw bad("La date de demande doit être au format AAAA-MM-JJ.");
   for (const key of ["workStartTime", "workFinishTime"]) if (out[key] && !/^([01]\d|2[0-3]):[0-5]\d$/.test(out[key])) throw bad("Les heures doivent être au format HH:MM.");
   return out;
@@ -270,6 +272,40 @@ router.get("/:id", (req, res, next) => {
   } catch (e) {
     next(e);
   }
+});
+
+router.post("/:id/timer", (req, res, next) => {
+  try {
+    const row = db.prepare("SELECT * FROM ots WHERE id=?").get(req.params.id);
+    if (!row) throw notFound("OT introuvable.");
+    assertDeptAccess(req.user, row);
+    const isManager = MANAGERS.includes(req.user.role);
+    const isAssignedTech = req.user.role === "technicien" && row.technicianId === req.user.id;
+    if (!isManager && !isAssignedTech) throw forbidden("Seul le technicien assigné ou un responsable peut piloter le chronomètre.");
+    const action = oneOf(req.body?.action, ["start", "pause"], "action");
+    const stamp = nowIso();
+    let durationSeconds = Number(row.durationSeconds || (row.durationMinutes || 0) * 60);
+    let timerStartedAt = row.timerStartedAt || null;
+    const workOrder = shape.ot(row).workOrder || {};
+    if (action === "start") {
+      if (row.status !== "execution") throw bad("Le chronomètre ne peut démarrer que pendant l'exécution.");
+      if (!timerStartedAt) {
+        timerStartedAt = stamp;
+        if (!workOrder.workStartTime) workOrder.workStartTime = stamp.slice(11, 16);
+        db.prepare("UPDATE ots SET timerStartedAt=?,workOrderJson=?,updated_at=? WHERE id=?")
+          .run(timerStartedAt, JSON.stringify(workOrder), stamp, row.id);
+      }
+    } else if (timerStartedAt) {
+      durationSeconds += Math.max(0, Math.floor((Date.parse(stamp) - Date.parse(timerStartedAt)) / 1000));
+      timerStartedAt = null;
+      workOrder.workFinishTime = stamp.slice(11, 16);
+      workOrder.manHours = Number((durationSeconds / 3600 * Number(workOrder.actualWorkers || 0)).toFixed(2));
+      db.prepare("UPDATE ots SET timerStartedAt=NULL,durationSeconds=?,durationMinutes=?,workOrderJson=?,updated_at=? WHERE id=?")
+        .run(durationSeconds, Math.floor(durationSeconds / 60), JSON.stringify(workOrder), stamp, row.id);
+    }
+    audit({ actor: req.user, action: `ot_timer_${action}`, entity: "ot", entityId: row.id, detail: row.number, req });
+    res.json(shape.ot(db.prepare("SELECT * FROM ots WHERE id=?").get(row.id)));
+  } catch (e) { next(e); }
 });
 
 /* -------------------------------- Création ------------------------------ */
@@ -424,7 +460,7 @@ router.put("/:id", (req, res, next) => {
       history.push({ at: ts, by: req.user.nom, action: "Signature d'approbation du rapport enregistrée", status: row.status });
     }
 
-    const workOrder = body.workOrder !== undefined ? normWorkOrder(body.workOrder, ot.workOrder) : ot.workOrder;
+    let workOrder = body.workOrder !== undefined ? normWorkOrder(body.workOrder, ot.workOrder) : ot.workOrder;
 
     // Changement d'étape
     let status = row.status;
@@ -455,6 +491,19 @@ router.put("/:id", (req, res, next) => {
           closedBy = req.user.nom;
         }
       }
+    }
+
+    let durationSeconds = Number(row.durationSeconds || (row.durationMinutes || 0) * 60);
+    let timerStartedAt = row.timerStartedAt || null;
+    if (timerStartedAt && targetStatus !== row.status && ["attente_pieces", "controle", "cloture"].includes(targetStatus)) {
+      durationSeconds += Math.max(0, Math.floor((Date.parse(ts) - Date.parse(timerStartedAt)) / 1000));
+      timerStartedAt = null;
+      workOrder.workFinishTime = ts.slice(11, 16);
+      workOrder.manHours = Number((durationSeconds / 3600 * Number(workOrder.actualWorkers || 0)).toFixed(2));
+    }
+    // Compatibilité avec les anciennes versions du client; le chronomètre serveur reste la source réelle.
+    if (body.durationMinutes !== undefined && !row.timerStartedAt) {
+      durationSeconds = int(body.durationMinutes, { name: "durée", min: 0, max: 1_000_000, fallback: row.durationMinutes || 0 }) * 60;
     }
 
     // Attribution
@@ -495,7 +544,7 @@ router.put("/:id", (req, res, next) => {
 
     db.prepare(
       `UPDATE ots SET type=?,priority=?,description=?,technicianId=?,superviseur=?,dueDate=?,tasks=?,partsUsed=?,
-        status=?,rcaSymptom=?,rcaCause=?,rcaRemedy=?,rcaJson=?,history=?,durationMinutes=?,loto=?,
+        status=?,rcaSymptom=?,rcaCause=?,rcaRemedy=?,rcaJson=?,history=?,durationMinutes=?,durationSeconds=?,timerStartedAt=?,loto=?,
         signature_tech=?,signature_supervisor=?,signatureTechBy=?,signatureTechAt=?,signatureSupervisorBy=?,signatureSupervisorAt=?,workOrderJson=?,closedAt=?,closedBy=?,reopenedAt=?,updated_at=? WHERE id=?`
     ).run(
       body.type !== undefined ? oneOf(body.type, TYPES, "type") : row.type,
@@ -508,9 +557,7 @@ router.put("/:id", (req, res, next) => {
       newParts ? JSON.stringify(newParts) : row.partsUsed,
       status, rcaSymptom, rcaCause, rcaRemedy, rcaJson,
       JSON.stringify(history.slice(-200)),
-      body.durationMinutes !== undefined
-        ? int(body.durationMinutes, { name: "durée", min: 0, max: 1_000_000, fallback: row.durationMinutes || 0 })
-        : row.durationMinutes || 0,
+      Math.floor(durationSeconds / 60), durationSeconds, timerStartedAt,
       body.loto !== undefined ? (body.loto ? 1 : 0) : row.loto || 0,
       signatureTech, signatureSupervisor, signatureTechBy, signatureTechAt, signatureSupervisorBy, signatureSupervisorAt,
       JSON.stringify(workOrder), closedAt, closedBy, reopenedAt, ts, row.id

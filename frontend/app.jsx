@@ -541,9 +541,11 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 
 
 .work-order-paper { background:#fff; color:#111; border:1px solid #222; padding:20px 24px; font-family:Arial, sans-serif; font-size:10px; line-height:1.25; max-width:840px; margin:0 auto; }
-.wo-header { display:flex; justify-content:space-between; border-bottom:2px solid #111; padding-bottom:7px; }
+.wo-header { display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #111; padding:0 0 7px; min-height:66px; }
+.wo-brand { display:flex; align-items:center; gap:14px; }
+.wo-brand img { width:78px; height:56px; object-fit:contain; }
 .wo-header h1 { font-size:21px; margin:0 0 3px; }
-.wo-header div:last-child { line-height:1.5; }
+.wo-document-meta { line-height:1.5; text-align:right; }
 .wo-meta { display:flex; justify-content:space-between; margin:9px 0 4px; }
 .wo-priority { padding:5px 0; border-bottom:1px solid #aaa; }
 .wo-priority-value { font-weight:700; margin-left:8px; }
@@ -962,67 +964,87 @@ function QrScannerModal({ isOpen, onClose, onDetected, lang = "fr" }) {
 // =====================================================================
 // COMPOSANT : RAPPORT PDF OFFICIEL CIMKO (DYNAMIQUE, BILINGUE & VRAIS NOMS)
 // =====================================================================
-function PrintableWorkOrder({ report, equipment, users, onClose }) {
+function PrintableWorkOrder({ report, equipment, users, onClose, lang = "fr" }) {
+  const en = lang === "en";
+  const L = (fr, english) => en ? english : fr;
   const data = report?.workOrder || {};
   const tech = toArr(users).find((u) => u.id === report?.technicianId);
   const requester = toArr(users).find((u) => u.id === report?.createdBy);
   const date = (value) => value ? String(value).slice(0, 10) : "________________";
   const check = (items, value, label) => <span style={{ marginRight: 12, whiteSpace: "nowrap" }}>{items?.includes(value) ? "☒" : "☐"} {label}</span>;
-  const priority = { critique: "Emergency", haute: "High", normale: "Medium" }[report?.priority] || "Low";
+  const priorityIndex = { critique: 0, haute: 1, normale: 2 }[report?.priority] ?? 3;
+  const priorityOptions = en ? ["Emergency","High","Medium","Low"] : ["Urgence","Élevée","Moyenne","Faible"];
   const parts = [...(data.spareParts || []), ...(report?.partsUsed || []).map((p) => ({ description: p.name, partNo: p.ref, qty: p.qty, amount: p.totalPrice ?? "" }))].slice(0, 6);
+  const actualWorkers = Number(data.actualWorkers || 0);
+  const calculatedManHours = Number((Number(report?.durationSeconds || 0) / 3600 * actualWorkers).toFixed(2));
+  const hoursForCost = Number(report?.durationSeconds || 0) / 3600 * actualWorkers;
+  const laborCost = hoursForCost * Number(data.laborRatePerHour || 0);
+  const partsCost = (report?.partsUsed || []).reduce((sum, part) => sum + Number(part.totalPrice ?? (part.qty || 0) * (part.unitPrice || 0)), 0);
+  const totalCost = laborCost + partsCost;
   return (
-    <Modal title="Work Order · NYA-ELC-WO-101.00" onClose={onClose} maxWidth={900}
-      footer={<><button className="btn secondary" onClick={onClose}>Fermer</button><button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> Imprimer / Enregistrer PDF</button></>}>
+    <Modal title={`${L("Ordre de travail","Work Order")} · NYA-ELC-WO-101.00`} onClose={onClose} maxWidth={900}
+      footer={<><button className="btn secondary" onClick={onClose}>{L("Fermer","Close")}</button><button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> {L("Imprimer / Enregistrer en PDF","Print / Save as PDF")}</button></>}>
       <div className="no-print" style={{ marginBottom: 10, color: COLORS.muted, fontSize: 12 }}>
-        Le document reprend les champs du modèle joint. Choisissez « Enregistrer en PDF » dans la fenêtre d'impression.
-        <a href="/assets/source-registers/Work%20Order%20Format.pdf" target="_blank" rel="noreferrer" style={{ marginLeft:8 }}>Ouvrir le modèle source fourni</a>
+        {L("Le formulaire suit le modèle Work Order fourni; les champs se mettent à jour avec les données enregistrées de l'OT.","This form follows the supplied Work Order template and is populated from the saved OT data.")}
+        <a href="/assets/source-registers/Work%20Order%20Format.pdf" target="_blank" rel="noreferrer" style={{ marginLeft:8 }}>{L("Ouvrir le modèle source","Open source template")}</a>
       </div>
       <div id="work-order-print-area" className="work-order-paper">
         <header className="wo-header">
-          <div><h1>WORK ORDER</h1><b>{report?.dept === "mecanique" ? "Mechanical Department" : "E&I Department"}</b></div>
-          <div style={{ textAlign: "right" }}><b>{date(report?.createdOn)}</b><br />Page 1 de 1<br /><b>NYA-ELC-WO-101.00</b></div>
+          <div className="wo-brand"><img src="/assets/logo.png" alt="CIMKO" /><div><h1>{L("ORDRE DE TRAVAIL","WORK ORDER")}</h1><b>{report?.dept === "mecanique" ? L("Département mécanique","Mechanical Department") : L("Département E&I","E&I Department")}</b></div></div>
+          <div className="wo-document-meta"><b>{date(report?.createdOn)}</b><br />{L("Page 1 sur 1","Page 1 of 1")}<br /><b>NYA-ELC-WO-101.00</b></div>
         </header>
-        <div className="wo-meta"><b>Work Order No.:</b> {report?.number || "_____________________"}<span><b>Date Issued:</b> {date(report?.createdOn)}</span></div>
-        <div className="wo-priority"><b>Priority:</b> {["Emergency","High","Medium","Low"].map((v)=><span key={v} style={{marginRight:12,whiteSpace:"nowrap"}}>{priority===v?"☒":"☐"} {v}</span>)}
-        </div>
-        <h2>1. Equipment Information</h2>
+        <div className="wo-meta"><b>{L("N° Work Order :","Work Order No.:")}</b> {report?.number || "_____________________"}<span><b>{L("Date d'émission :","Date Issued:")}</b> {date(report?.createdOn)}</span></div>
+        <div className="wo-priority"><b>{L("Priorité :","Priority:")}</b> {priorityOptions.map((value,index)=><span key={value} style={{marginRight:12,whiteSpace:"nowrap"}}>{priorityIndex===index?"☒":"☐"} {value}</span>)}</div>
+        <h2>1. {L("Informations sur l'équipement","Equipment Information")}</h2>
         <table className="wo-grid"><tbody>
-          <tr><th>Item</th><th>Details</th><th>Item</th><th>Details</th></tr>
-          <tr><td>Equipment Name</td><td>{report?.equipmentName || "—"}</td><td>Manufacturer</td><td>{equipment?.manufacturer || "—"}</td></tr>
-          <tr><td>Equipment Tag</td><td>{report?.equipmentTag || "—"}</td><td>Voltage / Signal Type</td><td>{data.voltageSignalType || "—"}</td></tr>
-          <tr><td>Area / Section</td><td>{equipment?.area || `Area ${report?.zoneCode || "—"}`}</td><td>Asset No</td><td>{data.assetNo || equipment?.serial || "—"}</td></tr>
+          <tr><th>{L("Élément","Item")}</th><th>{L("Détails","Details")}</th><th>{L("Élément","Item")}</th><th>{L("Détails","Details")}</th></tr>
+          <tr><td>{L("Nom de l'équipement","Equipment Name")}</td><td>{report?.equipmentName || "—"}</td><td>{L("Fabricant","Manufacturer")}</td><td>{equipment?.manufacturer || "—"}</td></tr>
+          <tr><td>{L("Tag équipement","Equipment Tag")}</td><td>{report?.equipmentTag || "—"}</td><td>{L("Tension / type de signal","Voltage / Signal Type")}</td><td>{data.voltageSignalType || "—"}</td></tr>
+          <tr><td>{L("Zone / secteur","Area / Section")}</td><td>{equipment?.area || `${L("Zone","Area")} ${report?.zoneCode || "—"}`}</td><td>{L("N° d'actif","Asset No")}</td><td>{data.assetNo || equipment?.serial || "—"}</td></tr>
         </tbody></table>
-        <h2>2. Work Request Details</h2>
-        <div className="wo-line-grid"><span>Requested By: {data.requestedBy || requester?.nom || "_________________________"}</span><span>Name: {data.requesterName || requester?.matricule || "__________"}</span><span>Request Date: {date(data.requestDate || report?.createdOn)}</span></div>
-        <div className="wo-label">Description of Problem:</div><div className="wo-box wo-description">{report?.description || " "}</div>
-        <div className="wo-label">Observed Symptoms</div><div className="wo-checks">
-          {check(data.symptoms, "equipment_tripped", "Equipment Tripped")}{check(data.symptoms, "no_power", "No Power Supply")}{check(data.symptoms, "instrument_failure", "Instrument Failure")}{check(data.symptoms, "calibration_required", "Calibration Required")}{check(data.symptoms, "communication_fault", "Communication Fault")}{check(data.symptoms, "motor_not_running", "Motor Not Running")}{check(data.symptoms, "sensor_defective", "Sensor Defective")}{check(data.symptoms, "other", `Other: ${data.observedSymptomsOther || "________"}`)}
+        <h2>2. {L("Détails de la demande de travaux","Work Request Details")}</h2>
+        <div className="wo-line-grid"><span>{L("Demandé par :","Requested By:")} {data.requestedBy || requester?.nom || "_________________________"}</span><span>{L("Nom :","Name:")} {data.requesterName || requester?.matricule || "__________"}</span><span>{L("Date de demande :","Request Date:")} {date(data.requestDate || report?.createdOn)}</span></div>
+        <div className="wo-label">{L("Description du problème :","Description of Problem:")}</div><div className="wo-box wo-description">{report?.description || " "}</div>
+        <div className="wo-label">{L("Symptômes observés","Observed Symptoms")}</div><div className="wo-checks">
+          {check(data.symptoms,"equipment_tripped",L("Équipement déclenché","Equipment Tripped"))}{check(data.symptoms,"no_power",L("Absence d'alimentation","No Power Supply"))}{check(data.symptoms,"instrument_failure",L("Défaillance instrument","Instrument Failure"))}{check(data.symptoms,"calibration_required",L("Étalonnage requis","Calibration Required"))}{check(data.symptoms,"communication_fault",L("Défaut de communication","Communication Fault"))}{check(data.symptoms,"motor_not_running",L("Moteur à l'arrêt","Motor Not Running"))}{check(data.symptoms,"sensor_defective",L("Capteur défectueux","Sensor Defective"))}{check(data.symptoms,"other",`${L("Autre","Other")}: ${data.observedSymptomsOther || "________"}`)}
         </div>
-        <h2>3. Job Planning</h2>
-        <div className="wo-label">Type of Work</div><div className="wo-checks">
-          {check(data.workTypes, "breakdown", "Breakdown Maintenance")}{check(data.workTypes, "preventive", "Preventive Maintenance")}{check(data.workTypes, "predictive", "Predictive Maintenance")}{check(data.workTypes, "calibration", "Calibration")}{check(data.workTypes, "inspection", "Inspection")}{check(data.workTypes, "modification", "Modification")}{check(data.workTypes, "shutdown", "Shutdown Activity")}
+        <h2>3. {L("Planification du travail","Job Planning")}</h2>
+        <div className="wo-label">{L("Type de travail :","Type of Work:")}</div><div className="wo-checks">
+          {check(data.workTypes,"breakdown",L("Maintenance corrective","Breakdown Maintenance"))}{check(data.workTypes,"preventive",L("Maintenance préventive","Preventive Maintenance"))}{check(data.workTypes,"predictive",L("Maintenance prédictive","Predictive Maintenance"))}{check(data.workTypes,"calibration",L("Étalonnage","Calibration"))}{check(data.workTypes,"inspection",L("Inspection","Inspection"))}{check(data.workTypes,"modification",L("Modification","Modification"))}{check(data.workTypes,"shutdown",L("Travaux d'arrêt","Shutdown Activity"))}
         </div>
-        <div className="wo-label">Required Resources</div><table className="wo-grid"><tbody><tr><th>Resource</th><th>Electrician</th><th>Inst. Technician</th><th>Supervisor</th><th>Contractor</th></tr><tr><td>Quantity</td>{["electrician", "instrumentTechnician", "supervisor", "contractor"].map((key) => <td key={key}>{data.resources?.[key] || ""}</td>)}</tr></tbody></table>
-        <div className="wo-label">Spare Parts Required</div><table className="wo-grid"><tbody><tr><th>Part Description</th><th>Part No.</th><th>Qty</th><th>Amount</th></tr>{[0,1,2].map((i) => { const p = parts[i] || {}; return <tr key={i}><td>{p.description || ""}</td><td>{p.partNo || ""}</td><td>{p.qty || ""}</td><td>{p.amount || ""}</td></tr>; })}</tbody></table>
-        <h2>4. Safety Requirements</h2><div className="wo-checks">
-          {check(data.safety, "ptw", "Permit to Work (PTW)")}{check(data.safety, "electrical_isolation", "Electrical Isolation")}{check(data.safety, "loto", "Lock Out Tag Out (LOTO)")}{check(data.safety, "gas_test", "Gas Test")}{check(data.safety, "working_at_height", "Working at Height")}{check(data.safety, "hot_work", "Hot Work Permit")}{check(data.safety, "ppe", "PPE Required")}
-        </div><div className="wo-label">Remarks:</div><div className="wo-box wo-short">{data.safetyRemarks || " "}</div>
-        <h2>5. Work Execution - Job Performed</h2><div className="wo-box wo-execution">{data.workPerformed || " "}</div>
-        <h2>6. Completion Details</h2>
-        <div className="wo-line-grid"><span>Work Start Time: {data.workStartTime || "__________"}</span><span>Work Finish Time: {data.workFinishTime || "__________"}</span><span>Total Man-Hours: {data.manHours ?? "__________"}</span><span>Equipment Status: {data.equipmentStatus || "__________"}</span></div>
-        <table className="wo-grid wo-signatures"><tbody><tr><th>Designation</th><th>Signature</th><th>Date</th></tr>
-          <tr><td>Technician · {tech?.nom || ""}</td><td>{report?.signature_tech ? <img src={report.signature_tech} alt="Technician signature" /> : ""}</td><td>{date(report?.signatureTechAt)}</td></tr>
-          <tr><td>Supervisor · {report?.closedBy || report?.superviseur || ""}</td><td>{report?.signature_supervisor ? <img src={report.signature_supervisor} alt="Supervisor signature" /> : ""}</td><td>{date(report?.signatureSupervisorAt || report?.closedAt)}</td></tr>
+        <div className="wo-label">{L("Ressources requises","Required Resources")}</div><table className="wo-grid"><tbody><tr><th>{L("Ressource","Resource")}</th><th>{L("Électricien","Electrician")}</th><th>{L("Technicien instr.","Inst. Technician")}</th><th>{L("Superviseur","Supervisor")}</th><th>{L("Sous-traitant","Contractor")}</th></tr><tr><td>{L("Quantité","Quantity")}</td>{["electrician","instrumentTechnician","supervisor","contractor"].map(key=><td key={key}>{data.resources?.[key] || ""}</td>)}</tr></tbody></table>
+        <div className="wo-label">{L("Pièces de rechange requises","Spare Parts Required")}</div><table className="wo-grid"><tbody><tr><th>{L("Description pièce","Part Description")}</th><th>{L("Référence","Part No.")}</th><th>{L("Qté","Qty")}</th><th>{L("Montant","Amount")}</th></tr>{[0,1,2].map(i=>{const part=parts[i]||{};return <tr key={i}><td>{part.description||""}</td><td>{part.partNo||""}</td><td>{part.qty||""}</td><td>{part.amount||""}</td></tr>;})}</tbody></table>
+        <h2>4. {L("Exigences de sécurité","Safety Requirements")}</h2><div className="wo-checks">
+          {check(data.safety,"ptw",L("Permis de travail (PTW)","Permit to Work (PTW)"))}{check(data.safety,"electrical_isolation",L("Consignation électrique","Electrical Isolation"))}{check(data.safety,"loto",L("Consignation LOTO","Lock Out Tag Out (LOTO)"))}{check(data.safety,"gas_test",L("Test de gaz","Gas Test"))}{check(data.safety,"working_at_height",L("Travail en hauteur","Working at Height"))}{check(data.safety,"hot_work",L("Permis feu","Hot Work Permit"))}{check(data.safety,"ppe",L("EPI requis","PPE Required"))}
+        </div><div className="wo-label">{L("Remarques :","Remarks:")}</div><div className="wo-box wo-short">{data.safetyRemarks || " "}</div>
+        <h2>5. {L("Exécution des travaux","Work Execution - Job Performed")}</h2><div className="wo-box wo-execution">{data.workPerformed || " "}</div>
+        <h2>6. {L("Détails de clôture","Completion Details")}</h2>
+        <div className="wo-line-grid"><span>{L("Début :","Work Start Time:")} {data.workStartTime || "__________"}</span><span>{L("Fin :","Work Finish Time:")} {data.workFinishTime || "__________"}</span><span>{L("Heures-homme :","Total Man-Hours:")} {calculatedManHours.toFixed(2)}</span><span>{L("Effectif réel :","Actual workers:")} {data.actualWorkers || "—"}</span><span>{L("État équipement :","Equipment Status:")} {data.equipmentStatus || "__________"}</span></div>
+        <div className="wo-label">{L("Coût réel de l'intervention","Actual Intervention Cost")}</div><table className="wo-grid"><tbody><tr><th>{L("Main-d'œuvre","Labor")}</th><th>{L("Pièces consommées","Consumed parts")}</th><th>{L("Total","Total")}</th></tr><tr><td>${laborCost.toFixed(2)}</td><td>${partsCost.toFixed(2)}</td><td><b>${totalCost.toFixed(2)}</b></td></tr></tbody></table>
+        <table className="wo-grid wo-signatures"><tbody><tr><th>{L("Désignation","Designation")}</th><th>{L("Signature","Signature")}</th><th>{L("Date","Date")}</th></tr>
+          <tr><td>{L("Technicien","Technician")} · {tech?.nom || ""}</td><td>{report?.signature_tech ? <img src={report.signature_tech} alt="Technician signature" /> : ""}</td><td>{date(report?.signatureTechAt)}</td></tr>
+          <tr><td>{L("Superviseur","Supervisor")} · {report?.closedBy || report?.superviseur || ""}</td><td>{report?.signature_supervisor ? <img src={report.signature_supervisor} alt="Supervisor signature" /> : ""}</td><td>{date(report?.signatureSupervisorAt || report?.closedAt)}</td></tr>
         </tbody></table>
       </div>
     </Modal>
   );
 }
 
-function WorkOrderFields({ ot, equipment, canEdit, onSave }) {
-  const [draft, setDraft] = useState(ot.workOrder || {});
+function WorkOrderFields({ ot, equipment, canEdit, onSave, elapsedSeconds = 0, lang = "fr" }) {
+  const en = lang === "en";
+  const initialWorkOrder = ot.workOrder || {};
+  const [draft, setDraft] = useState(initialWorkOrder);
   const [busy, setBusy] = useState(false);
-  useEffect(() => setDraft(ot.workOrder || {}), [ot.id, ot.updatedAt]);
+  const [saveState, setSaveState] = useState("saved");
+  const savedSnapshot = useRef(JSON.stringify(initialWorkOrder));
+  const saveCallback = useRef(onSave);
+  saveCallback.current = onSave;
+  useEffect(() => {
+    const saved = ot.workOrder || {};
+    setDraft(saved);
+    savedSnapshot.current = JSON.stringify(saved);
+    setSaveState("saved");
+  }, [ot.id, ot.updatedAt]);
   const set = (key, value) => setDraft((prev) => ({ ...prev, [key]: value }));
   const toggle = (key, value) => setDraft((prev) => ({ ...prev, [key]: (prev[key] || []).includes(value) ? prev[key].filter((x) => x !== value) : [...(prev[key] || []), value] }));
   const resource = (key, value) => setDraft((prev) => ({ ...prev, resources: { ...(prev.resources || {}), [key]: value === "" ? 0 : Number(value) } }));
@@ -1032,42 +1054,64 @@ function WorkOrderFields({ ot, equipment, canEdit, onSave }) {
     parts[index] = { ...parts[index], [key]: key === "qty" ? (value === "" ? 0 : Number(value)) : value };
     return { ...prev, spareParts: parts };
   });
-  async function save() {
+  async function save(snapshot = draft, silent = false) {
     setBusy(true);
-    try { await onSave(draft); }
-    finally { setBusy(false); }
+    setSaveState("saving");
+    try {
+      await saveCallback.current(snapshot, { silent });
+      savedSnapshot.current = JSON.stringify(snapshot);
+      setSaveState("saved");
+    } catch (error) {
+      setSaveState("error");
+      throw error;
+    } finally { setBusy(false); }
   }
-  const smallInput = (key, label, type = "text") => <label className="field" style={{ flex: 1, minWidth: 150 }}><span>{label}</span><input type={type} value={draft[key] || ""} disabled={!canEdit} onChange={(e) => set(key, e.target.value)} /></label>;
-  const symptomLabels = [["equipment_tripped","Equipment tripped"],["no_power","No power supply"],["instrument_failure","Instrument failure"],["calibration_required","Calibration required"],["communication_fault","Communication fault"],["motor_not_running","Motor not running"],["sensor_defective","Sensor defective"],["other","Other"]];
-  const workTypes = [["breakdown","Breakdown"],["preventive","Preventive"],["predictive","Predictive"],["calibration","Calibration"],["inspection","Inspection"],["modification","Modification"],["shutdown","Shutdown"]];
-  const safety = [["ptw","PTW"],["electrical_isolation","Electrical isolation"],["loto","LOTO"],["gas_test","Gas test"],["working_at_height","Working at height"],["hot_work","Hot work"],["ppe","PPE"]];
+  useEffect(() => {
+    if (!canEdit) return undefined;
+    const snapshot = JSON.stringify(draft);
+    if (snapshot === savedSnapshot.current) return undefined;
+    setSaveState("pending");
+    const timeout = setTimeout(() => save(draft, true).catch(() => {}), 900);
+    return () => clearTimeout(timeout);
+  }, [draft, canEdit, ot.id]);
+  const smallInput = (key, label, type = "text", readOnly = false) => <label className="field" style={{ flex: 1, minWidth: 150 }}><span>{label}</span><input type={type} value={draft[key] ?? ""} disabled={!canEdit || readOnly} readOnly={readOnly} onChange={(e) => set(key, e.target.value)} /></label>;
+  const calculatedManHours = Number((Number(elapsedSeconds || 0) / 3600 * Number(draft.actualWorkers || 0)).toFixed(2));
+  const symptomLabels = en ? [["equipment_tripped","Equipment tripped"],["no_power","No power supply"],["instrument_failure","Instrument failure"],["calibration_required","Calibration required"],["communication_fault","Communication fault"],["motor_not_running","Motor not running"],["sensor_defective","Sensor defective"],["other","Other"]] : [["equipment_tripped","Équipement déclenché"],["no_power","Absence d'alimentation"],["instrument_failure","Défaillance instrument"],["calibration_required","Étalonnage requis"],["communication_fault","Défaut de communication"],["motor_not_running","Moteur à l'arrêt"],["sensor_defective","Capteur défectueux"],["other","Autre"]];
+  const workTypes = en ? [["breakdown","Breakdown"],["preventive","Preventive"],["predictive","Predictive"],["calibration","Calibration"],["inspection","Inspection"],["modification","Modification"],["shutdown","Shutdown activity"]] : [["breakdown","Panne"],["preventive","Préventif"],["predictive","Prédictif"],["calibration","Étalonnage"],["inspection","Inspection"],["modification","Modification"],["shutdown","Travaux d'arrêt"]];
+  const safety = en ? [["ptw","Permit to Work (PTW)"],["electrical_isolation","Electrical isolation"],["loto","Lock Out Tag Out (LOTO)"],["gas_test","Gas test"],["working_at_height","Working at height"],["hot_work","Hot work permit"],["ppe","PPE required"]] : [["ptw","Permis de travail (PTW)"],["electrical_isolation","Consignation électrique"],["loto","Consignation LOTO"],["gas_test","Test de gaz"],["working_at_height","Travail en hauteur"],["hot_work","Permis feu"],["ppe","EPI requis"]];
   const checks = (key, items) => <div style={{ display:"flex", flexWrap:"wrap", gap:"6px 12px", margin:"5px 0 10px" }}>{items.map(([v,label])=><label key={v} style={{ fontSize:11, display:"inline-flex", gap:4, alignItems:"center" }}><input type="checkbox" disabled={!canEdit} checked={(draft[key]||[]).includes(v)} onChange={()=>toggle(key,v)} />{label}</label>)}</div>;
   return <section style={{ border:"1px solid #D3DBE1", borderRadius:10, padding:12, margin:"14px 0", background:"#fff" }}>
-    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10 }}><b>Formulaire Work Order · NYA-ELC-WO-101.00</b><span style={{ fontSize:10, color:COLORS.muted }}>Synchronisé avec l'OT</span></div>
-    <div style={{ marginTop:8, display:"flex", flexWrap:"wrap", gap:8 }}>{smallInput("requestedBy","Demandé par")}{smallInput("requesterName","Nom du demandeur")}{smallInput("requestDate","Date de demande","date")}{smallInput("voltageSignalType","Tension / type de signal")}{smallInput("assetNo","N° d'actif")}</div>
-    <div style={{ marginTop:6, fontSize:11, fontWeight:700 }}>Symptômes constatés</div>{checks("symptoms",symptomLabels)}{(draft.symptoms||[]).includes("other") && smallInput("observedSymptomsOther","Autre symptôme")}
-    <div style={{ fontSize:11, fontWeight:700 }}>Type de travail</div>{checks("workTypes",workTypes)}
-    <div style={{ fontSize:11, fontWeight:700 }}>Ressources requises (quantités)</div>
-    <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>{[["electrician","Électricien"],["instrumentTechnician","Technicien instrumentation"],["supervisor","Superviseur"],["contractor","Sous-traitant"]].map(([key,label])=><label key={key} className="field" style={{ minWidth:120, flex:1 }}><span>{label}</span><input type="number" min="0" value={draft.resources?.[key] || ""} disabled={!canEdit} onChange={(e)=>resource(key,e.target.value)} /></label>)}</div>
-    <div style={{ fontSize:11, fontWeight:700, marginTop:8 }}>Pièces de rechange requises (modèle: description, référence, quantité, montant)</div>
+    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10 }}><b>{en ? "Work Order form · NYA-ELC-WO-101.00" : "Formulaire Work Order · NYA-ELC-WO-101.00"}</b><span style={{ fontSize:10, color: saveState === "error" ? COLORS.danger : COLORS.muted }}>{saveState === "saving" || saveState === "pending" ? (en ? "Saving…" : "Enregistrement…") : saveState === "error" ? (en ? "Save failed — retry" : "Échec d'enregistrement — réessayez") : (en ? "Auto-saved to OT" : "Enregistré automatiquement dans l'OT")}</span></div>
+    <div style={{ marginTop:8, display:"flex", flexWrap:"wrap", gap:8 }}>{smallInput("requestedBy",en?"Requested by":"Demandé par")}{smallInput("requesterName",en?"Requester name":"Nom du demandeur")}{smallInput("requestDate",en?"Request date":"Date de demande","date")}{smallInput("voltageSignalType",en?"Voltage / signal type":"Tension / type de signal")}{smallInput("assetNo",en?"Asset No.":"N° d'actif")}</div>
+    <div style={{ marginTop:6, fontSize:11, fontWeight:700 }}>{en ? "Observed symptoms" : "Symptômes constatés"}</div>{checks("symptoms",symptomLabels)}{(draft.symptoms||[]).includes("other") && smallInput("observedSymptomsOther",en?"Other symptom":"Autre symptôme")}
+    <div style={{ fontSize:11, fontWeight:700 }}>{en ? "Type of work" : "Type de travail"}</div>{checks("workTypes",workTypes)}
+    <div style={{ fontSize:11, fontWeight:700 }}>{en ? "Required resources (quantity)" : "Ressources requises (quantités)"}</div>
+    <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>{(en ? [["electrician","Electrician"],["instrumentTechnician","Instrumentation technician"],["supervisor","Supervisor"],["contractor","Contractor"]] : [["electrician","Électricien"],["instrumentTechnician","Technicien instrumentation"],["supervisor","Superviseur"],["contractor","Sous-traitant"]]).map(([key,label])=><label key={key} className="field" style={{ minWidth:120, flex:1 }}><span>{label}</span><input type="number" min="0" value={draft.resources?.[key] ?? ""} disabled={!canEdit} onChange={(e)=>resource(key,e.target.value)} /></label>)}</div>
+    <div style={{ fontSize:11, fontWeight:700, marginTop:8 }}>{en ? "Spare parts required (description, reference, quantity, amount)" : "Pièces de rechange requises (description, référence, quantité, montant)"}</div>
     {[0,1,2].map((i)=><div key={i} style={{display:"flex",gap:6,flexWrap:"wrap",margin:"4px 0"}}>
-      <input placeholder="Description" disabled={!canEdit} value={draft.spareParts?.[i]?.description||""} onChange={e=>setSparePart(i,"description",e.target.value)} style={{flex:2,minWidth:130}}/>
-      <input placeholder="Part No." disabled={!canEdit} value={draft.spareParts?.[i]?.partNo||""} onChange={e=>setSparePart(i,"partNo",e.target.value)} style={{flex:1,minWidth:95}}/>
-      <input type="number" min="0" placeholder="Qty" disabled={!canEdit} value={draft.spareParts?.[i]?.qty||""} onChange={e=>setSparePart(i,"qty",e.target.value)} style={{width:68}}/>
-      <input placeholder="Amount" disabled={!canEdit} value={draft.spareParts?.[i]?.amount||""} onChange={e=>setSparePart(i,"amount",e.target.value)} style={{width:90}}/>
+      <input placeholder={en?"Description":"Description"} aria-label={en?"Part description":"Description pièce"} disabled={!canEdit} value={draft.spareParts?.[i]?.description||""} onChange={e=>setSparePart(i,"description",e.target.value)} style={{flex:2,minWidth:130}}/>
+      <input placeholder="Part No." aria-label={en?"Part number":"Référence pièce"} disabled={!canEdit} value={draft.spareParts?.[i]?.partNo||""} onChange={e=>setSparePart(i,"partNo",e.target.value)} style={{flex:1,minWidth:95}}/>
+      <input type="number" min="0" placeholder={en?"Qty":"Qté"} aria-label={en?"Quantity":"Quantité"} disabled={!canEdit} value={draft.spareParts?.[i]?.qty||""} onChange={e=>setSparePart(i,"qty",e.target.value)} style={{width:68}}/>
+      <input type="number" min="0" step="0.01" placeholder={en?"Amount":"Montant"} aria-label={en?"Amount":"Montant"} disabled={!canEdit} value={draft.spareParts?.[i]?.amount||""} onChange={e=>setSparePart(i,"amount",e.target.value)} style={{width:90}}/>
     </div>)}
-    <div style={{ fontSize:11, fontWeight:700, marginTop:8 }}>Sécurité</div>{checks("safety",safety)}
-    <label className="field"><span>Remarques sécurité</span><textarea rows="2" value={draft.safetyRemarks||""} disabled={!canEdit} onChange={(e)=>set("safetyRemarks",e.target.value)} /></label>
-    <label className="field" style={{ marginTop:8 }}><span>5. Work Execution — Job Performed</span><textarea rows="4" value={draft.workPerformed||""} disabled={!canEdit} onChange={(e)=>set("workPerformed",e.target.value)} /></label>
-    <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginTop:8 }}>{smallInput("workStartTime","Heure de début","time")}{smallInput("workFinishTime","Heure de fin","time")}{smallInput("manHours","Total heures-homme","number")}{smallInput("equipmentStatus","État de l'équipement")}</div>
-    {canEdit && <button className="btn primary tiny" style={{ marginTop:10 }} disabled={busy} onClick={save}><Icon name="save" size={13}/>{busy?" Enregistrement…":" Enregistrer le Work Order"}</button>}
-    <div style={{ fontSize:10, color:COLORS.muted, marginTop:8 }}>Équipement : {equipment?.tag || ot.equipmentTag} · {equipment?.area || `Area ${ot.zoneCode}`} · Zone {ot.zoneCode || "—"}</div>
+    <div style={{ fontSize:11, fontWeight:700, marginTop:8 }}>{en ? "Safety requirements" : "Sécurité"}</div>{checks("safety",safety)}
+    <label className="field"><span>{en?"Safety remarks":"Remarques sécurité"}</span><textarea rows="2" value={draft.safetyRemarks||""} disabled={!canEdit} onChange={(e)=>set("safetyRemarks",e.target.value)} /></label>
+    <label className="field" style={{ marginTop:8 }}><span>{en ? "5. Work Execution — Job Performed" : "5. Exécution — travaux réalisés"}</span><textarea rows="4" value={draft.workPerformed||""} disabled={!canEdit} onChange={(e)=>set("workPerformed",e.target.value)} /></label>
+    <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginTop:8 }}>
+      {smallInput("workStartTime",en?"Work start time (timer)":"Début d'intervention (chrono)","time",true)}
+      {smallInput("workFinishTime",en?"Work finish time (timer)":"Fin d'intervention (chrono)","time",true)}
+      <label className="field" style={{flex:1,minWidth:150}}><span>{en?"Total man-hours (from timer)":"Heures-homme (calculées par chrono)"}</span><input type="number" value={calculatedManHours.toFixed(2)} readOnly disabled /></label>
+      {smallInput("actualWorkers",en?"Actual workers":"Effectif réel","number")}
+      {smallInput("laborRatePerHour",en?"Actual labor rate / hour ($)":"Taux réel main-d'œuvre / h ($)","number")}
+      {smallInput("equipmentStatus",en?"Equipment status":"État de l'équipement")}
+    </div>
+    {canEdit && <button className="btn primary tiny" style={{ marginTop:10 }} disabled={busy} onClick={()=>save(draft,false)}><Icon name="save" size={13}/>{busy?(en?" Saving…":" Enregistrement…"):(en?" Save Work Order":" Enregistrer le Work Order")}</button>}
+    <div style={{ fontSize:10, color:COLORS.muted, marginTop:8 }}>{en?"Equipment":"Équipement"} : {equipment?.tag || ot.equipmentTag} · {equipment?.area || `${en?"Area":"Zone"} ${ot.zoneCode || "—"}`} · {en?"Area":"Zone"} {ot.zoneCode || "—"}</div>
   </section>;
 }
 
 
-function PrintableCimkoReport({ report, users, onClose, onSaved, canEditImages = false }) {
-  const [reportLang, setReportLang] = useState("fr");
+function PrintableCimkoReport({ report, users, onClose, onSaved, canEditImages = false, lang = "fr" }) {
   const [images, setImages] = useState(report?.images || []);
 
   const safeUsers = toArr(users);
@@ -1117,30 +1161,21 @@ function PrintableCimkoReport({ report, users, onClose, onSaved, canEditImages =
     reader.readAsDataURL(file);
   };
 
-  const isFr = reportLang === "fr";
+  const isFr = lang === "fr";
 
   return (
     <Modal title={isFr ? "Rapport d'Intervention Officiel CIMKO" : "Official CIMKO Intervention Report"} maxWidth={880} onClose={onClose}
       footer={<>
         <button className="btn secondary" onClick={onClose}>{isFr ? "Fermer" : "Close"}</button>
-        <button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> {isFr ? "Imprimer / Exporter PDF" : "Print / Export PDF"}</button>
+        <button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> {isFr ? "Imprimer le rapport / PDF" : "Print intervention report / PDF"}</button>
       </>}>
 
-      <div className="no-print" style={{ background: "#EEF2F4", padding: "10px 14px", borderRadius: 8, display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 700 }}>Langue du document :</span>
-          <div className="nav-lang" style={{ background: "white", border: "1px solid #D3DBE1" }}>
-            <button className={reportLang === "fr" ? "active" : ""} onClick={() => setReportLang("fr")}>FR</button>
-            <button className={reportLang === "en" ? "active" : ""} onClick={() => setReportLang("en")}>EN</button>
-          </div>
-        </div>
-        {canEditImages && images.length < 2 && (
-          <label className="btn tiny primary" style={{ cursor: "pointer" }}>
-            <Icon name="camera" size={13} /> {isFr ? "Joindre une photo au rapport" : "Attach a report photo"}
-            <input type="file" accept="image/*" onChange={handleAddImage} style={{ display: "none" }} />
-          </label>
-        )}
-      </div>
+      {canEditImages && images.length < 2 && <div className="no-print" style={{ display:"flex",justifyContent:"flex-end",marginBottom:12 }}>
+        <label className="btn tiny primary" style={{ cursor: "pointer" }}>
+          <Icon name="camera" size={13} /> {isFr ? "Joindre une photo au rapport" : "Attach a report photo"}
+          <input type="file" accept="image/*" onChange={handleAddImage} style={{ display: "none" }} />
+        </label>
+      </div>}
 
       <div id="cimko-pdf-print-area" style={{ background: "white", padding: 24, border: "1px solid #000", fontFamily: "'Times New Roman', serif", color: "#000", lineHeight: 1.35 }}>
 
@@ -1814,15 +1849,14 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
 
-  async function saveWorkOrder(ot, workOrder) {
+  async function saveWorkOrder(ot, workOrder, { silent = false } = {}) {
     try {
       const updated = await Api.put("/api/ots/" + ot.id, { workOrder });
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
-      showToast("Work Order enregistré et synchronisé.");
-      triggerRefresh();
+      if (!silent) showToast(lang === "en" ? "Work Order saved and synchronized." : "Work Order enregistré et synchronisé.");
       return updated;
-    } catch (e) { showToast("Work Order non enregistré : " + e.message, "error"); throw e; }
+    } catch (e) { if (!silent) showToast((lang === "en" ? "Work Order save failed: " : "Work Order non enregistré : ") + e.message, "error"); throw e; }
   }
 
   async function saveRca(ot, rcaData) {
@@ -1975,7 +2009,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
             {filtered.map(o => {
               const isOverdue = o.dueDate && o.dueDate < todayStr && o.status !== "cloture";
               const partsCost = (o.partsUsed || []).reduce((acc, p) => acc + (p.totalPrice || p.qty * (p.unitPrice || 0) || 0), 0);
-              const laborCost = Math.round((Number(o.durationMinutes || 45) / 60) * 25);
+              const laborCost = (Number(o.durationMinutes || 0) / 60) * Number(o.workOrder?.actualWorkers || 0) * Number(o.workOrder?.laborRatePerHour || 0);
               const totalCost = partsCost + laborCost;
 
               return (
@@ -1995,7 +2029,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
                     {o.dueDate || o.createdOn}
                   </td>
                   <td className="mono" style={{ fontWeight: 700, color: "#0E3A5C" }}>
-                    ${totalCost}
+                    ${Number(totalCost || 0).toFixed(2)}
                   </td>
                 </tr>
               );
@@ -2028,12 +2062,13 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
           onSaveRca={rcaData => saveRca(detail, rcaData)}
           onSaveWorkOrder={workOrder => saveWorkOrder(detail, workOrder)}
           onSaveTechSignature={signature => updateStatus(detail, detail.status, { signature_tech: signature })}
-          onUpdateDuration={async (minutes) => {
+          onTimerAction={async (action) => {
             try {
-              const updated = await Api.put("/api/ots/" + detail.id, { durationMinutes: minutes });
+              const updated = await Api.post(`/api/ots/${detail.id}/timer`, { action });
               setOts(safeOts.map(o => o.id === detail.id ? updated : o));
               setDetail(updated);
-            } catch (e) { showToast("Durée non enregistrée : " + e.message, "error"); }
+              showToast(action === "start" ? "Chronomètre démarré." : "Temps d'intervention enregistré.");
+            } catch (e) { showToast("Chronomètre : " + e.message, "error"); }
           }}
           onToggleTask={async (taskIdx) => {
             const newTasks = (detail.tasks || []).map((task, i) => {
@@ -2141,7 +2176,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
 // =====================================================================
 // TIROIR OT ENRICHI : 7 ÉTAPES, TIMER, CALCUL COÛTS, 5 POURQUOI & DOUBLE SIGNATURE
 // =====================================================================
-function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWorkOrder, onSaveTechSignature, onAssignTech, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onUpdateDuration, onToggleTask }) {
+function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWorkOrder, onSaveTechSignature, onAssignTech, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onTimerAction, onToggleTask }) {
   const t = I18N[lang] || I18N.fr;
   
   // États 5 Pourquoi (RCA)
@@ -2156,27 +2191,24 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
   const [selectedPart, setSelectedPart] = useState("");
   const [partQty, setPartQty] = useState(1);
   const [lotoChecked, setLotoChecked] = useState(false);
-  const [showPdf, setShowPdf] = useState(false);
+  const [showWorkOrder, setShowWorkOrder] = useState(false);
+  const [showReport, setShowReport] = useState(false);
   const [assignTechId, setAssignTechId] = useState(ot.technicianId || "");
   useEffect(() => setAssignTechId(ot.technicianId || ""), [ot.id, ot.technicianId]);
 
-  // Chronomètre de travail en direct
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [elapsedMinutes, setElapsedMinutes] = useState(Number(ot.durationMinutes || 0));
-
+  // Chronomètre serveur persistant : continue correctement après fermeture/rechargement.
+  const timerRunning = !!ot.timerStartedAt;
+  const [elapsedSeconds, setElapsedSeconds] = useState(Number(ot.timerAccumulatedSeconds ?? ot.durationSeconds ?? (ot.durationMinutes || 0) * 60));
   useEffect(() => {
-    let interval = null;
-    if (timerRunning) {
-      interval = setInterval(() => {
-        setElapsedMinutes(m => {
-          const next = m + 1;
-          onUpdateDuration(next);
-          return next;
-        });
-      }, 60000);
-    }
+    const accumulated = Number(ot.timerAccumulatedSeconds ?? ot.durationSeconds ?? (ot.durationMinutes || 0) * 60);
+    const startedMs = ot.timerStartedAt ? Date.parse(ot.timerStartedAt) : null;
+    const update = () => setElapsedSeconds(startedMs ? accumulated + Math.max(0, Math.floor((Date.now() - startedMs) / 1000)) : Number(ot.durationSeconds ?? accumulated));
+    update();
+    if (!startedMs) return undefined;
+    const interval = setInterval(update, 1000);
     return () => clearInterval(interval);
-  }, [timerRunning]);
+  }, [ot.id, ot.timerStartedAt, ot.timerAccumulatedSeconds, ot.durationSeconds]);
+  const elapsedMinutes = Math.floor(elapsedSeconds / 60);
 
   // Signatures
   const [techSignature, setTechSignature] = useState(ot.signature_tech || null);
@@ -2197,18 +2229,23 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
   const safeParts = toArr(parts);
   const tech = safeUsers.find(u => u.id === ot.technicianId);
 
-  // Calcul dynamique des coûts
-  const partsTotalCost = (ot.partsUsed || []).reduce((acc, p) => acc + (p.totalPrice || p.qty * (p.unitPrice || 0) || 0), 0);
-  const laborTotalCost = Math.round((elapsedMinutes / 60) * 25); // Taux standard 25$/h
+  // Coût réel : pièces effectivement sorties du stock + taux horaire saisi × heures-homme mesurées.
+  const partsTotalCost = (ot.partsUsed || []).reduce((acc, p) => acc + Number(p.totalPrice ?? (p.qty || 0) * (p.unitPrice || 0) ?? 0), 0);
+  const laborRate = Number(ot.workOrder?.laborRatePerHour || 0);
+  const actualWorkers = Number(ot.workOrder?.actualWorkers || 0);
+  const laborManHours = elapsedSeconds / 3600 * actualWorkers;
+  const laborTotalCost = laborManHours * laborRate;
   const grandTotalCost = partsTotalCost + laborTotalCost;
+  const money = value => Number(value || 0).toLocaleString(lang === "en" ? "en-US" : "fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
     <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · ${ot.zoneCode ? `Zone ${ot.zoneCode}` : "—"}`} onClose={onClose}
       footer={
         <div style={{ display: "flex", gap: 8, width: "100%", justifyContent: "space-between", flexWrap: "wrap", alignItems: "center" }}>
-          {(user?.permissions?.includes("reports_view") || (user?.role === "technicien" && ot.technicianId === user.id)) && <button className="btn secondary" onClick={() => setShowPdf(true)}>
-            <Icon name="file-text" size={13} /> Work Order / Rapport PDF
-          </button>}
+          {(user?.permissions?.includes("reports_view") || (user?.role === "technicien" && ot.technicianId === user.id)) && <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            <button className="btn secondary" onClick={() => setShowWorkOrder(true)}><Icon name="file-text" size={13} /> {lang === "en" ? "Print Work Order" : "Imprimer le Work Order"}</button>
+            <button className="btn secondary" onClick={() => setShowReport(true)}><Icon name="clipboard-list" size={13} /> {lang === "en" ? "Print intervention report" : "Imprimer le rapport d'intervention"}</button>
+          </div>}
           
           <div style={{ display: "flex", gap: 8 }}>
             {ot.status === "cloture" ? (
@@ -2266,14 +2303,12 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
         <div style={{ background: "#F4F8FA", border: "1px solid #D0E2EC", borderRadius: 10, padding: 12 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaire }}>{t.elapsedTime} :</div>
           <div style={{ fontFamily: "Barlow", fontSize: 24, fontWeight: 800, color: "#0E3A5C", margin: "4px 0" }}>
-            {Math.floor(elapsedMinutes / 60)}h {elapsedMinutes % 60}m
+            {String(Math.floor(elapsedSeconds / 3600)).padStart(2,"0")}:{String(Math.floor((elapsedSeconds % 3600) / 60)).padStart(2,"0")}:{String(elapsedSeconds % 60).padStart(2,"0")}
           </div>
-          {ot.status !== "cloture" && (
-            <button 
-              className={`btn tiny ${timerRunning ? "danger" : "primary"}`} 
-              onClick={() => setTimerRunning(!timerRunning)}
-              style={{ width: "100%", justifyContent: "center" }}
-            >
+          {(ot.status === "execution" || timerRunning) && (user?.role === "gestionnaire" || user?.role === "manager" || user?.role === "deputy" || user?.role === "assistant" || user?.role === "superviseur" || (user?.role === "technicien" && ot.technicianId === user?.id)) && (
+            <button className={`btn tiny ${timerRunning ? "danger" : "primary"}`} disabled={!timerRunning && ot.status !== "execution"}
+              onClick={() => onTimerAction?.(timerRunning ? "pause" : "start")}
+              style={{ width: "100%", justifyContent: "center" }}>
               <Icon name={timerRunning ? "pause" : "play"} size={12} />
               {timerRunning ? t.stopTimer : t.startTimer}
             </button>
@@ -2284,10 +2319,11 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
         <div style={{ background: "#F8FBFC", border: "1px solid #D3DBE1", borderRadius: 10, padding: 12 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: "#5B6B7A" }}>{t.totalCost} :</div>
           <div style={{ fontFamily: "Barlow", fontSize: 24, fontWeight: 800, color: COLORS.ok, margin: "4px 0" }}>
-            ${grandTotalCost}
+            ${money(grandTotalCost)}
           </div>
           <div style={{ fontSize: 10.5, color: COLORS.muted }}>
-            MO: ${laborTotalCost} · Pièces: ${partsTotalCost}
+            {lang === "en" ? "Labor" : "Main-d'œuvre"}: ${money(laborTotalCost)} · {lang === "en" ? "Used parts" : "Pièces sorties"}: ${money(partsTotalCost)}
+            {(!laborRate || !actualWorkers) && <div>{lang === "en" ? "Enter actual workers and hourly rate in the Work Order to calculate labor cost." : "Renseignez les effectifs réels et le taux horaire dans le Work Order pour calculer la main-d'œuvre."}</div>}
           </div>
         </div>
 
@@ -2300,8 +2336,10 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
       <WorkOrderFields
         ot={ot}
         equipment={equipment}
+        lang={lang}
+        elapsedSeconds={elapsedSeconds}
         canEdit={!(["cloture"].includes(ot.status)) && (["gestionnaire", "manager", "deputy", "assistant", "superviseur"].includes(user?.role) || (user?.role === "technicien" && ot.technicianId === user?.id))}
-        onSave={(workOrder) => onSaveWorkOrder(ot, workOrder)}
+        onSave={(workOrder, options) => onSaveWorkOrder(ot, workOrder, options)}
       />
 
       {/* CHECKLIST OPÉRATOIRE EN 3 PHASES */}
@@ -2415,11 +2453,12 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
         </div>
       </div>
 
-      {showPdf && <PrintableWorkOrder
-        report={ot}
-        equipment={equipment}
-        users={users}
-        onClose={() => setShowPdf(false)}
+      {showWorkOrder && <PrintableWorkOrder report={ot} equipment={equipment} users={users} lang={lang} onClose={() => setShowWorkOrder(false)} />}
+      {showReport && <PrintableCimkoReport
+        report={ot} users={users} lang={lang}
+        canEditImages={user?.role === "gestionnaire" || (user?.role === "technicien" && ot.technicianId === user.id)}
+        onSaved={onReportSaved}
+        onClose={() => setShowReport(false)}
       />}
     </Drawer>
   );
@@ -3090,10 +3129,16 @@ function ReportsModule({ ots, setOts, equipments, users, user, lang = "fr", trig
       </div>
 
       {selectedReport && (
-        <PrintableWorkOrder
+        <PrintableCimkoReport
           report={selectedReport}
-          equipment={toArr(equipments).find(e => e.tag === selectedReport.equipmentTag)}
           users={users}
+          lang={lang}
+          canEditImages={user?.role === "gestionnaire" || (user?.role === "technicien" && selectedReport.technicianId === user.id)}
+          onSaved={updated => {
+            setOts(toArr(ots).map(item => item.id === updated.id ? updated : item));
+            setSelectedReport(updated);
+            triggerRefresh?.();
+          }}
           onClose={() => setSelectedReport(null)}
         />
       )}
@@ -3243,39 +3288,39 @@ function RecommendationsModule({ ots, lang = "fr", onPlanOtFromReco }) {
 // =====================================================================
 function MapModule({ equipments, ots, onSelectEquip, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
-  const ZONES = [
-    { code: "100", name: "Manutention MP (Concassage)" },
-    { code: "200", name: "Additifs & Charbon" },
-    { code: "300", name: "Farine Crue (Raw Meal)" },
-    { code: "400", name: "Clinker / Four" },
-    { code: "500", name: "Broyage Ciment" },
-    { code: "600", name: "Stockage & Expédition" },
-  ];
   const [selected, setSelected] = useState(null);
   const safeEquips = toArr(equipments);
   const safeOts = toArr(ots);
+  // La carte est dérivée du parc réel; les codes d'Area du catalogue (ex. 131)
+  // ne doivent pas être forcés dans une liste statique de zones 100/200/…
+  const ZONES = [...new Set(safeEquips.map(e => String(e.zoneId || "").replace(/^z/i, "").trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(code => ({
+      code,
+      name: safeEquips.find(e => String(e.zoneId || "").replace(/^z/i, "").trim() === code)?.area || (lang === "en" ? `Area ${code}` : `Zone ${code}`),
+    }));
 
   return (
     <div className="module">
       <div className="module-header">
         <div className="module-title-block"><div className="title">{t.map}</div><div className="sub">Usine de Songololo · Kongo Central</div></div>
       </div>
-      <div className="map-flow" style={{ marginTop: 20 }}>
+      {ZONES.length === 0 ? <div className="chart-card" style={{marginTop:16}}>{lang === "en" ? "No equipment has an Area/zone code yet." : "Aucun équipement n'a encore de code Area/zone."}</div> : <div className="map-flow" style={{ marginTop: 20 }}>
         {ZONES.map((z, i) => {
           const zoneEquips = safeEquips.filter(e => String(e.zoneId).replace("z","") === z.code);
           const hasAlert = zoneEquips.some(e => safeOts.some(o => (o.equipmentTag===e.tag||o.tag===e.tag) && (o.type==="urgent" || o.priority==="critique") && o.status!=="cloture"));
           return (
             <React.Fragment key={z.code}>
               <div className={`flow-box ${hasAlert ? "alert" : ""}`} onClick={()=>setSelected({ ...z, list: zoneEquips })}>
-                <div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>Zone {z.code}</div>
+                <div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>{lang === "en" ? "Area" : "Zone"} {z.code}</div>
                 <div style={{ fontWeight: 700, fontSize: 13, margin: "4px 0" }}>{z.name}</div>
-                <div style={{ fontSize: 11, color: COLORS.muted }}>{zoneEquips.length} machine(s)</div>
+                <div style={{ fontSize: 11, color: COLORS.muted }}>{zoneEquips.length} {lang === "en" ? "assets" : "équipements"}</div>
               </div>
               {i < ZONES.length - 1 && <Icon name="chevron-right" size={18} style={{ color: "#93A2AF" }} />}
             </React.Fragment>
           );
         })}
-      </div>
+      </div>}
 
       {selected && (
         <Drawer eyebrow={`Zone ${selected.code}`} title={selected.name} onClose={()=>setSelected(null)}>
@@ -3392,7 +3437,87 @@ function EmptyChart({ lang }) {
   </div>;
 }
 
-function DashboardModule({ ots, equipments, parts, lang = "fr" }) {
+function escapeXml(value) {
+  return String(value ?? "").replace(/[<>&\"]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
+}
+
+async function chartSvgToPng(svgNode) {
+  const svg = svgNode.cloneNode(true);
+  const rect = svgNode.getBoundingClientRect();
+  const width = Math.max(640, Math.ceil(rect.width || 640));
+  const height = Math.max(300, Math.ceil(rect.height || 300));
+  svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  const source = new XMLSerializer().serializeToString(svg);
+  const url = URL.createObjectURL(new Blob([source], { type: "image/svg+xml;charset=utf-8" }));
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = url;
+    });
+    const canvas = document.createElement("canvas"); canvas.width = width * 2; canvas.height = height * 2;
+    const ctx = canvas.getContext("2d"); ctx.scale(2, 2); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, width, height); ctx.drawImage(image, 0, 0, width, height);
+    return { data: canvas.toDataURL("image/png").split(",")[1], width: canvas.width, height: canvas.height };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function exportDashboardWorkbook(lang, kpis) {
+  if (!window.JSZip) throw new Error(lang === "en" ? "Excel export library is unavailable." : "La bibliothèque d'export Excel est indisponible.");
+  const zip = new window.JSZip();
+  const charts = [...document.querySelectorAll("[data-dashboard-chart]")];
+  const images = [];
+  for (const [index, card] of charts.entries()) {
+    const svg = card.querySelector("svg.recharts-surface");
+    const title = card.querySelector(".chart-title")?.textContent?.trim() || `Chart ${index + 1}`;
+    if (!svg) { images.push({ title, png: null }); continue; }
+    try { images.push({ title, png: await chartSvgToPng(svg) }); }
+    catch (error) { console.warn("Chart image skipped", title, error); images.push({ title, png: null }); }
+  }
+  const monthlyHeaders = lang === "en"
+    ? ["Month", "Power consumption (kWh)", "Power factor (0–1)", "Spare consumption (USD)", "Minor injury", "Serious injury", "Fatality", "Notes"]
+    : ["Mois", "Consommation électrique (kWh)", "Facteur de puissance (0–1)", "Consommation de pièces (USD)", "Blessure mineure", "Blessure grave", "Décès", "Notes"];
+  const monthlyRows = [monthlyHeaders, ...kpis.map(row => [row.month, row.powerConsumption, row.powerFactor, row.spareConsumption, row.minorInjury, row.seriousInjury, row.fatality, row.notes || ""])];
+  const colName = n => { let s=""; for(n++;n;n=Math.floor((n-1)/26)) s=String.fromCharCode((n-1)%26+65)+s; return s; };
+  const cell = (address, value, style=0) => {
+    const safe = escapeXml(value);
+    if (typeof value === "number" && Number.isFinite(value)) return `<c r="${address}"${style?` s="${style}"`:""}><v>${value}</v></c>`;
+    return `<c r="${address}" t="inlineStr"${style?` s="${style}"`:""}><is><t xml:space="preserve">${safe}</t></is></c>`;
+  };
+  const dataSheet = monthlyRows.map((row, ri) => `<row r="${ri+1}">${row.map((value, ci)=>cell(`${colName(ci)}${ri+1}`,value,ri===0?1:0)).join("")}</row>`).join("");
+  zip.file("xl/worksheets/sheet2.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols><col min="1" max="1" width="14" customWidth="1"/><col min="2" max="8" width="24" customWidth="1"/></cols><sheetData>${dataSheet}</sheetData><autoFilter ref="A1:H${monthlyRows.length}"/></worksheet>`);
+
+  const dashboardCellRows = new Map();
+  const putDashboardCell = (row, xml) => dashboardCellRows.set(row, [...(dashboardCellRows.get(row) || []), xml]);
+  putDashboardCell(1, cell("A1",lang === "en" ? "CIMKO · MAINTENANCE DASHBOARD" : "CIMKO · TABLEAU DE BORD MAINTENANCE",2));
+  putDashboardCell(2, cell("A2",lang === "en" ? `Exported ${new Date().toLocaleString("en-GB")}` : `Exporté le ${new Date().toLocaleString("fr-FR")}`));
+  const drawingAnchors = [], drawingRels = [];
+  let imageId = 0;
+  images.forEach((item, i) => {
+    const col = (i % 2) * 10;
+    const top = 3 + Math.floor(i / 2) * 18;
+    putDashboardCell(top, cell(`${colName(col)}${top}`,item.title,1));
+    if (!item.png) return;
+    imageId++;
+    const fromRow = top, toRow = top + 16, toCol = col + 9;
+    zip.file(`xl/media/image${imageId}.png`, item.png.data, { base64: true });
+    drawingRels.push(`<Relationship Id="rId${imageId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${imageId}.png"/>`);
+    drawingAnchors.push(`<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${fromRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${toCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${toRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${imageId}" name="${escapeXml(item.title)}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${imageId}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm/><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>`);
+  });
+  const dashboardRows = [...dashboardCellRows.entries()].sort((a,b)=>a[0]-b[0]).map(([row,cells])=>`<row r="${row}"${row===1?' ht="28" customHeight="1"':''}>${cells.join("")}</row>`);
+  zip.file("xl/worksheets/sheet1.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols><col min="1" max="20" width="12" customWidth="1"/></cols><sheetData>${dashboardRows.join("")}</sheetData><drawing r:id="rId1"/></worksheet>`);
+  zip.file("xl/worksheets/_rels/sheet1.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`);
+  zip.file("xl/drawings/drawing1.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${drawingAnchors.join("")}</xdr:wsDr>`);
+  zip.file("xl/drawings/_rels/drawing1.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${drawingRels.join("")}</Relationships>`);
+  zip.file("xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0E3A5C"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
+  zip.file("xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Dashboard" sheetId="1" r:id="rId1"/><sheet name="KPI Data" sheetId="2" r:id="rId2"/></sheets></workbook>`);
+  zip.file("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  zip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`);
+  const blob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", compression: "DEFLATE" });
+  const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `dashboard-maintenance-${new Date().toISOString().slice(0,10)}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 2500);
+}
+
+function DashboardModule({ ots, equipments, parts, user, showToast = () => {}, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
   const en = lang === "en";
   const stats = useMemo(
@@ -3403,6 +3528,30 @@ function DashboardModule({ ots, equipments, parts, lang = "fr" }) {
   const typeLabel = (k) => t["type_" + k] || k;
   const stageLabel = (k) => t["st_" + k] || k;
   const noData = stats.total === 0;
+  const canEditKpis = !!user?.permissions?.includes("kpi_edit");
+  const [monthlyKpis, setMonthlyKpis] = useState([]);
+  const [kpiMonth, setKpiMonth] = useState(new Date().toISOString().slice(0,7));
+  const [kpiBusy, setKpiBusy] = useState(false);
+  const [kpiForm, setKpiForm] = useState({ powerConsumption:"", powerFactor:"", spareConsumption:"", minorInjury:"", seriousInjury:"", fatality:"", notes:"" });
+  useEffect(() => { Api.get("/api/kpis/monthly").then(rows => setMonthlyKpis(toArr(rows))).catch(error => console.error("Monthly KPIs:", error)); }, []);
+  useEffect(() => {
+    const existing = monthlyKpis.find(row => row.month === kpiMonth);
+    setKpiForm(existing ? { powerConsumption:existing.powerConsumption, powerFactor:existing.powerFactor, spareConsumption:existing.spareConsumption, minorInjury:existing.minorInjury, seriousInjury:existing.seriousInjury, fatality:existing.fatality, notes:existing.notes||"" } : { powerConsumption:"", powerFactor:"", spareConsumption:"", minorInjury:"", seriousInjury:"", fatality:"", notes:"" });
+  }, [monthlyKpis, kpiMonth]);
+  const saveMonthlyKpi = async (event) => {
+    event.preventDefault(); setKpiBusy(true);
+    try {
+      const saved = await Api.put(`/api/kpis/monthly/${kpiMonth}`, kpiForm);
+      setMonthlyKpis(previous => [...previous.filter(row => row.month !== saved.month), saved].sort((a,b)=>a.month.localeCompare(b.month)));
+      showToast(lang === "en" ? "Monthly KPIs saved." : "KPI mensuels enregistrés.");
+    } catch (error) { showToast(error.message, "error"); }
+    finally { setKpiBusy(false); }
+  };
+  const kpiChartData = monthlyKpis.map(row => ({ ...row, monthLabel: new Date(`${row.month}-01T00:00:00`).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { month:"short", year:"2-digit" }) }));
+  const exportDashboard = async () => {
+    try { await exportDashboardWorkbook(lang, kpiChartData); }
+    catch (error) { showToast((lang === "en" ? "Excel export failed: " : "Export Excel impossible : ") + error.message, "error"); }
+  };
 
   return (
     <div className="module">
@@ -3411,9 +3560,12 @@ function DashboardModule({ ots, equipments, parts, lang = "fr" }) {
           <div className="title">{t.dashTitle}</div>
           <div className="sub">{t.dashSub} · « {t.motto} »</div>
         </div>
-        <div className="module-stats">
-          <div className="stat"><div className="stat-num">{stats.open}</div><div className="stat-label">{t.activeOts}</div></div>
-          <div className="stat"><div className={"stat-num " + (stats.overdue > 0 ? "danger" : "ok")}>{stats.overdue}</div><div className="stat-label">{t.overdue}</div></div>
+        <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <div className="module-stats">
+            <div className="stat"><div className="stat-num">{stats.open}</div><div className="stat-label">{t.activeOts}</div></div>
+            <div className="stat"><div className={"stat-num " + (stats.overdue > 0 ? "danger" : "ok")}>{stats.overdue}</div><div className="stat-label">{t.overdue}</div></div>
+          </div>
+          <button className="btn secondary" onClick={exportDashboard}><Icon name="download" size={14}/>{en?"Export dashboard to Excel":"Exporter le Dashboard en Excel"}</button>
         </div>
       </div>
 
@@ -3442,8 +3594,50 @@ function DashboardModule({ ots, equipments, parts, lang = "fr" }) {
             : "MTTR : durée saisie des interventions correctives clôturées · MTBF : intervalle entre les pannes enregistrées d'une même machine · Parc en service : état opérationnel déclaré actuellement · « — » : pas encore assez de données."}
       </div>
 
+      <section className="chart-card" style={{ marginTop:18 }}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <div><div className="chart-title">{en ? "Monthly objectives / KPIs" : "Objectifs / KPI mensuels"}</div><div style={{fontSize:11,color:COLORS.muted}}>{en ? "Plant-level monthly measurements and safety events" : "Mesures mensuelles de l'usine et événements de sécurité"}</div></div>
+          <label className="field" style={{minWidth:160}}><span>{en?"Reporting month":"Mois de déclaration"}<input type="month" value={kpiMonth} onChange={event=>setKpiMonth(event.target.value)} /></span></label>
+        </div>
+        <form onSubmit={saveMonthlyKpi} style={{marginTop:12}}>
+          <div className="field-row">
+            <label className="field"><span>{en?"Power consumption (kWh)":"Consommation électrique (kWh)"}<input type="number" min="0" step="0.01" value={kpiForm.powerConsumption} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,powerConsumption:e.target.value})}/></span></label>
+            <label className="field"><span>{en?"Power factor (0–1)":"Facteur de puissance (0–1)"}<input type="number" min="0" max="1" step="0.001" value={kpiForm.powerFactor} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,powerFactor:e.target.value})}/></span></label>
+            <label className="field"><span>{en?"Spare consumption (USD)":"Consommation pièces (USD)"}<input type="number" min="0" step="0.01" value={kpiForm.spareConsumption} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,spareConsumption:e.target.value})}/></span></label>
+          </div>
+          <div style={{fontSize:12,fontWeight:700,margin:"14px 0 8px"}}>{en?"Worker and public safety":"Sécurité des travailleurs et du public"}</div>
+          <div className="field-row">
+            <label className="field"><span>{en?"Minor injury":"Blessure mineure"}<input type="number" min="0" step="1" value={kpiForm.minorInjury} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,minorInjury:e.target.value})}/></span></label>
+            <label className="field"><span>{en?"Serious injury":"Blessure grave"}<input type="number" min="0" step="1" value={kpiForm.seriousInjury} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,seriousInjury:e.target.value})}/></span></label>
+            <label className="field"><span>{en?"Fatality":"Décès"}<input type="number" min="0" step="1" value={kpiForm.fatality} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,fatality:e.target.value})}/></span></label>
+          </div>
+          <label className="field" style={{marginTop:10}}><span>{en?"Notes":"Notes"}<textarea rows="2" maxLength="1000" value={kpiForm.notes} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,notes:e.target.value})}/></span></label>
+          {canEditKpis && <button className="btn primary" disabled={kpiBusy} style={{marginTop:10}}><Icon name="save" size={14}/>{kpiBusy?(en?"Saving…":"Enregistrement…"):(en?"Save this month":"Enregistrer ce mois")}</button>}
+          {!canEditKpis && <div style={{fontSize:11,color:COLORS.muted,marginTop:8}}>{en?"Read-only. A manager or deputy can enter the monthly values.":"Consultation seule. Un gestionnaire ou adjoint peut saisir les valeurs mensuelles."}</div>}
+        </form>
+      </section>
+
+      <div className="chart-grid-2" style={{marginTop:16}}>
+        <div className="chart-card" data-dashboard-chart>
+          <div className="chart-title">{en?"Power consumption (kWh)":"Consommation électrique (kWh)"}</div>
+          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><LineChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis/><Tooltip/><Legend/><Line dataKey="powerConsumption" name={en?"kWh":"kWh"} stroke="#175582" strokeWidth={2.5} dot/></LineChart></ResponsiveContainer>}
+        </div>
+        <div className="chart-card" data-dashboard-chart>
+          <div className="chart-title">{en?"Power factor":"Facteur de puissance"}</div>
+          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><LineChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis domain={[0,1]}/><Tooltip/><Legend/><Line dataKey="powerFactor" name={en?"Power factor":"Facteur de puissance"} stroke="#1E8E5A" strokeWidth={2.5} dot/></LineChart></ResponsiveContainer>}
+        </div>
+        <div className="chart-card" data-dashboard-chart>
+          <div className="chart-title">{en?"Spare consumption (USD)":"Consommation de pièces (USD)"}</div>
+          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><BarChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis/><Tooltip/><Legend/><Bar dataKey="spareConsumption" name={en?"USD":"USD"} fill="#805AD5" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer>}
+        </div>
+        <div className="chart-card" data-dashboard-chart>
+          <div className="chart-title">{en?"Worker and public safety":"Sécurité des travailleurs et du public"}</div>
+          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><BarChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis allowDecimals={false}/><Tooltip/><Legend/><Bar dataKey="minorInjury" name={en?"Minor injury":"Blessure mineure"} fill="#F6AD55"/><Bar dataKey="seriousInjury" name={en?"Serious injury":"Blessure grave"} fill="#E53E3E"/><Bar dataKey="fatality" name={en?"Fatality":"Décès"} fill="#742A2A"/></BarChart></ResponsiveContainer>}
+        </div>
+      </div>
+
       <div className="chart-grid-2">
-        <div className="chart-card">
+        <div className="chart-card" data-dashboard-chart>
           <div className="chart-title">{en ? "Monthly activity (last 6 months)" : "Activité mensuelle (6 derniers mois)"}</div>
           {noData ? <EmptyChart lang={lang} /> : (
             <ResponsiveContainer width="100%" height={240}>
@@ -3460,7 +3654,7 @@ function DashboardModule({ ots, equipments, parts, lang = "fr" }) {
           )}
         </div>
 
-        <div className="chart-card">
+        <div className="chart-card" data-dashboard-chart>
           <div className="chart-title">{t.distribution}</div>
           {noData ? <EmptyChart lang={lang} /> : (
             <ResponsiveContainer width="100%" height={240}>
@@ -3475,7 +3669,7 @@ function DashboardModule({ ots, equipments, parts, lang = "fr" }) {
           )}
         </div>
 
-        <div className="chart-card">
+        <div className="chart-card" data-dashboard-chart>
           <div className="chart-title">{en ? "Work orders by workflow stage" : "OT par étape du workflow"}</div>
           {noData ? <EmptyChart lang={lang} /> : (
             <ResponsiveContainer width="100%" height={240}>
@@ -3490,7 +3684,7 @@ function DashboardModule({ ots, equipments, parts, lang = "fr" }) {
           )}
         </div>
 
-        <div className="chart-card">
+        <div className="chart-card" data-dashboard-chart>
           <div className="chart-title">{en ? "Failures by machine (Pareto)" : "Pannes par équipement (Pareto)"}</div>
           {stats.pareto.length === 0 ? <EmptyChart lang={lang} /> : (
             <ResponsiveContainer width="100%" height={240}>
@@ -3916,6 +4110,7 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [installEvt, setInstallEvt] = useState(null);
+  const [isStandalone, setIsStandalone] = useState(() => window.matchMedia?.("(display-mode: standalone)").matches || !!navigator.standalone);
   const [user, setUser] = useState(null);
   const [booted, setBooted] = useState(false);
   const [tab, setTab] = useState("dash");
@@ -3947,9 +4142,17 @@ function App() {
   }, []);
 
   async function installApp() {
-    if (!installEvt) return;
+    if (!installEvt) {
+      showToast(lang === "en"
+        ? "Install from the browser menu: ‘Install app’ on desktop/Android, or Share → Add to Home Screen on iPhone/iPad."
+        : "Installation : menu du navigateur → « Installer l'application » sur ordinateur/Android, ou Partager → « Sur l'écran d'accueil » sur iPhone/iPad.", "warn");
+      return;
+    }
     installEvt.prompt();
-    try { await installEvt.userChoice; } catch (_) {}
+    try {
+      const choice = await installEvt.userChoice;
+      if (choice?.outcome === "accepted") setIsStandalone(true);
+    } catch (_) {}
     setInstallEvt(null);
   }
 
@@ -4096,7 +4299,7 @@ function App() {
       case "hist":    return <HistoryModule equipments={equipments} ots={ots} users={users} lang={lang} />;
       case "reco":    return <RecommendationsModule ots={ots} lang={lang} onPlanOtFromReco={planOtFromReco} />;
       case "map":     return <MapModule equipments={equipments} ots={ots} onSelectEquip={handleMapSelectEquip} lang={lang} />;
-      case "dash":    return <DashboardModule ots={ots} equipments={equipments} parts={parts} lang={lang} />;
+      case "dash":    return <DashboardModule ots={ots} equipments={equipments} parts={parts} user={user} showToast={showToast} lang={lang} />;
       case "account": return <AccountModule user={user} lang={lang} showToast={showToast} onPasswordChanged={() => { Api.logout().finally(() => { setUser(null); setNotice(lang === "en" ? "Password updated. Please sign in again." : "Mot de passe mis à jour. Reconnectez-vous."); }); }} />;
       default:        return <DashboardModule ots={ots} equipments={equipments} parts={parts} lang={lang} />;
     }
@@ -4150,9 +4353,9 @@ function App() {
             <Icon name="shield-check" size={13} /> {t.security}
           </button>
 
-          {installEvt && (
+          {!isStandalone && (
             <button className="nav-btn" onClick={installApp}>
-              <Icon name="download" size={13} /> {lang === "en" ? "Install app" : "Installer l'app"}
+              <Icon name="download" size={13} /> {lang === "en" ? "Install app" : "Installer l'application"}
             </button>
           )}
         </div>
@@ -4232,7 +4435,10 @@ function App() {
 
 // Application installable (téléphone / ordinateur) : service worker
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
+  navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then((registration) => {
+    registration.update().catch(() => {});
+    navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload(), { once: true });
+  }).catch(() => {});
 }
 
 // POINT D'ENTRÉE REACT : DÉMARRE L'AFFICHAGE DANS LA PAGE

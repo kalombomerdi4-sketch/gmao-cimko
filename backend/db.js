@@ -188,6 +188,18 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
   ua TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS monthly_kpis (
+  month TEXT PRIMARY KEY,
+  powerConsumption REAL NOT NULL DEFAULT 0,
+  powerFactor REAL NOT NULL DEFAULT 0,
+  spareConsumption REAL NOT NULL DEFAULT 0,
+  minorInjury INTEGER NOT NULL DEFAULT 0,
+  seriousInjury INTEGER NOT NULL DEFAULT 0,
+  fatality INTEGER NOT NULL DEFAULT 0,
+  notes TEXT DEFAULT '',
+  updatedBy TEXT,
+  updatedAt TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_ots_status ON ots(status);
 CREATE INDEX IF NOT EXISTS idx_ots_equipment ON ots(equipmentTag);
 CREATE INDEX IF NOT EXISTS idx_ots_created ON ots(createdOn);
@@ -258,11 +270,14 @@ ensureColumns("ots", {
   signatureSupervisorAt: "TEXT",
   workOrderJson: "TEXT",
   durationMinutes: "INTEGER NOT NULL DEFAULT 0",
+  durationSeconds: "INTEGER NOT NULL DEFAULT 0",
+  timerStartedAt: "TEXT",
   reopenedAt: "TEXT",
   rcaJson: "TEXT",
   reportImages: "TEXT",
   loto: "INTEGER NOT NULL DEFAULT 0",
 });
+db.exec("UPDATE ots SET durationSeconds=durationMinutes*60 WHERE durationSeconds=0 AND durationMinutes>0");
 ensureColumns("plan_tasks", {
   dept: "TEXT DEFAULT ''",
   approvedBy: "TEXT",
@@ -380,6 +395,9 @@ export const shape = {
     if (!rca && (row.rcaSymptom || row.rcaCause || row.rcaRemedy)) {
       rca = { symptom: row.rcaSymptom || "", cause: row.rcaCause || "", remedy: row.rcaRemedy || "" };
     }
+    const baseDurationSeconds = Number(row.durationSeconds || (Number(row.durationMinutes || 0) * 60));
+    const runningSeconds = row.timerStartedAt ? Math.max(0, Math.floor((Date.now() - Date.parse(row.timerStartedAt)) / 1000)) : 0;
+    const durationSeconds = baseDurationSeconds + runningSeconds;
     return {
       id: row.id,
       number: row.number,
@@ -402,7 +420,10 @@ export const shape = {
       images: jsonArray(row.reportImages),
       comments: jsonArray(row.comments),
       history: jsonArray(row.history),
-      durationMinutes: row.durationMinutes || 0,
+      durationMinutes: Math.floor(durationSeconds / 60),
+      durationSeconds,
+      timerAccumulatedSeconds: baseDurationSeconds,
+      timerStartedAt: row.timerStartedAt || null,
       loto: !!row.loto,
       signature_tech: row.signature_tech || null,
       signature_supervisor: row.signature_supervisor || null,

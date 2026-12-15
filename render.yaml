@@ -17,8 +17,16 @@ services:
         value: https://gmao-cimko.onrender.com
       - key: DATA_DIR
         value: ./backend/data
-      - key: SEED_DEMO
+      - key: TURSO_REQUIRED
         value: "true"
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: TURSO_SYNC_SECONDS
+        value: "300"
+      - key: SEED_DEMO
+        value: "false"
       - key: ALLOW_SELF_REGISTER
         value: "false"
       - key: JWT_SECRET

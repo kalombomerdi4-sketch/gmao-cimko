@@ -26,9 +26,9 @@ export const PERMISSIONS = {
   reports_dept:{ fr: "Vue transversale multi-département", en: "Cross-department view" },
 };
 export const PERMISSION_MATRIX = {
-  gestionnaire: ["plan_edit","plan_sign","ot_assign","ot_urgent","ot_execute","reports_view","reports_dept"],
-  manager:      ["plan_edit","plan_sign","reports_view"],
-  deputy:       ["plan_edit","reports_view"],
+  gestionnaire: ["plan_edit","plan_sign","ot_assign","ot_urgent","ot_execute","reports_view","reports_dept","kpi_edit"],
+  manager:      ["plan_edit","plan_sign","reports_view","kpi_edit"],
+  deputy:       ["plan_edit","reports_view","kpi_edit"],
   assistant:    ["ot_urgent","reports_view"],
   superviseur:  ["ot_assign","ot_urgent","reports_view"],
   technicien:   ["ot_execute"],

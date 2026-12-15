@@ -22,6 +22,7 @@ import statsRoutes from "./routes/stats.routes.js";
 import notificationRoutes from "./routes/notifications.routes.js";
 import directoryRoutes from "./routes/directory.routes.js";
 import metaRoutes from "./routes/meta.routes.js";
+import kpiRoutes from "./routes/kpis.routes.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -113,6 +114,7 @@ app.use("/api/plan", planRoutes);
 app.use("/api/stats", statsRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/directory", directoryRoutes);
+app.use("/api/kpis", kpiRoutes);
 
 /* ------------------------- Frontend + fallback SPA -------------------- */
 const indexFile = path.join(config.frontendDir, "index.html");
@@ -122,7 +124,9 @@ if (fs.existsSync(indexFile)) {
       index: "index.html",
       maxAge: config.isProd ? "1h" : 0,
       setHeaders(res, filePath) {
-        if (filePath.endsWith("index.html")) res.setHeader("Cache-Control", "no-store");
+        if (filePath.endsWith("index.html") || filePath.endsWith("/sw.js") || filePath.endsWith("/app.jsx")) {
+          res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+        }
       },
     })
   );
