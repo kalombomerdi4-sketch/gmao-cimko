@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // Seed data — CIMKO cement plant (extracted from uploaded source code)
 export const ROLES = [
   { id: "gestionnaire",  level: 0, scope: "global",    label: { fr: "Gestionnaire de Maintenance", en: "Maintenance Manager" } },
@@ -62,66 +63,18 @@ export const SEED_USERS = [
   { id:"u13", nom:"Ilunga Ditu",       matricule:"EL-0177", email:"i.ditu@cimko.cd",   role:"ingenieur",    dept:"electrique",   actif:true, phone:"+243 81 000 0177", password:"demo1234" },
 ];
 
-// Équipements réels de la zone 100 (extrait Excel) + zone 200/300/400/500/600/700
-function makeEquip(tag, name, subdept, zone, criticality="moyen") {
-  return { id: "e" + tag.replace(/\./g,""), tag, name, subdept, zoneId: "z" + zone, criticality };
-}
+// Import du parc de référence réellement extrait des feuilles PDF fournies.
+// On ne fabrique plus d'équipements fictifs pour remplir un nombre cible.
+const MASTER_EQUIPMENT = JSON.parse(
+  readFileSync(new URL("./data/master-equipment.json", import.meta.url), "utf8")
+);
+export const MASTER_EQUIPMENT_SOURCE_FILES = MASTER_EQUIPMENT.sourceFiles;
+export const SEED_EQUIPMENTS = MASTER_EQUIPMENT.assets.map((asset, index) => ({
+  id: `master_${String(index + 1).padStart(5, "0")}`,
+  ...asset,
+}));
 
-// On génère 200 équipements répartis sur 7 zones, dept electrique (référence au fichier source)
-const RAW_EQ = [
-  ["111.AF060M01","Apron feeder Motor","electrique","100","moyen"],
-  ["111.SX061M01","Spillage conveyor Motor","electrique","100","faible"],
-  ["111.BC200M01","Belt conveyor motor","electrique","100","moyen"],
-  ["111.SC301M01","Screw Conveyor Motor","electrique","100","faible"],
-  ["111.FN303M01","Filter Fan Motor","electrique","100","faible"],
-  ["112.RC100M01","Twin Shaft Motor","electrique","100","moyen"],
-  ["112.SH201M01","shredder converter feeder Motor","electrique","100","moyen"],
-  ["113.BC210M01","Belt conveyor motor","electrique","100","faible"],
-  ["114.BC060M01","Belt conveyor motor","electrique","100","faible"],
-  ["200.GR010M01","Raw material grinding Motor","electrique","200","critique"],
-  ["212.HC100M01","Gypsum hammer crusher Motor","electrique","200","critique"],
-  ["211.BC100M01","Belt conveyor motor","electrique","200","faible"],
-  ["300.WF150M01","weight feeder Motor","electrique","300","moyen"],
-  ["331.CP280M01","compressor motor","electrique","300","faible"],
-  ["321.RM050M01","Raw Mill Motor","electrique","300","critique"],
-  ["400.EL990M01","Elevator Motor","electrique","400","moyen"],
-  ["431.MD140M01","Main Drive Motor","electrique","400","critique"],
-  ["441.EP551M01","Electrostatic precipitator Motor","electrique","400","moyen"],
-  ["421.KL200M01","Cooler Motor","electrique","400","moyen"],
-  ["500.BC500M01","Belt conveyor motor","electrique","500","faible"],
-  ["531.MD152M01","Main drive Motor — Broyeur ciment","electrique","500","critique"],
-  ["540.PK100M01","Packer Motor","electrique","500","moyen"],
-  ["600.BL300M01","blower Motor","electrique","600","faible"],
-  ["643.PP13202W101","bag directing belt Motor","electrique","600","moyen"],
-  ["700.CP110","compressor motor","electrique","700","moyen"],
-  ["762.WP110M01","water pump Motor","electrique","700","moyen"],
-  ["800.EG610","Générateur de secours 800","electrique","800","critique"],
-];
-
-// Génère des équipements additionnels pour atteindre 200 items
-function generateExtraEquipment() {
-  const types = [
-    ["AF","Apron feeder"],["SX","Spillage conveyor"],["BC","Belt conveyor"],
-    ["FN","Filter Fan"],["SH","Shredder"],["RC","Twin Shaft"],["RM","Raw Mill"],
-    ["MD","Main Drive"],["EL","Elevator"],["BL","Blower"],["CP","Compressor"],
-    ["WP","Water pump"],["PK","Packer"],["EP","Electrostatic precipitator"]
-  ];
-  const out = [];
-  for (const zone of ["100","200","300","400","500","600","700","800"]) {
-    for (let i = 0; i < 20; i++) {
-      const [code,name] = types[i % types.length];
-      const tag = `${zone}.${code}${String(100+i*10).padStart(3,"0")}M01`;
-      const criticality = (i % 5 === 0) ? "critique" : (i % 3 === 0 ? "moyen" : "faible");
-      out.push([tag, `${name} Motor`, "electrique", zone, criticality]);
-    }
-  }
-  return out;
-}
-const ALL_EQ = [...RAW_EQ, ...generateExtraEquipment()];
-
-export const SEED_EQUIPMENTS = ALL_EQ.map(([tag,name,sub,zone,crit]) => makeEquip(tag,name,sub,zone,crit));
-
-// Quelques OTs pour démarrer (liés aux équipements ci-dessus)
+// Quelques OT de démonstration (désactivés par défaut).
 function d(offset){
   const dt = new Date("2026-10-01");
   dt.setDate(dt.getDate() - offset);

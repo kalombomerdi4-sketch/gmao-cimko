@@ -7,7 +7,7 @@ import express from "express";
 import crypto from "node:crypto";
 import { db, shape, audit, notify, notifyRole, nowIso } from "../db.js";
 import { authenticate, requireModule, hasPerm } from "../auth.js";
-import { clean, str, oneOf, pick, int, date, isDate, array, bad, conflict, notFound, forbidden } from "../validate.js";
+import { clean, str, oneOf, pick, int, num, date, isDate, array, bad, conflict, notFound, forbidden } from "../validate.js";
 
 const router = express.Router();
 router.use(authenticate, requireModule("ot"));
@@ -44,7 +44,7 @@ const nextOf = (status) => {
 /** Un technicien n'accède qu'à ses propres OT ; le reste du département sinon. */
 function scopeFilter(user) {
   if (user.role === "gestionnaire") return { sql: "1=1", params: [] };
-  if (user.role === "technicien") return { sql: "(technicianId=? OR dept=?)", params: [user.id, user.dept] };
+  if (user.role === "technicien") return { sql: "(technicianId=? OR createdBy=?)", params: [user.id, user.id] };
   if (user.role === "ingenieur") return { sql: "1=1", params: [] };
   return { sql: "dept=?", params: [user.dept] };
 }
@@ -52,6 +52,9 @@ function scopeFilter(user) {
 function assertDeptAccess(user, row) {
   if (user.role === "gestionnaire" || user.role === "ingenieur") return;
   if (user.dept && row.dept !== user.dept) throw forbidden("OT hors de votre département.");
+  if (user.role === "technicien" && row.technicianId !== user.id && row.createdBy !== user.id) {
+    throw forbidden("Cet OT n'est pas attribué à votre compte.");
+  }
 }
 
 function nextNumber(dept) {
@@ -119,6 +122,48 @@ function normRca(value) {
   return Object.values(out).some(Boolean) ? out : null;
 }
 
+const WORK_ORDER_ARRAYS = {
+  symptoms: ["equipment_tripped", "no_power", "instrument_failure", "calibration_required", "communication_fault", "motor_not_running", "sensor_defective", "other"],
+  workTypes: ["breakdown", "preventive", "predictive", "calibration", "inspection", "modification", "shutdown"],
+  safety: ["ptw", "electrical_isolation", "loto", "gas_test", "working_at_height", "hot_work", "ppe"],
+};
+function normWorkOrder(value, existing = {}) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw bad("Données du formulaire Work Order invalides.");
+  const textFields = [
+    "voltageSignalType", "assetNo", "requestedBy", "requesterName", "requestDate", "observedSymptomsOther",
+    "safetyRemarks", "workPerformed", "workStartTime", "workFinishTime", "equipmentStatus",
+  ];
+  const out = { ...existing };
+  for (const key of textFields) {
+    if (value[key] !== undefined) out[key] = str(value[key], { name: key, max: key === "workPerformed" || key === "safetyRemarks" ? 2000 : 180, optional: true });
+  }
+  for (const key of Object.keys(WORK_ORDER_ARRAYS)) {
+    if (value[key] !== undefined) {
+      out[key] = array(value[key], { max: WORK_ORDER_ARRAYS[key].length, name: key })
+        .map((v) => clean(v)).filter((v) => WORK_ORDER_ARRAYS[key].includes(v));
+    }
+  }
+  if (value.resources !== undefined) {
+    if (!value.resources || typeof value.resources !== "object" || Array.isArray(value.resources)) throw bad("Ressources invalides.");
+    out.resources = {};
+    for (const key of ["electrician", "instrumentTechnician", "supervisor", "contractor"]) {
+      out.resources[key] = int(value.resources[key], { name: `ressource ${key}`, min: 0, max: 999, fallback: 0 });
+    }
+  }
+  if (value.spareParts !== undefined) {
+    out.spareParts = array(value.spareParts, { max: 20, name: "pièces du Work Order" }).map((part) => ({
+      description: str(part?.description, { name: "désignation pièce", max: 140, optional: true }),
+      partNo: str(part?.partNo, { name: "référence pièce", max: 60, optional: true }),
+      qty: int(part?.qty, { name: "quantité", min: 0, max: 99999, fallback: 0 }),
+      amount: str(part?.amount, { name: "montant pièce", max: 40, optional: true }),
+    }));
+  }
+  if (value.manHours !== undefined) out.manHours = num(value.manHours, { name: "heures homme", min: 0, max: 100000, fallback: 0 });
+  if (out.requestDate && !isDate(out.requestDate)) throw bad("La date de demande doit être au format AAAA-MM-JJ.");
+  for (const key of ["workStartTime", "workFinishTime"]) if (out[key] && !/^([01]\d|2[0-3]):[0-5]\d$/.test(out[key])) throw bad("Les heures doivent être au format HH:MM.");
+  return out;
+}
+
 function normSignature(value, name) {
   if (value === undefined) return undefined;
   if (value === null || value === "") return null;
@@ -169,11 +214,14 @@ function assertTransition(row, target, user, signatures) {
   }
 
   if (target === "cloture") {
-    if (user.role !== "gestionnaire" && !hasPerm(user, "plan_sign")) {
-      throw forbidden("Seul le gestionnaire (ou un manager habilité) peut clôturer un OT.");
-    }
-    if (!signatures.supervisor) {
-      throw bad("La signature du superviseur est obligatoire pour clôturer l'OT.");
+    const canClose = user.role === "gestionnaire" || hasPerm(user, "plan_sign") ||
+      (user.role === "superviseur" && row.superviseur === user.nom);
+    if (!canClose) throw forbidden("Seul le gestionnaire, le manager habilité ou le superviseur responsable peut clôturer un OT.");
+    if (!signatures.tech) throw bad("La signature du technicien est obligatoire avant validation du rapport.");
+    if (!String(signatures.workPerformed || "").trim()) throw bad("Le champ « Work Execution - Job Performed » est obligatoire pour clôturer l'OT.");
+    if (!signatures.supervisor) throw bad("La signature du responsable est obligatoire pour clôturer l'OT.");
+    if (signatures.techBy && signatures.techBy === signatures.supervisorBy) {
+      throw bad("La validation doit être signée par deux personnes distinctes (technicien et approbateur).");
     }
     return "step";
   }
@@ -181,11 +229,15 @@ function assertTransition(row, target, user, signatures) {
   // assignation → exécution et exécution → contrôle : le technicien assigné peut avancer
   if (target === "execution" || target === "controle") {
     if (!canExecute) throw forbidden("Seul le technicien assigné ou un responsable peut faire avancer l'exécution.");
+    if (target === "execution" && !signatures.technicianId) throw bad("Attribuez un technicien avant le démarrage de l'exécution.");
+    if (target === "controle" && !signatures.tech) throw bad("Le technicien assigné doit signer le rapport avant son contrôle.");
+    if (target === "controle" && !String(signatures.workPerformed || "").trim()) throw bad("Complétez « Work Execution - Job Performed » avant de soumettre le rapport au contrôle.");
     return "step";
   }
 
   // demande → validation → planification → assignation : responsables uniquement
   if (!isManager) throw forbidden("Cette étape est réservée aux responsables de maintenance.");
+  if (target === "assignation" && !signatures.technicianId) throw bad("Sélectionnez un technicien avant de confirmer l'attribution.");
   return "step";
 }
 
@@ -249,17 +301,11 @@ router.post("/", (req, res, next) => {
     const dueDate = body.dueDate ? date(body.dueDate, { name: "échéance" }) : null;
 
     // Un technicien ne peut déposer qu'une demande ; un responsable peut planifier directement.
-    const requested = normStatus(body.status);
-    const status = isManager && requested === "planification" ? "planification" : "demande";
+    if (body.technicianId) throw bad("L'attribution se fait à l'étape Assignation, après validation et planification.");
+    const status = "demande";
     const createdOn = isManager && isDate(body.createdOn) ? clean(body.createdOn) : new Date().toISOString().slice(0, 10);
 
-    let technicianId = null;
-    if (body.technicianId) {
-      if (!isManager) throw forbidden("L'attribution d'un technicien est réservée aux responsables.");
-      const tech = db.prepare("SELECT * FROM users WHERE id=? AND actif=1").get(clean(body.technicianId));
-      if (!tech || tech.role !== "technicien") throw bad("Technicien invalide.");
-      technicianId = tech.id;
-    }
+    const technicianId = null;
     const supervisor = db.prepare("SELECT * FROM users WHERE role='superviseur' AND dept=? AND actif=1").get(dept);
 
     const id = "ot_" + crypto.randomBytes(8).toString("hex");
@@ -302,6 +348,7 @@ router.put("/:id/report-images", (req, res, next) => {
     const isManager = MANAGERS.includes(req.user.role);
     const isAssignedTech = req.user.role === "technicien" && row.technicianId === req.user.id;
     if (!isManager && !isAssignedTech) throw forbidden("Seul le technicien assigné ou un responsable peut joindre des photos.");
+    if (row.status === "cloture") throw bad("Le rapport clôturé est archivé et ne peut plus être modifié.");
     const images = normImages(req.body?.images);
     db.prepare("UPDATE ots SET reportImages=?,updated_at=? WHERE id=?")
       .run(JSON.stringify(images), nowIso(), row.id);
@@ -327,7 +374,7 @@ router.put("/:id", (req, res, next) => {
 
     const body = pick(req.body, [
       "type", "priority", "description", "technicianId", "superviseur", "dueDate", "tasks", "status",
-      "rca", "partsUsed", "durationMinutes", "signature_tech", "signature_supervisor", "loto",
+      "rca", "partsUsed", "durationMinutes", "signature_tech", "signature_supervisor", "workOrder", "loto",
     ]);
     const targetStatus = body.status !== undefined ? normStatus(body.status) : row.status;
     if (targetStatus !== row.status && !STATUS.includes(targetStatus)) {
@@ -356,6 +403,28 @@ router.put("/:id", (req, res, next) => {
     const sigSup = normSignature(body.signature_supervisor, "superviseur");
     let signatureTech = sigTech !== undefined ? sigTech : row.signature_tech;
     let signatureSupervisor = sigSup !== undefined ? sigSup : row.signature_supervisor;
+    let signatureTechBy = row.signatureTechBy || null;
+    let signatureTechAt = row.signatureTechAt || null;
+    let signatureSupervisorBy = row.signatureSupervisorBy || null;
+    let signatureSupervisorAt = row.signatureSupervisorAt || null;
+    if (sigTech !== undefined && sigTech !== row.signature_tech) {
+      if (!isAssignedTech) throw forbidden("Seul le technicien assigné peut signer comme exécutant.");
+      const executionStartingNow = row.status === "assignation" && targetStatus === "execution";
+      if (!["execution", "attente_pieces", "controle"].includes(row.status) && !executionStartingNow) throw bad("La signature du technicien ne peut être enregistrée qu'après le début de l'exécution.");
+      signatureTechBy = req.user.id;
+      signatureTechAt = ts;
+      history.push({ at: ts, by: req.user.nom, action: "Signature du technicien enregistrée", status: row.status });
+    }
+    if (sigSup !== undefined && sigSup !== row.signature_supervisor) {
+      const canApproveReport = req.user.role === "gestionnaire" || hasPerm(req.user, "plan_sign") || (req.user.role === "superviseur" && row.superviseur === req.user.nom);
+      if (!canApproveReport) throw forbidden("La signature d'approbation est réservée au superviseur / manager habilité.");
+      if (signatureTechBy && signatureTechBy === req.user.id) throw forbidden("Le technicien ne peut pas approuver son propre rapport.");
+      signatureSupervisorBy = req.user.id;
+      signatureSupervisorAt = ts;
+      history.push({ at: ts, by: req.user.nom, action: "Signature d'approbation du rapport enregistrée", status: row.status });
+    }
+
+    const workOrder = body.workOrder !== undefined ? normWorkOrder(body.workOrder, ot.workOrder) : ot.workOrder;
 
     // Changement d'étape
     let status = row.status;
@@ -364,7 +433,11 @@ router.put("/:id", (req, res, next) => {
     let reopenedAt = row.reopenedAt;
     let closing = false;
     if (targetStatus !== row.status) {
-      const kind = assertTransition(row, targetStatus, req.user, { supervisor: signatureSupervisor });
+      const kind = assertTransition(row, targetStatus, req.user, {
+        supervisor: signatureSupervisor, tech: signatureTech, techBy: signatureTechBy, supervisorBy: signatureSupervisorBy,
+        workPerformed: workOrder?.workPerformed,
+        technicianId: body.technicianId !== undefined ? (clean(body.technicianId) || null) : row.technicianId,
+      });
       status = targetStatus;
       if (kind === "reopen") {
         reopenedAt = ts;
@@ -372,6 +445,7 @@ router.put("/:id", (req, res, next) => {
         closedBy = null;
         signatureTech = null;
         signatureSupervisor = null;
+        signatureTechBy = null; signatureTechAt = null; signatureSupervisorBy = null; signatureSupervisorAt = null;
         history.push({ at: ts, by: req.user.nom, action: "Réouverture de l'OT (retour à l'exécution)", status });
       } else {
         history.push({ at: ts, by: req.user.nom, action: `Étape : ${STAGE_LABEL[status] || status}`, status });
@@ -386,6 +460,7 @@ router.put("/:id", (req, res, next) => {
     // Attribution
     let technicianId = row.technicianId;
     if (body.technicianId !== undefined && !sameOrNull(body.technicianId, row.technicianId)) {
+      if (row.status !== "planification" || targetStatus !== "assignation") throw bad("L'attribution ne peut être modifiée qu'au passage Planification → Assignation.");
       if (!hasPerm(req.user, "ot_assign") && req.user.role !== "gestionnaire") {
         throw forbidden("Attribution d'OT non autorisée pour votre rôle.");
       }
@@ -421,7 +496,7 @@ router.put("/:id", (req, res, next) => {
     db.prepare(
       `UPDATE ots SET type=?,priority=?,description=?,technicianId=?,superviseur=?,dueDate=?,tasks=?,partsUsed=?,
         status=?,rcaSymptom=?,rcaCause=?,rcaRemedy=?,rcaJson=?,history=?,durationMinutes=?,loto=?,
-        signature_tech=?,signature_supervisor=?,closedAt=?,closedBy=?,reopenedAt=?,updated_at=? WHERE id=?`
+        signature_tech=?,signature_supervisor=?,signatureTechBy=?,signatureTechAt=?,signatureSupervisorBy=?,signatureSupervisorAt=?,workOrderJson=?,closedAt=?,closedBy=?,reopenedAt=?,updated_at=? WHERE id=?`
     ).run(
       body.type !== undefined ? oneOf(body.type, TYPES, "type") : row.type,
       body.priority !== undefined ? oneOf(body.priority, PRIORITIES, "priorité") : row.priority,
@@ -437,14 +512,15 @@ router.put("/:id", (req, res, next) => {
         ? int(body.durationMinutes, { name: "durée", min: 0, max: 1_000_000, fallback: row.durationMinutes || 0 })
         : row.durationMinutes || 0,
       body.loto !== undefined ? (body.loto ? 1 : 0) : row.loto || 0,
-      signatureTech, signatureSupervisor, closedAt, closedBy, reopenedAt, ts, row.id
+      signatureTech, signatureSupervisor, signatureTechBy, signatureTechAt, signatureSupervisorBy, signatureSupervisorAt,
+      JSON.stringify(workOrder), closedAt, closedBy, reopenedAt, ts, row.id
     );
 
     if (technicianId !== row.technicianId) {
       db.prepare("UPDATE plan_tasks SET technicianId=? WHERE otId=?").run(technicianId, row.id);
     }
     if (closing) {
-      db.prepare("UPDATE plan_tasks SET status='realise' WHERE otId=? AND status='attribue'").run(row.id);
+      db.prepare("UPDATE plan_tasks SET status='realise',completedBy=?,completedAt=? WHERE otId=? AND status='attribue'").run(req.user.id, nowIso(), row.id);
     }
 
     if (status !== row.status) {
@@ -479,14 +555,17 @@ router.post("/:id/advance", (req, res, next) => {
     assertDeptAccess(req.user, row);
     const target = row.status === "attente_pieces" ? "execution" : nextOf(row.status);
     if (!target) throw bad("OT déjà clôturé.");
-    assertTransition(row, target, req.user, { supervisor: row.signature_supervisor });
+    assertTransition(row, target, req.user, {
+      supervisor: row.signature_supervisor, tech: row.signature_tech, techBy: row.signatureTechBy, supervisorBy: row.signatureSupervisorBy,
+      workPerformed: shape.ot(row).workOrder?.workPerformed,
+    });
     const history = [...shape.ot(row).history, { at: nowIso(), by: req.user.nom, action: `Étape : ${STAGE_LABEL[target] || target}`, status: target }];
     const closing = target === "cloture";
     db.prepare("UPDATE ots SET status=?, history=?, closedAt=?, closedBy=?, updated_at=? WHERE id=?").run(
       target, JSON.stringify(history.slice(-200)), closing ? nowIso() : row.closedAt, closing ? req.user.nom : row.closedBy, nowIso(), row.id
     );
     if (closing) {
-      db.prepare("UPDATE plan_tasks SET status='realise' WHERE otId=? AND status='attribue'").run(row.id);
+      db.prepare("UPDATE plan_tasks SET status='realise',completedBy=?,completedAt=? WHERE otId=? AND status='attribue'").run(req.user.id, nowIso(), row.id);
     }
     audit({ actor: req.user, action: "ot_advanced", entity: "ot", entityId: row.id, detail: `${row.number} → ${target}`, req });
     res.json(shape.ot(db.prepare("SELECT * FROM ots WHERE id=?").get(row.id)));
