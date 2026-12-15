@@ -23,15 +23,16 @@
     "express-rate-limit": "^7.4.1",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
+    "jszip": "^3.10.2",
     "libsql": "^0.5.17"
   },
   "devDependencies": {
     "@babel/cli": "^7.25.6",
     "@babel/core": "^7.25.2",
     "@babel/preset-react": "^7.24.7",
+    "lucide": "^0.454.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "recharts": "^2.12.7",
-    "lucide": "^0.454.0"
+    "recharts": "^2.12.7"
   }
 }

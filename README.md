@@ -117,11 +117,26 @@ NODE_ENV=production
 PORT=3000
 JWT_SECRET=<48+ caractères aléatoires>   # node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 COOKIE_SECURE=true                       # obligatoire derrière HTTPS
-DATA_DIR=/data                           # dossier persistant pour gmao.db
+DATA_DIR=/data                           # SQLite locale ou réplique Turso embarquée
 CORS_ORIGINS=https://votre-domaine
 SEED_DEMO=false
 ALLOW_SELF_REGISTER=false
+
+# Pour Turso (si absent, le backend sélectionne SQLite locale) :
+TURSO_DATABASE_URL=libsql://<base>-<organisation>.turso.io
+TURSO_AUTH_TOKEN=<jeton privé de la base>
+TURSO_SYNC_SECONDS=300
 ```
+
+Le backend ne choisit Turso que si `TURSO_DATABASE_URL` et `TURSO_AUTH_TOKEN` sont présents.
+En production Render, `TURSO_REQUIRED=true` fait échouer le démarrage si ces deux variables manquent,
+au lieu de basculer silencieusement vers SQLite locale. Il ouvre une réplique dans
+`DATA_DIR/turso-replica.db`, synchronise au démarrage et selon `TURSO_SYNC_SECONDS` (300 secondes
+par défaut). Hors de ce mode obligatoire, les données vont dans `gmao.db` localement : en production
+sans disque persistant, elles peuvent disparaître au redémarrage.
+Le serveur de prévisualisation et les tests de cette branche utilisent une base temporaire locale;
+ils ne prouvent donc pas que la configuration Render/Turso est active. Vérifier les variables et les
+journaux du service déployé avant de considérer les données distantes comme confirmées.
 
 ---
 
@@ -263,8 +278,11 @@ sur une base ou un environnement de présentation contenant des données à cons
 - Une demande d'OT peut être créée par un technicien ou un responsable; elle démarre en **Demande**.
 - Le planning démarre obligatoirement en **Brouillon**. Un profil doté de `plan_sign` (ou le gestionnaire) l'approuve; `ot_assign` attribue ensuite le technicien. L'approbation / l'attribution depuis le planning synchronisent l'étape et le technicien de l'OT lié; une clôture signée de l'OT fait passer la tâche planifiée à **Réalisé**.
 - Seul le technicien affecté peut ajouter sa signature d'exécution et compléter son rapport. Le responsable de maintenance habilité ou le superviseur nommé sur l'OT approuve avec une seconde signature. Deux comptes différents sont requis. Les signatures, les étapes, les acteurs et les dates sont conservés dans l'OT et l'audit.
-- Le Work Order et le registre Rapports lisent le même OT en base. Une saisie enregistrée apparaît donc dans les deux vues; les autres fenêtres/session se rafraîchissent automatiquement au plus tard après 30 secondes (ou au retour sur l'application). Un OT clôturé est figé pour éviter de modifier après approbation.
-- Les données du rapport et les signatures sont conservées dans la base persistante. Le bouton **Imprimer / Enregistrer PDF** ouvre l'impression navigateur; pour conserver un fichier PDF hors de l'application, choisir **Enregistrer en PDF** dans cette boîte de dialogue.
+- Le Work Order et le rapport d'intervention sont deux documents distincts, reliés au même OT mais avec leurs formulaires et boutons d'impression séparés. Les champs Work Order sont enregistrés automatiquement dans le dossier de l'OT; le rapport d'intervention garde ses photos, son analyse 5 Pourquoi et ses signatures.
+- Le chronomètre est persisté côté serveur par horodatage et continue même si l'écran est fermé. Il s'arrête à la pause, à l'attente de pièces ou à la soumission au contrôle. Les heures-homme sont calculées depuis le temps réel et l'effectif déclaré. Le coût de main-d'œuvre exige un taux horaire réel saisi dans le Work Order; le coût des pièces vient des sorties de stock. Aucun taux forfaitaire ni durée fictive ne sont ajoutés.
+- Les KPI mensuels (électricité, facteur de puissance, consommation des pièces, blessures et décès) sont stockés dans `monthly_kpis`, avec saisie réservée aux profils autorisés `kpi_edit`. L'export Dashboard produit un classeur `.xlsx` avec les graphiques intégrés comme images dans une disposition à deux colonnes et une feuille de données mensuelles.
+- Le service worker vérifie les nouveaux fichiers à chaque lancement et recharge l'application lorsqu'une nouvelle version devient active. L'installation reste faite depuis le navigateur (Chrome/Edge, Android ou « Ajouter à l'écran d'accueil » sur iOS).
+- Les données du rapport et les signatures sont conservées dans la base persistante. Chaque bouton d'impression cible uniquement son document; pour conserver un fichier PDF hors de l'application, choisir **Enregistrer en PDF** dans la boîte de dialogue du navigateur.
 - L'accès rapport suit `reports_view` et le périmètre de département. Un technicien ne voit que les OT qu'il a créés ou qui lui sont attribués. Les équipements, le planning et les exports de registre sont filtrés par département quand le rôle n'est pas transversal.
 
 ### Parc initial et sources importées
@@ -275,12 +293,15 @@ Le fichier `backend/data/master-equipment.json` contient le catalogue extrait au
 
 ### Work Order / impression
 
-La fiche d'OT comporte maintenant les champs du modèle joint `Work Order Format.pdf`: infos équipement, numéro et priorité, demandeur, date et description, symptômes, type d'intervention, ressources, pièces, sécurité/LOTO, travaux exécutés, temps, statut équipement, signatures et dates. Le PDF d'impression conserve l'ordre des six sections du formulaire `NYA-ELC-WO-101.00`; les champs du technicien sont persistés avec l'OT avant signature et approbation.
+La fiche Work Order reprend les six sections et les champs du modèle joint `Work Order Format.pdf`, avec le logo CIMKO et les champs alimentation/tags, demande, symptômes, ressources, pièces, sécurité, exécution, temps, statut équipement et signatures. Le chronomètre alimente automatiquement les heures de début/fin, la durée et les heures-homme. Le formulaire s'enregistre automatiquement dans `workOrderJson` avec l'OT. La main-d'œuvre est calculée à partir du taux horaire et de l'effectif saisis; les pièces consommées sont calculées depuis le registre de stock. Le rapport d'intervention reste un autre document et s'imprime depuis le module Rapports ou son bouton séparé dans le tiroir OT.
+
+Le tableau de bord comprend un formulaire mensuel pour Power Consumption, Power Factor, Spare Consumption et les événements de sécurité. Les graphiques proviennent uniquement des mois saisis. Les valeurs sont accessibles via `GET /api/kpis/monthly` et modifiables par les rôles disposant de `kpi_edit` via `PUT /api/kpis/monthly/:month`.
 
 ### Exports
 
 - **Équipements** : recherche + filtre Area/code + discipline, export CSV filtré des tags, attributs, tâches PM et pages sources.
 - **Historique / registre** : recherche + département + plage de dates, export des seuls OT correspondant au filtre.
-- **Rapports** : recherche + statut, export CSV du résultat et impression du Work Order à partir des mêmes données persistées.
+- **Rapports** : recherche + statut, export CSV du résultat et impression distincte du rapport d'intervention.
+- **Dashboard** : export `.xlsx` avec les graphiques visuels intégrés en images à deux colonnes et les valeurs KPI mensuelles dans une feuille séparée.
 
 Une fois le code déployé, créer une sauvegarde de la base (`gmao.db`) avant la première ouverture si la base existante contient déjà des données de production. Puis vérifier le compteur du parc, les codes importés et les équipements dont la source était un PDF image. Les tags restent uniques au niveau SQLite; les QR contiennent un identifiant stable et le tag, et la bibliothèque QR / caméra est servie localement (pas de serveur QR tiers).

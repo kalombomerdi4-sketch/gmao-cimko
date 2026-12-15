@@ -171,11 +171,21 @@ await check("le rapport OT est partagé avec le registre et clôture le planning
 
   const technicianSign = await call(`/api/ots/${ot.id}`, {
     method: "PUT", token: technician,
-    body: { status: "execution", signature_tech: "data:image/png;base64,dGVzdA==", workOrder: { workPerformed: "Remplacement et essai fonctionnel", safety: ["loto"], manHours: 2 } },
+    body: { status: "execution", signature_tech: "data:image/png;base64,dGVzdA==", workOrder: { workPerformed: "Remplacement et essai fonctionnel", safety: ["loto"], actualWorkers: 2, laborRatePerHour: 35 } },
   });
   assert.equal(technicianSign.status, 200, technicianSign.raw);
   assert.equal(technicianSign.body.workOrder.workPerformed, "Remplacement et essai fonctionnel");
   assert.equal(technicianSign.body.signatureTechBy, technicianUserId);
+  const timerStarted = await call(`/api/ots/${ot.id}/timer`, { method: "POST", token: technician, body: { action: "start" } });
+  assert.equal(timerStarted.status, 200, timerStarted.raw);
+  assert.ok(timerStarted.body.timerStartedAt);
+  await new Promise(resolve => setTimeout(resolve, 1200));
+  const timerPaused = await call(`/api/ots/${ot.id}/timer`, { method: "POST", token: technician, body: { action: "pause" } });
+  assert.equal(timerPaused.status, 200, timerPaused.raw);
+  assert.equal(timerPaused.body.timerStartedAt, null);
+  assert.ok(timerPaused.body.durationSeconds >= 1);
+  assert.ok(timerPaused.body.workOrder.workStartTime && timerPaused.body.workOrder.workFinishTime);
+  assert.equal(timerPaused.body.workOrder.actualWorkers, 2);
 
   const imageSaved = await call(`/api/ots/${ot.id}/report-images`, {
     method: "PUT", token: technician,
@@ -215,6 +225,20 @@ await check("catalogue maître durable : tags uniques, feuilles sources et gamme
   assert.equal(new Set(r.body.map(item => item.tag)).size, r.body.length);
   assert.ok(r.body.some(item => item.pmChecklist?.length > 0 || item.pmSchedule?.length > 0));
   assert.ok(r.body.some(item => item.sourceSheets?.length > 0));
+});
+
+await check("KPI mensuels persistés et protégés par rôle", async () => {
+  const month = new Date().toISOString().slice(0, 7);
+  const saved = await call(`/api/kpis/monthly/${month}`, {
+    method: "PUT", token: T,
+    body: { powerConsumption: 18420.5, powerFactor: 0.94, spareConsumption: 3250, minorInjury: 1, seriousInjury: 0, fatality: 0, notes: "test" },
+  });
+  assert.equal(saved.status, 200, saved.raw);
+  assert.equal(saved.body.powerFactor, 0.94);
+  const list = await call("/api/kpis/monthly", { token: T });
+  assert.ok(list.body.some(item => item.month === month && item.minorInjury === 1));
+  const forbiddenWrite = await call(`/api/kpis/monthly/${month}`, { method: "PUT", token: technician, body: { powerConsumption: 1 } });
+  assert.equal(forbiddenWrite.status, 403);
 });
 
 await check("RBAC : technicien refusé sur /api/users", async () => {

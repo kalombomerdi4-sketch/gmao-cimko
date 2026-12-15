@@ -146,8 +146,11 @@ export function openDatabase(file) {
   fs.mkdirSync(dir, { recursive: true });
 
   const tursoUrl = (process.env.TURSO_DATABASE_URL || "").trim();
+  const token = (process.env.TURSO_AUTH_TOKEN || "").trim();
+  if (process.env.TURSO_REQUIRED === "true" && (!tursoUrl || !token)) {
+    throw new Error("TURSO_REQUIRED=true : TURSO_DATABASE_URL et TURSO_AUTH_TOKEN doivent être configurés.");
+  }
   if (tursoUrl) {
-    const token = (process.env.TURSO_AUTH_TOKEN || "").trim();
     if (!token) throw new Error("TURSO_AUTH_TOKEN manquant (jeton d'accès Turso).");
     const db = new TursoAdapter(path.join(dir, "turso-replica.db"), tursoUrl, token);
     console.log("[db] Turso connecté (réplique embarquée) → données persistantes.");
