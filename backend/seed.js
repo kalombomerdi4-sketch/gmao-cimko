@@ -37,13 +37,13 @@ export const PERMISSION_MATRIX = {
 
 // Pages autorisées par rôle (cohérent avec la hiérarchie)
 export const ROLE_MODULES = {
-  gestionnaire: ["admin","equip","ot","plan","load","stock","prov","report","hist","dash","reco","map"],
-  manager:      ["admin","equip","ot","plan","load","stock","prov","report","hist","dash","reco","map"],
-  deputy:       ["admin","equip","ot","plan","load","stock","prov","report","hist","dash","reco","map"],
-  assistant:    ["equip","ot","plan","load","report","hist","dash","reco","map"],
+  gestionnaire: ["admin","equip","ot","plan","pm","load","stock","prov","report","hist","dash","reco","map"],
+  manager:      ["admin","equip","ot","plan","pm","load","stock","prov","report","hist","dash","reco","map"],
+  deputy:       ["admin","equip","ot","plan","pm","load","stock","prov","report","hist","dash","reco","map"],
+  assistant:    ["equip","ot","plan","pm","load","report","hist","dash","reco","map"],
   superviseur:  ["equip","ot","plan","stock","hist","map"],
-  technicien:   ["ot","hist","map"],
-  ingenieur:    ["equip","ot","reco","hist","report","dash"],
+  technicien:   ["ot","pm","hist","map"],
+  ingenieur:    ["equip","ot","pm","reco","hist","report","dash"],
 };
 
 // 13 comptes de départ (du fichier source)

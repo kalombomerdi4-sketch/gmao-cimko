@@ -191,8 +191,12 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
 CREATE TABLE IF NOT EXISTS monthly_kpis (
   month TEXT PRIMARY KEY,
   powerConsumption REAL NOT NULL DEFAULT 0,
+  powerConsumptionMW REAL,
   powerFactor REAL NOT NULL DEFAULT 0,
   spareConsumption REAL NOT NULL DEFAULT 0,
+  spareConsumptionPerClicker REAL,
+  clinkerProductionTonnes REAL NOT NULL DEFAULT 0,
+  plantAvailability REAL,
   minorInjury INTEGER NOT NULL DEFAULT 0,
   seriousInjury INTEGER NOT NULL DEFAULT 0,
   fatality INTEGER NOT NULL DEFAULT 0,
@@ -200,6 +204,34 @@ CREATE TABLE IF NOT EXISTS monthly_kpis (
   updatedBy TEXT,
   updatedAt TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS pm_sheets (
+  id TEXT PRIMARY KEY,
+  equipmentTag TEXT NOT NULL,
+  areaCode TEXT NOT NULL,
+  dept TEXT NOT NULL,
+  dueDate TEXT NOT NULL,
+  frequency TEXT NOT NULL DEFAULT 'M',
+  sourceSheet TEXT DEFAULT '',
+  sourcePage INTEGER,
+  checklistJson TEXT NOT NULL DEFAULT '[]',
+  readingsJson TEXT NOT NULL DEFAULT '{}',
+  remarks TEXT DEFAULT '',
+  technicianId TEXT,
+  supervisorId TEXT,
+  status TEXT NOT NULL DEFAULT 'planifiee',
+  technicianSignature TEXT,
+  supervisorSignature TEXT,
+  submittedAt TEXT,
+  approvedBy TEXT,
+  approvedAt TEXT,
+  createdBy TEXT,
+  createdAt TEXT NOT NULL,
+  updatedAt TEXT NOT NULL,
+  reminderDate TEXT,
+  UNIQUE(equipmentTag,dueDate)
+);
+CREATE INDEX IF NOT EXISTS idx_pm_due ON pm_sheets(dueDate,status);
+CREATE INDEX IF NOT EXISTS idx_pm_technician ON pm_sheets(technicianId,dueDate);
 CREATE INDEX IF NOT EXISTS idx_ots_status ON ots(status);
 CREATE INDEX IF NOT EXISTS idx_ots_equipment ON ots(equipmentTag);
 CREATE INDEX IF NOT EXISTS idx_ots_created ON ots(createdOn);
@@ -268,6 +300,11 @@ ensureColumns("ots", {
   signatureTechAt: "TEXT",
   signatureSupervisorBy: "TEXT",
   signatureSupervisorAt: "TEXT",
+  deputyApprovedBy: "TEXT",
+  deputyApprovedAt: "TEXT",
+  supervisorApprovedBy: "TEXT",
+  supervisorApprovedAt: "TEXT",
+  reminderDate: "TEXT",
   workOrderJson: "TEXT",
   durationMinutes: "INTEGER NOT NULL DEFAULT 0",
   durationSeconds: "INTEGER NOT NULL DEFAULT 0",
@@ -286,6 +323,7 @@ ensureColumns("plan_tasks", {
   assignedAt: "TEXT",
   completedBy: "TEXT",
   completedAt: "TEXT",
+  reminderDate: "TEXT",
 });
 db.exec(`UPDATE plan_tasks SET dept=(SELECT dept FROM ots WHERE ots.id=plan_tasks.otId) WHERE COALESCE(dept, '')='' AND otId IS NOT NULL`);
 ensureColumns("parts", {
@@ -297,6 +335,12 @@ ensureColumns("providers", {
   notes: "TEXT DEFAULT ''",
   created_at: "TEXT",
   updated_at: "TEXT",
+});
+ensureColumns("monthly_kpis", {
+  powerConsumptionMW: "REAL",
+  spareConsumptionPerClicker: "REAL",
+  clinkerProductionTonnes: "REAL NOT NULL DEFAULT 0",
+  plantAvailability: "REAL",
 });
 
 /* Anciens statuts d'OT → vocabulaire du workflow en 7 étapes (idempotent) */
@@ -395,9 +439,10 @@ export const shape = {
     if (!rca && (row.rcaSymptom || row.rcaCause || row.rcaRemedy)) {
       rca = { symptom: row.rcaSymptom || "", cause: row.rcaCause || "", remedy: row.rcaRemedy || "" };
     }
+    // Only the assigned technician's browser renders the live clock from timerStartedAt;
+    // every API report exposes persisted/paused time, never an active live duration.
     const baseDurationSeconds = Number(row.durationSeconds || (Number(row.durationMinutes || 0) * 60));
-    const runningSeconds = row.timerStartedAt ? Math.max(0, Math.floor((Date.now() - Date.parse(row.timerStartedAt)) / 1000)) : 0;
-    const durationSeconds = baseDurationSeconds + runningSeconds;
+    const durationSeconds = baseDurationSeconds;
     return {
       id: row.id,
       number: row.number,
@@ -431,6 +476,10 @@ export const shape = {
       signatureTechAt: row.signatureTechAt || null,
       signatureSupervisorBy: row.signatureSupervisorBy || null,
       signatureSupervisorAt: row.signatureSupervisorAt || null,
+      deputyApprovedBy: row.deputyApprovedBy || null,
+      deputyApprovedAt: row.deputyApprovedAt || null,
+      supervisorApprovedBy: row.supervisorApprovedBy || null,
+      supervisorApprovedAt: row.supervisorApprovedAt || null,
       closedAt: row.closedAt || null,
       closedBy: row.closedBy || null,
       reopenedAt: row.reopenedAt || null,
