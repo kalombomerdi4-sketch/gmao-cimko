@@ -63,17 +63,31 @@ router.post("/generate", (req, res, next) => {
     for (const asset of assets) {
         if (req.user.role !== "gestionnaire" && asset.subdept && asset.subdept !== req.user.dept) continue;
         const schedule = (asset.pmSchedule || []).filter(task => String(task.frequency || "M").toUpperCase() === "M");
-        const fallback = (asset.pmChecklist || []).map(item => typeof item === "string" ? { task:item, checkType:"C" } : item);
-        const source = schedule.length ? schedule : fallback;
+        const sourceDoc = (asset.sourceSheets || [])[0] || {};
+        const fallback = (asset.pmChecklist || []).map(item => ({
+          ...(typeof item === "string" ? { task:item, checkType:"R", frequency:"M" } : item),
+          sourceSheet:item?.sourceSheet || sourceDoc.file || "",
+          sourcePage:item?.sourcePage || sourceDoc.page || null,
+        }));
+        let source = schedule.length ? schedule : fallback;
         if (!source.length) continue;
+        // The electrical source registers have four distinct vibration columns.
+        // Split the generic vibration point so each bearing reading is recorded separately.
+        const sourceName=source.map(item=>item.sourceSheet||"").join(" ")+" "+String(sourceDoc.file||"");
+        if (/ELECTRICAL/i.test(sourceName)) source=source.flatMap(item=>
+          /vibration/i.test(String(item.task||item.label||""))
+            ? ["DE (V)","DE (H)","NDE (V)","NDE (H)"].map(position=>({...item,task:`Check vibration ${position}`,unit:"mm/s"}))
+            : [item]
+        );
         const day = Number(asset.pmDay || 1);
         const dueDate = `${month}-${String(Math.min(28,Math.max(1,day))).padStart(2,"0")}`;
         const checklist = source.map((item,index) => ({
           id:`${asset.tag}-${index+1}`,
           label:String(item.task || item.label || `Inspection ${index+1}`).slice(0,500),
-          checkType:String(item.checkType || "C"),
+          checkType:String(item.checkType || "R"),
           checked:false,
           value:"",
+          requiresValue:/\b(temperature|température|courant|tension|pression|débit|vitesse|étalonnage|niveau|relevé|current|voltage|pressure|flow|speed|calibration|set.?point|reading|level|rpm|amperage)\b/i.test(String(item.task || item.label || "")) || (/\bvibration\b/i.test(String(item.task||item.label||"")) && /\b(?:DE|NDE)\s*\(/i.test(String(item.task||item.label||""))),
           unit:String(item.unit || ""),
           sourceSheet:String(item.sourceSheet || "").slice(0,160),
           sourcePage:Number(item.sourcePage || 0) || null,
@@ -127,7 +141,7 @@ router.post("/:id/status", (req, res, next) => {
     } else if (target === "soumise") {
       if (req.user.role !== "technicien" || row.technicianId !== req.user.id || row.status !== "en_cours") throw forbidden("Seul le technicien assigné peut soumettre sa fiche en cours.");
       const checklist = JSON.parse(row.checklistJson || "[]");
-      if (checklist.some(item => !item.checked || (item.value === "" && item.checkType === "R"))) throw bad("Cochez tous les contrôles et saisissez les relevés requis avant signature.");
+      if (checklist.some(item => !item.checked || (item.requiresValue && !String(item.value || "").trim()))) throw bad("Cochez tous les contrôles et renseignez les valeurs de mesure requises avant signature.");
       const signature = clean(req.body?.signature);
       if (!signature || signature.length > 100_000) throw bad("Signature du technicien obligatoire.");
       db.prepare("UPDATE pm_sheets SET status='soumise',technicianSignature=?,submittedAt=?,updatedAt=? WHERE id=?").run(signature,stamp,stamp,row.id);
