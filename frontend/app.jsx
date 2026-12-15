@@ -539,6 +539,29 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .gantt-timeline-col { flex: 1; display: grid; grid-template-columns: repeat(31, 1fr); position: relative; height: 38px; align-items: center; }
 .gantt-bar { position: absolute; height: 20px; border-radius: 4px; display: flex; align-items: center; padding: 0 6px; color: white; font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 
+
+.work-order-paper { background:#fff; color:#111; border:1px solid #222; padding:20px 24px; font-family:Arial, sans-serif; font-size:10px; line-height:1.25; max-width:840px; margin:0 auto; }
+.wo-header { display:flex; justify-content:space-between; border-bottom:2px solid #111; padding-bottom:7px; }
+.wo-header h1 { font-size:21px; margin:0 0 3px; }
+.wo-header div:last-child { line-height:1.5; }
+.wo-meta { display:flex; justify-content:space-between; margin:9px 0 4px; }
+.wo-priority { padding:5px 0; border-bottom:1px solid #aaa; }
+.wo-priority-value { font-weight:700; margin-left:8px; }
+.work-order-paper h2 { font-size:11px; margin:9px 0 4px; padding:3px 5px; background:#e9eef1; border-left:3px solid #175582; text-transform:none; }
+.wo-grid { width:100%; border-collapse:collapse; margin:3px 0 6px; }
+.wo-grid th,.wo-grid td { border:1px solid #555; padding:4px 5px; text-align:left; vertical-align:top; }
+.wo-grid th { background:#edf1f3; font-weight:700; }
+.wo-label { font-weight:700; margin:4px 0 2px; }
+.wo-box { border:1px solid #777; padding:5px; min-height:27px; white-space:pre-wrap; }
+.wo-description { min-height:38px; }
+.wo-execution { min-height:66px; }
+.wo-short { min-height:27px; }
+.wo-checks { border:1px solid #999; padding:5px; line-height:1.9; }
+.wo-line-grid { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px 12px; margin:5px 0; }
+.wo-signatures td { height:40px; }
+.wo-signatures img { max-height:34px; max-width:140px; object-fit:contain; }
+@media print { @page { size:A4 portrait; margin:10mm; } .work-order-paper { max-width:none; padding:0; border:0; font-size:9px; } .work-order-paper h2 { margin-top:6px; } .wo-execution { min-height:54px; } }
+
 /* Organigramme Tree Styles */
 .org-tree { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 20px; }
 .org-level { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
@@ -548,11 +571,12 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 /* Impression A4 du Rapport CIMKO */
 @media print {
   body * { visibility: hidden; }
-  #cimko-pdf-print-area, #cimko-pdf-print-area * { visibility: visible; }
+  #cimko-pdf-print-area, #cimko-pdf-print-area *, #work-order-print-area, #work-order-print-area * { visibility: visible; }
   #cimko-pdf-print-area {
     position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 20px;
     background: white !important; color: black !important;
   }
+  #work-order-print-area { position:absolute; left:0; top:0; width:100%; margin:0; padding:0; background:#fff !important; color:#000 !important; }
   .no-print { display: none !important; }
   .pdf-page-break { page-break-after: always; }
 }
@@ -806,124 +830,242 @@ function SignatureCanvasPad({ onSave, title, lang = "fr" }) {
   );
 }
 
-// =====================================================================
-// COMPOSANT : GÉNÉRATEUR QR CODE SVG LOCAL (100% Hors-Ligne)
-// =====================================================================
-function QrCodeDisplay({ tag, size = 120 }) {
-  const containerRef = useRef(null);
+function equipmentTagFromQr(decoded) {
+  const value = String(decoded || "").trim();
+  const match = value.match(/^CIMKO:EQ:[^:]+:(.+)$/i);
+  if (match) return match[1].trim();
+  if (/^CIMKO:/i.test(value)) return value.slice(6).trim();
+  return value;
+}
 
+function QrCodeDisplay({ tag, equipmentId, size = 120 }) {
+  const containerRef = useRef(null);
   useEffect(() => {
     if (!containerRef.current) return;
     containerRef.current.innerHTML = "";
-
     try {
       if (window.qrcode) {
         const qr = window.qrcode(0, "M");
-        qr.addData("CIMKO:" + tag);
+        qr.addData(`CIMKO:EQ:${equipmentId || tag}:${tag}`);
         qr.make();
-        const svgString = qr.createSvgTag({ scalable: true });
-        containerRef.current.innerHTML = svgString;
-        const svgEl = containerRef.current.querySelector("svg");
-        if (svgEl) {
-          svgEl.style.width = size + "px";
-          svgEl.style.height = size + "px";
-        }
-        return;
+        containerRef.current.innerHTML = qr.createSvgTag({ scalable: true });
+        const svg = containerRef.current.querySelector("svg");
+        if (svg) { svg.style.width = `${size}px`; svg.style.height = `${size}px`; }
+      } else {
+        const fallback = document.createElement("div");
+        fallback.textContent = "QR indisponible hors connexion";
+        fallback.style.cssText = "font-size:10px;text-align:center;color:#B42318;padding:8px";
+        containerRef.current.appendChild(fallback);
       }
-    } catch (_) {}
-
-    const img = document.createElement("img");
-    img.src = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent("CIMKO:" + tag)}`;
-    img.style.width = size + "px";
-    img.style.height = size + "px";
-    containerRef.current.appendChild(img);
-  }, [tag, size]);
-
-  return (
-    <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", background: "white", padding: 8, borderRadius: 8, border: "1px solid #D3DBE1" }}>
-      <div ref={containerRef} style={{ width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center" }} />
-      <span className="mono" style={{ fontSize: 10, fontWeight: 700, marginTop: 4, color: COLORS.primaire }}>{tag}</span>
-    </div>
-  );
+    } catch (_) {
+      containerRef.current.textContent = "QR invalide";
+    }
+  }, [tag, equipmentId, size]);
+  return <div style={{ display:"inline-flex", flexDirection:"column", alignItems:"center", background:"white", padding:8, borderRadius:8, border:"1px solid #D3DBE1" }}>
+    <div ref={containerRef} style={{ width:size, height:size, display:"flex", alignItems:"center", justifyContent:"center" }} />
+    <span className="mono" style={{ fontSize:10, fontWeight:700, marginTop:4, color:COLORS.primaire }}>{tag}</span>
+  </div>;
 }
 
-// =====================================================================
-// COMPOSANT : SCANNER QR CODE UNIVERSEL (HTML5-QRCODE)
-// =====================================================================
 function QrScannerModal({ isOpen, onClose, onDetected, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
+  const videoRef = useRef(null);
   const scannerRef = useRef(null);
+  const streamRef = useRef(null);
+  const timerRef = useRef(null);
+  const finishedRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [statusMsg, setStatusMsg] = useState("Initialisation de la caméra…");
+  const [attempt, setAttempt] = useState(0);
+  const callbacksRef = useRef({});
+  callbacksRef.current = { onDetected, onClose };
 
   useEffect(() => {
-    if (!isOpen) return;
-    let html5Scanner = null;
-
-    const startScanner = async () => {
-      try {
-        if (window.Html5Qrcode) {
-          html5Scanner = new window.Html5Qrcode("qr-camera-feed");
-          scannerRef.current = html5Scanner;
-          await html5Scanner.start(
-            { facingMode: "environment" },
-            { fps: 10, qrbox: { width: 220, height: 220 } },
-            (decodedText) => {
-              const cleanTag = decodedText.replace("CIMKO:", "").trim();
-              html5Scanner.stop().then(() => {
-                onDetected(cleanTag);
-                onClose();
-              }).catch(() => {
-                onDetected(cleanTag);
-                onClose();
-              });
-            },
-            () => {}
-          );
-        } else {
-          setErrorMsg("Moteur caméra en cours de chargement…");
-        }
-      } catch (err) {
-        setErrorMsg("Accès caméra bloqué : vérifiez les autorisations de votre navigateur.");
-      }
-    };
-
-    const timer = setTimeout(startScanner, 200);
-
-    return () => {
-      clearTimeout(timer);
+    if (!isOpen) return undefined;
+    let disposed = false;
+    finishedRef.current = false;
+    const stopAll = async () => {
+      if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
       if (scannerRef.current) {
+        const scanner = scannerRef.current; scannerRef.current = null;
+        try { if (scanner.isScanning) await scanner.stop(); } catch (_) {}
+        try { await scanner.clear(); } catch (_) {}
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
+      if (videoRef.current) videoRef.current.srcObject = null;
+    };
+    const accept = async (decoded) => {
+      if (disposed || finishedRef.current) return;
+      const tag = equipmentTagFromQr(decoded);
+      if (!tag || tag.length > 80) { setErrorMsg("QR CIMKO invalide."); return; }
+      finishedRef.current = true;
+      await stopAll();
+      if (!disposed) { callbacksRef.current.onDetected(tag); callbacksRef.current.onClose(); }
+    };
+    const nativeCamera = async () => {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Cette page doit être ouverte en HTTPS et l'accès caméra activé.");
+      if (!window.BarcodeDetector) throw new Error("Le scanner QR est indisponible. Vérifiez votre navigateur ou rechargez la page connectée.");
+      const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      if (disposed) { stream.getTracks().forEach((track) => track.stop()); return; }
+      streamRef.current = stream;
+      if (!videoRef.current) throw new Error("Aperçu caméra indisponible.");
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play();
+      setStatusMsg("Caméra active — placez le QR dans le cadre.");
+      const scan = async () => {
+        if (disposed || finishedRef.current) return;
         try {
-          scannerRef.current.stop().catch(() => {});
-        } catch (_) {}
+          const codes = await detector.detect(videoRef.current);
+          if (codes?.[0]?.rawValue) { await accept(codes[0].rawValue); return; }
+        } catch (_) { /* continue la lecture caméra */ }
+        timerRef.current = setTimeout(scan, 160);
+      };
+      scan();
+    };
+    const start = async () => {
+      try {
+        if (!window.isSecureContext && location.hostname !== "localhost") throw new Error("La caméra exige HTTPS. Ouvrez l'application sur son adresse sécurisée.");
+        if (window.Html5Qrcode) {
+          const scanner = new window.Html5Qrcode("qr-camera-feed", { verbose: false });
+          scannerRef.current = scanner;
+          await scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 230, height: 230 } }, accept, () => {});
+          if (!disposed) setStatusMsg("Caméra active — placez le QR dans le cadre.");
+        } else {
+          await nativeCamera();
+        }
+      } catch (error) {
+        if (disposed) return;
+        const message = error?.message || "Accès caméra refusé.";
+        setErrorMsg(message.includes("Permission") || message.includes("NotAllowed") ? "Autorisez l'accès caméra dans les réglages du navigateur puis réessayez." : message);
+        setStatusMsg("");
+        await stopAll();
       }
     };
-  }, [isOpen]);
+    const timer = setTimeout(start, 100);
+    return () => { disposed = true; clearTimeout(timer); stopAll(); };
+  }, [isOpen, attempt]);
 
   if (!isOpen) return null;
+  return <Modal title={t.scanQr} onClose={onClose} footer={<button className="btn secondary" onClick={onClose}>{t.cancel}</button>}>
+    <div id="qr-camera-feed" style={{ width:"100%", minHeight:250, background:"#082136", borderRadius:10, overflow:"hidden" }} />
+    <video ref={videoRef} playsInline muted style={{ width:"100%", maxHeight:250, objectFit:"cover", position:"absolute", opacity:0, pointerEvents:"none" }} />
+    <p style={{ fontSize:12, color:COLORS.muted, marginTop:8 }}>{errorMsg || statusMsg}</p>
+    {errorMsg && <button className="btn secondary" onClick={() => { setErrorMsg(""); setStatusMsg("Nouvelle tentative caméra…"); setAttempt(v => v + 1); }}>Réessayer</button>}
+  </Modal>;
+}
 
+
+// =====================================================================
+// COMPOSANT : RAPPORT PDF OFFICIEL CIMKO (DYNAMIQUE, BILINGUE & VRAIS NOMS)
+// =====================================================================
+function PrintableWorkOrder({ report, equipment, users, onClose }) {
+  const data = report?.workOrder || {};
+  const tech = toArr(users).find((u) => u.id === report?.technicianId);
+  const requester = toArr(users).find((u) => u.id === report?.createdBy);
+  const date = (value) => value ? String(value).slice(0, 10) : "________________";
+  const check = (items, value, label) => <span style={{ marginRight: 12, whiteSpace: "nowrap" }}>{items?.includes(value) ? "☒" : "☐"} {label}</span>;
+  const priority = { critique: "Emergency", haute: "High", normale: "Medium" }[report?.priority] || "Low";
+  const parts = [...(data.spareParts || []), ...(report?.partsUsed || []).map((p) => ({ description: p.name, partNo: p.ref, qty: p.qty, amount: p.totalPrice ?? "" }))].slice(0, 6);
   return (
-    <Modal title={t.scanQr} onClose={onClose} footer={<button className="btn secondary" onClick={onClose}>{t.cancel}</button>}>
-      <div style={{ textAlign: "center" }}>
-        <div id="qr-camera-feed" style={{ width: "100%", minHeight: 240, background: "#082136", borderRadius: 10, overflow: "hidden" }} />
-        {errorMsg && <div style={{ color: "#C0392B", fontSize: 12, marginTop: 8 }}>{errorMsg}</div>}
-        <p style={{ fontSize: 12, color: "#5B6B7A", marginTop: 8 }}>Pointez l'objectif vers le QR Code riveté sur le moteur ou la machine</p>
-
-        <div style={{ background: "#EEF2F4", padding: 10, borderRadius: 8, marginTop: 8 }}>
-          <span style={{ fontSize: 11, fontWeight: 700 }}>Test immédiat sans caméra :</span>
-          <div style={{ display: "flex", gap: 6, justifyContent: "center", marginTop: 6, flexWrap: "wrap" }}>
-            <button className="btn tiny primary" onClick={() => { onDetected("111.AF060M01"); onClose(); }}>111.AF060M01</button>
-            <button className="btn tiny primary" onClick={() => { onDetected("431.MD140M01"); onClose(); }}>431.MD140M01</button>
-            <button className="btn tiny primary" onClick={() => { onDetected("212.HC100M01"); onClose(); }}>212.HC100M01</button>
-          </div>
+    <Modal title="Work Order · NYA-ELC-WO-101.00" onClose={onClose} maxWidth={900}
+      footer={<><button className="btn secondary" onClick={onClose}>Fermer</button><button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> Imprimer / Enregistrer PDF</button></>}>
+      <div className="no-print" style={{ marginBottom: 10, color: COLORS.muted, fontSize: 12 }}>
+        Le document reprend les champs du modèle joint. Choisissez « Enregistrer en PDF » dans la fenêtre d'impression.
+        <a href="/assets/source-registers/Work%20Order%20Format.pdf" target="_blank" rel="noreferrer" style={{ marginLeft:8 }}>Ouvrir le modèle source fourni</a>
+      </div>
+      <div id="work-order-print-area" className="work-order-paper">
+        <header className="wo-header">
+          <div><h1>WORK ORDER</h1><b>{report?.dept === "mecanique" ? "Mechanical Department" : "E&I Department"}</b></div>
+          <div style={{ textAlign: "right" }}><b>{date(report?.createdOn)}</b><br />Page 1 de 1<br /><b>NYA-ELC-WO-101.00</b></div>
+        </header>
+        <div className="wo-meta"><b>Work Order No.:</b> {report?.number || "_____________________"}<span><b>Date Issued:</b> {date(report?.createdOn)}</span></div>
+        <div className="wo-priority"><b>Priority:</b> {["Emergency","High","Medium","Low"].map((v)=><span key={v} style={{marginRight:12,whiteSpace:"nowrap"}}>{priority===v?"☒":"☐"} {v}</span>)}
         </div>
+        <h2>1. Equipment Information</h2>
+        <table className="wo-grid"><tbody>
+          <tr><th>Item</th><th>Details</th><th>Item</th><th>Details</th></tr>
+          <tr><td>Equipment Name</td><td>{report?.equipmentName || "—"}</td><td>Manufacturer</td><td>{equipment?.manufacturer || "—"}</td></tr>
+          <tr><td>Equipment Tag</td><td>{report?.equipmentTag || "—"}</td><td>Voltage / Signal Type</td><td>{data.voltageSignalType || "—"}</td></tr>
+          <tr><td>Area / Section</td><td>{equipment?.area || `Area ${report?.zoneCode || "—"}`}</td><td>Asset No</td><td>{data.assetNo || equipment?.serial || "—"}</td></tr>
+        </tbody></table>
+        <h2>2. Work Request Details</h2>
+        <div className="wo-line-grid"><span>Requested By: {data.requestedBy || requester?.nom || "_________________________"}</span><span>Name: {data.requesterName || requester?.matricule || "__________"}</span><span>Request Date: {date(data.requestDate || report?.createdOn)}</span></div>
+        <div className="wo-label">Description of Problem:</div><div className="wo-box wo-description">{report?.description || " "}</div>
+        <div className="wo-label">Observed Symptoms</div><div className="wo-checks">
+          {check(data.symptoms, "equipment_tripped", "Equipment Tripped")}{check(data.symptoms, "no_power", "No Power Supply")}{check(data.symptoms, "instrument_failure", "Instrument Failure")}{check(data.symptoms, "calibration_required", "Calibration Required")}{check(data.symptoms, "communication_fault", "Communication Fault")}{check(data.symptoms, "motor_not_running", "Motor Not Running")}{check(data.symptoms, "sensor_defective", "Sensor Defective")}{check(data.symptoms, "other", `Other: ${data.observedSymptomsOther || "________"}`)}
+        </div>
+        <h2>3. Job Planning</h2>
+        <div className="wo-label">Type of Work</div><div className="wo-checks">
+          {check(data.workTypes, "breakdown", "Breakdown Maintenance")}{check(data.workTypes, "preventive", "Preventive Maintenance")}{check(data.workTypes, "predictive", "Predictive Maintenance")}{check(data.workTypes, "calibration", "Calibration")}{check(data.workTypes, "inspection", "Inspection")}{check(data.workTypes, "modification", "Modification")}{check(data.workTypes, "shutdown", "Shutdown Activity")}
+        </div>
+        <div className="wo-label">Required Resources</div><table className="wo-grid"><tbody><tr><th>Resource</th><th>Electrician</th><th>Inst. Technician</th><th>Supervisor</th><th>Contractor</th></tr><tr><td>Quantity</td>{["electrician", "instrumentTechnician", "supervisor", "contractor"].map((key) => <td key={key}>{data.resources?.[key] || ""}</td>)}</tr></tbody></table>
+        <div className="wo-label">Spare Parts Required</div><table className="wo-grid"><tbody><tr><th>Part Description</th><th>Part No.</th><th>Qty</th><th>Amount</th></tr>{[0,1,2].map((i) => { const p = parts[i] || {}; return <tr key={i}><td>{p.description || ""}</td><td>{p.partNo || ""}</td><td>{p.qty || ""}</td><td>{p.amount || ""}</td></tr>; })}</tbody></table>
+        <h2>4. Safety Requirements</h2><div className="wo-checks">
+          {check(data.safety, "ptw", "Permit to Work (PTW)")}{check(data.safety, "electrical_isolation", "Electrical Isolation")}{check(data.safety, "loto", "Lock Out Tag Out (LOTO)")}{check(data.safety, "gas_test", "Gas Test")}{check(data.safety, "working_at_height", "Working at Height")}{check(data.safety, "hot_work", "Hot Work Permit")}{check(data.safety, "ppe", "PPE Required")}
+        </div><div className="wo-label">Remarks:</div><div className="wo-box wo-short">{data.safetyRemarks || " "}</div>
+        <h2>5. Work Execution - Job Performed</h2><div className="wo-box wo-execution">{data.workPerformed || " "}</div>
+        <h2>6. Completion Details</h2>
+        <div className="wo-line-grid"><span>Work Start Time: {data.workStartTime || "__________"}</span><span>Work Finish Time: {data.workFinishTime || "__________"}</span><span>Total Man-Hours: {data.manHours ?? "__________"}</span><span>Equipment Status: {data.equipmentStatus || "__________"}</span></div>
+        <table className="wo-grid wo-signatures"><tbody><tr><th>Designation</th><th>Signature</th><th>Date</th></tr>
+          <tr><td>Technician · {tech?.nom || ""}</td><td>{report?.signature_tech ? <img src={report.signature_tech} alt="Technician signature" /> : ""}</td><td>{date(report?.signatureTechAt)}</td></tr>
+          <tr><td>Supervisor · {report?.closedBy || report?.superviseur || ""}</td><td>{report?.signature_supervisor ? <img src={report.signature_supervisor} alt="Supervisor signature" /> : ""}</td><td>{date(report?.signatureSupervisorAt || report?.closedAt)}</td></tr>
+        </tbody></table>
       </div>
     </Modal>
   );
 }
 
-// =====================================================================
-// COMPOSANT : RAPPORT PDF OFFICIEL CIMKO (DYNAMIQUE, BILINGUE & VRAIS NOMS)
-// =====================================================================
+function WorkOrderFields({ ot, equipment, canEdit, onSave }) {
+  const [draft, setDraft] = useState(ot.workOrder || {});
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setDraft(ot.workOrder || {}), [ot.id, ot.updatedAt]);
+  const set = (key, value) => setDraft((prev) => ({ ...prev, [key]: value }));
+  const toggle = (key, value) => setDraft((prev) => ({ ...prev, [key]: (prev[key] || []).includes(value) ? prev[key].filter((x) => x !== value) : [...(prev[key] || []), value] }));
+  const resource = (key, value) => setDraft((prev) => ({ ...prev, resources: { ...(prev.resources || {}), [key]: value === "" ? 0 : Number(value) } }));
+  const setSparePart = (index, key, value) => setDraft((prev) => {
+    const parts = [...(prev.spareParts || [])];
+    while (parts.length <= index) parts.push({ description:"", partNo:"", qty:0, amount:"" });
+    parts[index] = { ...parts[index], [key]: key === "qty" ? (value === "" ? 0 : Number(value)) : value };
+    return { ...prev, spareParts: parts };
+  });
+  async function save() {
+    setBusy(true);
+    try { await onSave(draft); }
+    finally { setBusy(false); }
+  }
+  const smallInput = (key, label, type = "text") => <label className="field" style={{ flex: 1, minWidth: 150 }}><span>{label}</span><input type={type} value={draft[key] || ""} disabled={!canEdit} onChange={(e) => set(key, e.target.value)} /></label>;
+  const symptomLabels = [["equipment_tripped","Equipment tripped"],["no_power","No power supply"],["instrument_failure","Instrument failure"],["calibration_required","Calibration required"],["communication_fault","Communication fault"],["motor_not_running","Motor not running"],["sensor_defective","Sensor defective"],["other","Other"]];
+  const workTypes = [["breakdown","Breakdown"],["preventive","Preventive"],["predictive","Predictive"],["calibration","Calibration"],["inspection","Inspection"],["modification","Modification"],["shutdown","Shutdown"]];
+  const safety = [["ptw","PTW"],["electrical_isolation","Electrical isolation"],["loto","LOTO"],["gas_test","Gas test"],["working_at_height","Working at height"],["hot_work","Hot work"],["ppe","PPE"]];
+  const checks = (key, items) => <div style={{ display:"flex", flexWrap:"wrap", gap:"6px 12px", margin:"5px 0 10px" }}>{items.map(([v,label])=><label key={v} style={{ fontSize:11, display:"inline-flex", gap:4, alignItems:"center" }}><input type="checkbox" disabled={!canEdit} checked={(draft[key]||[]).includes(v)} onChange={()=>toggle(key,v)} />{label}</label>)}</div>;
+  return <section style={{ border:"1px solid #D3DBE1", borderRadius:10, padding:12, margin:"14px 0", background:"#fff" }}>
+    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10 }}><b>Formulaire Work Order · NYA-ELC-WO-101.00</b><span style={{ fontSize:10, color:COLORS.muted }}>Synchronisé avec l'OT</span></div>
+    <div style={{ marginTop:8, display:"flex", flexWrap:"wrap", gap:8 }}>{smallInput("requestedBy","Demandé par")}{smallInput("requesterName","Nom du demandeur")}{smallInput("requestDate","Date de demande","date")}{smallInput("voltageSignalType","Tension / type de signal")}{smallInput("assetNo","N° d'actif")}</div>
+    <div style={{ marginTop:6, fontSize:11, fontWeight:700 }}>Symptômes constatés</div>{checks("symptoms",symptomLabels)}{(draft.symptoms||[]).includes("other") && smallInput("observedSymptomsOther","Autre symptôme")}
+    <div style={{ fontSize:11, fontWeight:700 }}>Type de travail</div>{checks("workTypes",workTypes)}
+    <div style={{ fontSize:11, fontWeight:700 }}>Ressources requises (quantités)</div>
+    <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>{[["electrician","Électricien"],["instrumentTechnician","Technicien instrumentation"],["supervisor","Superviseur"],["contractor","Sous-traitant"]].map(([key,label])=><label key={key} className="field" style={{ minWidth:120, flex:1 }}><span>{label}</span><input type="number" min="0" value={draft.resources?.[key] || ""} disabled={!canEdit} onChange={(e)=>resource(key,e.target.value)} /></label>)}</div>
+    <div style={{ fontSize:11, fontWeight:700, marginTop:8 }}>Pièces de rechange requises (modèle: description, référence, quantité, montant)</div>
+    {[0,1,2].map((i)=><div key={i} style={{display:"flex",gap:6,flexWrap:"wrap",margin:"4px 0"}}>
+      <input placeholder="Description" disabled={!canEdit} value={draft.spareParts?.[i]?.description||""} onChange={e=>setSparePart(i,"description",e.target.value)} style={{flex:2,minWidth:130}}/>
+      <input placeholder="Part No." disabled={!canEdit} value={draft.spareParts?.[i]?.partNo||""} onChange={e=>setSparePart(i,"partNo",e.target.value)} style={{flex:1,minWidth:95}}/>
+      <input type="number" min="0" placeholder="Qty" disabled={!canEdit} value={draft.spareParts?.[i]?.qty||""} onChange={e=>setSparePart(i,"qty",e.target.value)} style={{width:68}}/>
+      <input placeholder="Amount" disabled={!canEdit} value={draft.spareParts?.[i]?.amount||""} onChange={e=>setSparePart(i,"amount",e.target.value)} style={{width:90}}/>
+    </div>)}
+    <div style={{ fontSize:11, fontWeight:700, marginTop:8 }}>Sécurité</div>{checks("safety",safety)}
+    <label className="field"><span>Remarques sécurité</span><textarea rows="2" value={draft.safetyRemarks||""} disabled={!canEdit} onChange={(e)=>set("safetyRemarks",e.target.value)} /></label>
+    <label className="field" style={{ marginTop:8 }}><span>5. Work Execution — Job Performed</span><textarea rows="4" value={draft.workPerformed||""} disabled={!canEdit} onChange={(e)=>set("workPerformed",e.target.value)} /></label>
+    <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginTop:8 }}>{smallInput("workStartTime","Heure de début","time")}{smallInput("workFinishTime","Heure de fin","time")}{smallInput("manHours","Total heures-homme","number")}{smallInput("equipmentStatus","État de l'équipement")}</div>
+    {canEdit && <button className="btn primary tiny" style={{ marginTop:10 }} disabled={busy} onClick={save}><Icon name="save" size={13}/>{busy?" Enregistrement…":" Enregistrer le Work Order"}</button>}
+    <div style={{ fontSize:10, color:COLORS.muted, marginTop:8 }}>Équipement : {equipment?.tag || ot.equipmentTag} · {equipment?.area || `Area ${ot.zoneCode}`} · Zone {ot.zoneCode || "—"}</div>
+  </section>;
+}
+
+
 function PrintableCimkoReport({ report, users, onClose, onSaved, canEditImages = false }) {
   const [reportLang, setReportLang] = useState("fr");
   const [images, setImages] = useState(report?.images || []);
@@ -1194,6 +1336,7 @@ function PrintableCimkoReport({ report, users, onClose, onSaved, canEditImages =
 // COMPOSANT : EXPORT DU REGISTRE EXCEL EXACT (NYA-PLN-FRM-003.00)
 // =====================================================================
 function exportToExactExcelRegister(ots, equipments, users) {
+  const escapeCell = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   const safeOts = toArr(ots);
   const safeEq = toArr(equipments);
   const departments = new Set(safeOts.map(o => o.dept).filter(Boolean));
@@ -1226,7 +1369,7 @@ function exportToExactExcelRegister(ots, equipments, users) {
     <table>
       <tr>
         <td colspan="2" style="font-weight:bold; font-size:14pt; color:#175582;">CIMKO</td>
-        <td colspan="8" class="header-title">${deptTitle} MAINTENANCE REGISTER RECORD</td>
+        <td colspan="8" class="header-title">${escapeCell(deptTitle)} MAINTENANCE REGISTER RECORD</td>
         <td colspan="3" class="header-ref">NYA-PLN-FRM-003.00</td>
       </tr>
       <tr><td colspan="13"></td></tr>
@@ -1249,18 +1392,18 @@ function exportToExactExcelRegister(ots, equipments, users) {
     html += `
       <tr>
         <td class="data-cell-center">${index + 1}</td>
-        <td class="data-cell-center">${areaCode}</td>
-        <td class="data-cell"><b>${o.equipmentTag || ""}</b></td>
-        <td class="data-cell">${o.equipmentName || ""}</td>
-        <td class="data-cell">${problem}</td>
-        <td class="data-cell">${action}</td>
-        <td class="data-cell-center">${dept}</td>
-        <td class="data-cell-center">${o.createdOn || ""}</td>
-        <td class="data-cell-center">${o.dueDate || ""}</td>
-        <td class="data-cell-center">${status}</td>
-        <td class="data-cell">${comment}</td>
-        <td class="data-cell">${resp}</td>
-        <td class="data-cell-center">${feedbackDate}</td>
+        <td class="data-cell-center">${escapeCell(areaCode)}</td>
+        <td class="data-cell"><b>${escapeCell(o.equipmentTag || "")}</b></td>
+        <td class="data-cell">${escapeCell(o.equipmentName || "")}</td>
+        <td class="data-cell">${escapeCell(problem) }</td>
+        <td class="data-cell">${escapeCell(action) }</td>
+        <td class="data-cell-center">${escapeCell(dept) }</td>
+        <td class="data-cell-center">${escapeCell(o.createdOn || "") }</td>
+        <td class="data-cell-center">${escapeCell(o.dueDate || "") }</td>
+        <td class="data-cell-center">${escapeCell(status) }</td>
+        <td class="data-cell">${escapeCell(comment) }</td>
+        <td class="data-cell">${escapeCell(resp) }</td>
+        <td class="data-cell-center">${escapeCell(feedbackDate) }</td>
       </tr>
     `;
   });
@@ -1651,6 +1794,16 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
 
+  async function assignWorkOrder(ot, technicianId) {
+    try {
+      const updated = await Api.put("/api/ots/" + ot.id, { status: "assignation", technicianId });
+      setOts(safeOts.map(o => o.id === ot.id ? updated : o));
+      setDetail(updated);
+      showToast(`OT attribué à ${toArr(users).find(u=>u.id===technicianId)?.nom || "un technicien"}.`);
+      triggerRefresh();
+    } catch (e) { showToast("Attribution refusée : " + e.message, "error"); }
+  }
+
   async function reopenWorkOrder(ot) {
     try {
       const updated = await Api.put("/api/ots/" + ot.id, { status: "execution" });
@@ -1661,10 +1814,20 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
 
+  async function saveWorkOrder(ot, workOrder) {
+    try {
+      const updated = await Api.put("/api/ots/" + ot.id, { workOrder });
+      setOts(safeOts.map(o => o.id === ot.id ? updated : o));
+      setDetail(updated);
+      showToast("Work Order enregistré et synchronisé.");
+      triggerRefresh();
+      return updated;
+    } catch (e) { showToast("Work Order non enregistré : " + e.message, "error"); throw e; }
+  }
+
   async function saveRca(ot, rcaData) {
     try {
       const payload = { rca: rcaData };
-      if (ot.status === "execution") payload.status = "controle";
       const updated = await Api.put("/api/ots/" + ot.id, payload);
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
@@ -1843,7 +2006,8 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
 
       {detail && (
         <OTDrawer 
-          ot={detail} 
+          ot={detail}
+          equipment={toArr(equipments).find(e => e.tag === detail.equipmentTag)}
           users={toArr(users)} 
           parts={safeParts} 
           user={user}
@@ -1857,10 +2021,13 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
             triggerRefresh();
           }}
           onAdvanceDirect={() => updateStatus(detail, getNextStage(detail.status))}
+          onAssignTech={(ot, technicianId) => assignWorkOrder(ot, technicianId)}
           onSetWaitingParts={() => updateStatus(detail, "attente_pieces")}
           onReopen={() => reopenWorkOrder(detail)}
-          onSignAndClose={(signData, supervisorSign) => updateStatus(detail, "cloture", { signature_tech: signData, signature_supervisor: supervisorSign, closedAt: new Date().toISOString() })}
+          onSignAndClose={(supervisorSign) => updateStatus(detail, "cloture", { signature_supervisor: supervisorSign })}
           onSaveRca={rcaData => saveRca(detail, rcaData)}
+          onSaveWorkOrder={workOrder => saveWorkOrder(detail, workOrder)}
+          onSaveTechSignature={signature => updateStatus(detail, detail.status, { signature_tech: signature })}
           onUpdateDuration={async (minutes) => {
             try {
               const updated = await Api.put("/api/ots/" + detail.id, { durationMinutes: minutes });
@@ -1897,7 +2064,6 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
   const t = I18N[lang] || I18N.fr;
   const [f, setF] = useState(form);
   const [selectedTag, setSelectedTag] = useState(form?.tag || form?.equipmentTag || "");
-  const [techF, setTechF] = useState("");
   const [supF, setSupF] = useState("");
   const [dueDateF, setDueDateF] = useState(form?.dueDate || new Date().toISOString().slice(0, 10));
 
@@ -1919,7 +2085,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
     if (ev) ev.preventDefault();
     if (!selectedTag || !f.equipmentName) return alert("Sélectionnez un équipement.");
     const sup = supF || safeUsers.find(u => u?.role === "superviseur" && u?.actif && (!f.dept || u.dept === f.dept))?.nom || "";
-    onCreate({ ...f, technicianId: techF || null, superviseur: sup, dueDate: dueDateF });
+    onCreate({ ...f, superviseur: sup, dueDate: dueDateF });
   }
 
   return (
@@ -1964,12 +2130,8 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
           <span>Date cible d'échéance</span>
           <input type="date" value={dueDateF} onChange={e => setDueDateF(e.target.value)} required />
         </div>
-        <div className="field">
-          <span>{t.assignedTech}</span>
-          <select value={techF} onChange={e=>setTechF(e.target.value)}>
-            <option value="">Non assigné (à attribuer plus tard)</option>
-            {safeUsers.filter(u=>u?.role==="technicien" && u?.actif).map(u => <option key={u.id} value={u.id}>{u.nom} ({u.matricule})</option>)}
-          </select>
+        <div className="field" style={{justifyContent:"center",color:COLORS.muted,fontSize:11}}>
+          Le technicien sera attribué par un responsable habilité après validation et planification de la demande.
         </div>
       </div>
     </Modal>
@@ -1979,7 +2141,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
 // =====================================================================
 // TIROIR OT ENRICHI : 7 ÉTAPES, TIMER, CALCUL COÛTS, 5 POURQUOI & DOUBLE SIGNATURE
 // =====================================================================
-function OTDrawer({ ot, users, parts, user, onReportSaved, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onUpdateDuration, onToggleTask }) {
+function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWorkOrder, onSaveTechSignature, onAssignTech, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onUpdateDuration, onToggleTask }) {
   const t = I18N[lang] || I18N.fr;
   
   // États 5 Pourquoi (RCA)
@@ -1995,6 +2157,8 @@ function OTDrawer({ ot, users, parts, user, onReportSaved, lang = "fr", showToas
   const [partQty, setPartQty] = useState(1);
   const [lotoChecked, setLotoChecked] = useState(false);
   const [showPdf, setShowPdf] = useState(false);
+  const [assignTechId, setAssignTechId] = useState(ot.technicianId || "");
+  useEffect(() => setAssignTechId(ot.technicianId || ""), [ot.id, ot.technicianId]);
 
   // Chronomètre de travail en direct
   const [timerRunning, setTimerRunning] = useState(false);
@@ -2042,9 +2206,9 @@ function OTDrawer({ ot, users, parts, user, onReportSaved, lang = "fr", showToas
     <Drawer eyebrow={`OT · ${ot.number}`} title={ot.equipmentName} subtitle={`${ot.equipmentTag} · ${ot.zoneCode ? `Zone ${ot.zoneCode}` : "—"}`} onClose={onClose}
       footer={
         <div style={{ display: "flex", gap: 8, width: "100%", justifyContent: "space-between", flexWrap: "wrap", alignItems: "center" }}>
-          <button className="btn secondary" onClick={() => setShowPdf(true)}>
-            <Icon name="file-text" size={13} /> Rapport PDF CIMKO
-          </button>
+          {(user?.permissions?.includes("reports_view") || (user?.role === "technicien" && ot.technicianId === user.id)) && <button className="btn secondary" onClick={() => setShowPdf(true)}>
+            <Icon name="file-text" size={13} /> Work Order / Rapport PDF
+          </button>}
           
           <div style={{ display: "flex", gap: 8 }}>
             {ot.status === "cloture" ? (
@@ -2058,9 +2222,14 @@ function OTDrawer({ ot, users, parts, user, onReportSaved, lang = "fr", showToas
                     <Icon name="clock" size={13} /> {t.st_attente_pieces}
                   </button>
                 )}
-                <button className="btn primary" onClick={onAdvanceDirect}>
-                  Étape suivante <Icon name="arrow-right" size={13} />
-                </button>
+                {ot.status === "planification" && (user?.permissions?.includes("ot_assign") || user?.role === "gestionnaire") ? (
+                  <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+                    <select aria-label="Technicien à attribuer" value={assignTechId} onChange={e=>setAssignTechId(e.target.value)} style={{padding:8,border:"1px solid #D3DBE1",borderRadius:8,maxWidth:220}}>
+                      <option value="">Sélectionner un technicien</option>{safeUsers.filter(u=>u.role==="technicien"&&u.actif&&(!ot.dept||u.dept===ot.dept)).map(u=><option key={u.id} value={u.id}>{u.nom} · {u.matricule}</option>)}
+                    </select>
+                    <button className="btn primary" disabled={!assignTechId} onClick={()=>onAssignTech(ot,assignTechId)}>Attribuer et transmettre <Icon name="arrow-right" size={13}/></button>
+                  </div>
+                ) : ot.status !== "planification" && <button className="btn primary" onClick={onAdvanceDirect}>Étape suivante <Icon name="arrow-right" size={13} /></button>}
               </>
             )}
           </div>
@@ -2127,6 +2296,13 @@ function OTDrawer({ ot, users, parts, user, onReportSaved, lang = "fr", showToas
       <div style={{ fontSize: 13, background: "#FFF", padding: 12, borderRadius: 8, border: "1px solid #E3E8EC", margin: "10px 0" }}>
         <b>Description :</b> {ot.description || "Aucune description fournie."}
       </div>
+
+      <WorkOrderFields
+        ot={ot}
+        equipment={equipment}
+        canEdit={!(["cloture"].includes(ot.status)) && (["gestionnaire", "manager", "deputy", "assistant", "superviseur"].includes(user?.role) || (user?.role === "technicien" && ot.technicianId === user?.id))}
+        onSave={(workOrder) => onSaveWorkOrder(ot, workOrder)}
+      />
 
       {/* CHECKLIST OPÉRATOIRE EN 3 PHASES */}
       <div style={{ background: "white", border: "1px solid #E3E8EC", borderRadius: 10, padding: 14, margin: "14px 0" }}>
@@ -2213,33 +2389,37 @@ function OTDrawer({ ot, users, parts, user, onReportSaved, lang = "fr", showToas
       <div style={{ borderTop: "1px solid #EEF2F4", paddingTop: 14 }}>
         <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Validation & Double Signature :</div>
         
-        {/* Signature Technicien */}
-        <SignatureCanvasPad 
-          title="1. Signature du Technicien Exécutant"
-          lang={lang} 
-          onSave={(signData) => {
-            setTechSignature(signData);
-            showToast("Signature technicien enregistrée !");
-          }} 
-        />
-        
-        {/* Signature Superviseur */}
-        <SignatureCanvasPad 
-          title="2. Signature d'Approbation du Superviseur"
-          lang={lang} 
-          onSave={(signData) => {
-            setSupSignature(signData);
-            onSignAndClose(techSignature || signData, signData);
-          }} 
-        />
+        {user?.role === "technicien" && ot.technicianId === user.id && ot.status !== "cloture" && (
+          <SignatureCanvasPad
+            title="1. Signature du Technicien Exécutant"
+            lang={lang}
+            onSave={(signData) => {
+              setTechSignature(signData);
+              onSaveTechSignature(signData);
+            }}
+          />
+        )}
+        {(["gestionnaire", "manager"].includes(user?.role) || (user?.role === "superviseur" && ot.superviseur === user.nom)) && ot.status === "controle" && (
+          <SignatureCanvasPad
+            title="2. Approbation du responsable — distincte du technicien"
+            lang={lang}
+            onSave={(signData) => {
+              setSupSignature(signData);
+              onSignAndClose(signData);
+            }}
+          />
+        )}
+        <div style={{ fontSize:11, color:COLORS.muted, marginTop:8 }}>
+          Technicien : {ot.signatureTechBy ? (toArr(users).find(u=>u.id===ot.signatureTechBy)?.nom || "Signé") : "non signé"} ·
+          Approbateur : {ot.signatureSupervisorBy ? (toArr(users).find(u=>u.id===ot.signatureSupervisorBy)?.nom || "Signé") : "non signé"}
+        </div>
       </div>
 
-      {showPdf && <PrintableCimkoReport
+      {showPdf && <PrintableWorkOrder
         report={ot}
+        equipment={equipment}
         users={users}
         onClose={() => setShowPdf(false)}
-        onSaved={onReportSaved}
-        canEditImages={["gestionnaire", "manager", "deputy", "assistant", "superviseur"].includes(user?.role) || ot.technicianId === user?.id}
       />}
     </Drawer>
   );
@@ -2256,8 +2436,10 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
   const [month, setMonth] = useState(today.getMonth());
   const [form, setForm] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [selectedPlanTechnician, setSelectedPlanTechnician] = useState("");
   const [planTasks, setPlanTasks] = useState([]);
   const canEditPlan = user?.permissions?.includes("plan_edit") || user?.role === "gestionnaire";
+  useEffect(() => { setSelectedPlanTechnician(""); }, [detail?.id]);
 
   const monthsFr = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
   const monthsEn = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -2307,18 +2489,17 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
     let createdOt = null;
     try {
       const o = await Api.post("/api/ots", {
-        ...data, type: "preventif", status: "planification", priority: "normale",
-        description: data.description || `Maintenance préventive ${data.tag || ""}`.trim(),
+        type: data.type || "preventif", status: "demande", priority: "normale",
+        description: data.title || data.description || `Maintenance préventive ${data.tag || ""}`.trim(),
         zoneCode: data.zoneCode,
-        dueDate: data.date, tasks: [], partsUsed: [], rca: null
+        dueDate: data.date, tasks: data.tasks || [], partsUsed: [], rca: null
       });
       createdOt = o;
       const plan = await Api.post("/api/plan", {
         otId: o.id, date: data.date, zoneCode: data.zoneCode,
-        type: data.type === "vibration" ? "predictif" : data.type === "inspection" || data.type === "thermique" ? "inspection" : "preventif",
-        technicianId: data.technicianId || undefined,
-        title: `PM ${data.tag} · ${data.type || "preventif"}`,
-        notes: `OT lié : ${o.number}`
+        type: ["preventif","inspection","predictif","calibration","correctif"].includes(data.type) ? data.type : "preventif",
+        title: data.title || `PM ${data.tag} · ${data.type || "preventif"}`,
+        notes: data.notes || `OT lié : ${o.number}`
       });
 
       setOts([o, ...safeOts]);
@@ -2337,7 +2518,10 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
   async function advancePlan(plan) {
     const nextStatus = plan.status === "brouillon" ? "approuve" : "attribue";
     try {
-      const updated = await Api.post(`/api/plan/${plan.id}/status`, { status: nextStatus });
+      const updated = await Api.post(`/api/plan/${plan.id}/status`, {
+        status: nextStatus,
+        ...(nextStatus === "attribue" ? { technicianId: selectedPlanTechnician } : {}),
+      });
       setPlanTasks(planTasks.map(item => item.id === updated.id ? updated : item));
       showToast(nextStatus === "approuve" ? "Planning approuvé." : "Tâche attribuée.");
     } catch (e) {
@@ -2362,7 +2546,7 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
             </button>
           </div>
           {canEditPlan && (
-            <button className="btn primary" onClick={()=>setForm({ date: new Date().toISOString().slice(0,10), type: "graissage" })}>
+            <button className="btn primary" onClick={()=>setForm({ date: new Date().toISOString().slice(0,10), type: "preventif" })}>
               <Icon name="plus" size={14} /> {t.scheduleMaint}
             </button>
           )}
@@ -2457,14 +2641,20 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
             if (!plan) return <div style={{ marginTop: 12, color: COLORS.muted }}>Aucune approbation de planning associée.</div>;
             const assigned = toArr(users).find(item => item.id === plan.technicianId);
             const canApprove = plan.status === "brouillon" && user?.permissions?.includes("plan_sign");
-            const canAssign = plan.status === "approuve" && user?.permissions?.includes("ot_assign") && !!plan.technicianId;
+            const canAssign = plan.status === "approuve" && user?.permissions?.includes("ot_assign") && !!selectedPlanTechnician;
             return (
               <div style={{ marginTop: 12, padding: 10, background: "#F8FBFC", borderRadius: 8 }}>
                 <div>Approbation : <b>{plan.status}</b></div>
-                <div>Technicien : <b>{assigned?.nom || "À attribuer"}</b></div>
+                <div>Technicien : <b>{assigned?.nom || "À attribuer lors de la confirmation"}</b></div>
+                {plan.status === "approuve" && user?.permissions?.includes("ot_assign") && <div className="field" style={{marginTop:8}}>
+                  <span>Technicien (l'attribution est enregistrée en confirmant)</span>
+                  <select value={selectedPlanTechnician} onChange={e=>setSelectedPlanTechnician(e.target.value)}>
+                    <option value="">Sélectionner un technicien</option>
+                    {eligibleTechnicians.map(item=><option key={item.id} value={item.id}>{item.nom} · {item.matricule}</option>)}
+                  </select>
+                </div>}
                 {canApprove && <button className="btn primary tiny" style={{ marginTop: 8 }} onClick={() => advancePlan(plan)}>Approuver</button>}
-                {plan.status === "approuve" && !plan.technicianId && <div style={{ marginTop: 8, color: COLORS.warn }}>Attribuez un technicien sur l'OT avant de confirmer l'attribution.</div>}
-                {canAssign && <button className="btn primary tiny" style={{ marginTop: 8 }} onClick={() => advancePlan(plan)}>Confirmer l'attribution</button>}
+                {plan.status === "approuve" && user?.permissions?.includes("ot_assign") && <button className="btn primary tiny" style={{ marginTop: 8 }} disabled={!selectedPlanTechnician} onClick={() => advancePlan(plan)}>Confirmer l'attribution</button>}
                 {plan.status === "attribue" && detail.status !== "cloture" && <div style={{ marginTop: 8, color: COLORS.muted }}>La réalisation sera confirmée à la clôture de l'OT et de son rapport.</div>}
               </div>
             );
@@ -2479,8 +2669,13 @@ function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate
   const t = I18N[lang] || I18N.fr;
   const [f, setF] = useState(form);
   const [selectedTag, setSelectedTag] = useState("");
+  const [pmChoice, setPmChoice] = useState("");
   const safeEquips = toArr(equipments);
-  const technicians = toArr(users).filter(u => u?.role === "technicien" && u.actif);
+  const selectedEquipment = safeEquips.find(e => e.tag === selectedTag);
+  const pmChoices = selectedEquipment ? [
+    ...(selectedEquipment.pmChecklist || []).map((task, index) => ({ key:`check-${index}`, frequency:"M", task, sourceSheet:(selectedEquipment.sourceSheets||[])[0]?.file, sourcePage:(selectedEquipment.sourceSheets||[])[0]?.page })),
+    ...(selectedEquipment.pmSchedule || []).map((task, index) => ({ key:`pm-${index}`, ...task })),
+  ] : [];
 
   function onSelectEquipment(tag) {
     setSelectedTag(tag);
@@ -2488,8 +2683,10 @@ function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate
     if (eq) {
       setF(prev => ({
         ...prev, tag: eq.tag, equipment: eq.tag, equipmentName: eq.name,
-        zoneCode: String(eq.zoneId || "").replace("z", ""), dept: eq.subdept || ""
+        zoneCode: String(eq.zoneId || "").replace("z", ""), dept: eq.subdept || "",
+        title: prev.title || `PM ${eq.tag} · ${eq.name}`,
       }));
+      setPmChoice("");
     }
   }
 
@@ -2511,23 +2708,28 @@ function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate
           {safeEquips.map(e => <option key={e.id} value={e.tag}>[{e.tag}] {e.name}</option>)}
         </select>
       </div>
+      {pmChoices.length > 0 && <div className="field" style={{background:"#F8FBFC",padding:10,borderRadius:8,border:"1px solid #D3DBE1"}}>
+        <span>Gamme / tâche de la feuille Master PM · {selectedEquipment?.area || `Area ${selectedEquipment?.zoneId}`}</span>
+        <select value={pmChoice} onChange={e=>{
+          const key=e.target.value; setPmChoice(key);
+          const choice=pmChoices.find(item=>item.key===key);
+          if (choice) setF(prev=>({...prev,title:`PM ${selectedEquipment.tag} · ${choice.task.slice(0,100)}`,tasks:[{phase:"pendant",label:choice.task,checked:false}],notes:`Source ${choice.sourceSheet||"Master PM"} p.${choice.sourcePage||"—"} · fréquence ${choice.frequency}`}));
+        }}>
+          <option value="">Choisir un contrôle source (facultatif)</option>{pmChoices.map(item=><option key={item.key} value={item.key}>{item.frequency} · {item.task}</option>)}
+        </select>
+        <small style={{color:COLORS.muted}}>Les contrôles sélectionnés seront copiés dans la checklist OT, puis restent modifiables par les personnes autorisées.</small>
+      </div>}
+      <div className="field"><span>Intitulé de la tâche</span><input value={f.title || ""} onChange={e=>setF({...f,title:e.target.value})} required /></div>
       <div className="field"><span>Type</span>
-        <select value={f.type} onChange={e=>setF({...f, type:e.target.value})}>
-          <option value="graissage">Graissage</option>
-          <option value="inspection">Inspection</option>
-          <option value="vibration">Vibration</option>
-          <option value="thermique">Thermographie</option>
+        <select value={f.type || "preventif"} onChange={e=>setF({...f, type:e.target.value})}>
+          <option value="preventif">Préventif</option><option value="inspection">Inspection</option>
+          <option value="predictif">Prédictif / vibration</option><option value="calibration">Calibration</option><option value="correctif">Correctif</option>
         </select>
       </div>
       <div className="field"><span>Date</span>
         <input type="date" value={f.date} onChange={e=>setF({...f, date:e.target.value})} required />
       </div>
-      <div className="field"><span>Technicien à attribuer (facultatif)</span>
-        <select value={f.technicianId || ""} onChange={e=>setF({...f, technicianId:e.target.value || null})}>
-          <option value="">À attribuer ultérieurement</option>
-          {technicians.map(u => <option key={u.id} value={u.id}>{u.nom} · {u.matricule}</option>)}
-        </select>
-      </div>
+      <div style={{fontSize:12,color:COLORS.muted}}>L'affectation du technicien sera effectuée uniquement lors de la confirmation « Attribuer » après approbation.</div>
     </Modal>
   );
 }
@@ -2819,21 +3021,41 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
 // =====================================================================
 // 7) Module Rapports avec Visualisation & Extraction PDF CIMKO
 // =====================================================================
-function ReportsModule({ ots, setOts, users, user, lang = "fr", triggerRefresh }) {
+function ReportsModule({ ots, setOts, equipments, users, user, lang = "fr", triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const safeOts = toArr(ots);
-  const reports = safeOts.filter(ot => ot?.rca || ot?.status === "cloture");
+  const reports = safeOts.filter(ot => ot?.rca || ot?.status === "cloture" || ot?.signature_tech || ot?.workOrder?.workPerformed);
   const [selectedReport, setSelectedReport] = useState(null);
+  const [q, setQ] = useState("");
+  const [statusF, setStatusF] = useState("all");
+  const filteredReports = reports.filter(r =>
+    (statusF === "all" || r.status === statusF) &&
+    `${r.number} ${r.equipmentTag} ${r.equipmentName} ${r.rca?.cause || ""}`.toLowerCase().includes(q.toLowerCase())
+  );
+  function exportReports() {
+    const rows = [["Work order","Equipment tag","Equipment name","Area","Status","Problem","Observed symptom","Root cause","Corrective action","Technician","Technician signed at","Approved by","Approved at","Closed at"]];
+    filteredReports.forEach(r => rows.push([r.number,r.equipmentTag,r.equipmentName,r.zoneCode,r.status,r.description,r.rca?.symptom,r.rca?.cause,r.rca?.remedy,r.technicianId,r.signatureTechAt,r.closedBy,r.signatureSupervisorAt,r.closedAt]));
+    const csv = "\uFEFF" + rows.map(row=>row.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");
+    const blob = new Blob([csv],{type:"text/csv;charset=utf-8"}); const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download=`rapports-maintenance-${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
 
   return (
     <div className="module">
       <div className="module-header">
         <div className="module-title-block">
           <div className="title">{t.report}</div>
-          <div className="sub">{reports.length} rapports techniques d'intervention</div>
+          <div className="sub">{filteredReports.length} rapports filtrés / {reports.length} enregistrés dans le registre OT</div>
         </div>
       </div>
 
+      <div className="toolbar" style={{ marginTop:14 }}>
+        <div className="search"><Icon name="search" size={14}/><input placeholder="Rechercher OT, équipement ou cause" value={q} onChange={e=>setQ(e.target.value)} /></div>
+        <select value={statusF} onChange={e=>setStatusF(e.target.value)} style={{padding:8,border:"1px solid #D3DBE1",borderRadius:8}}>
+          <option value="all">Tous les statuts</option>{["demande","validation","planification","assignation","execution","controle","cloture"].map(s=><option key={s} value={s}>{s}</option>)}
+        </select>
+        <button className="btn secondary" onClick={exportReports}><Icon name="download" size={14}/> Exporter les lignes filtrées</button>
+      </div>
       <div className="table-wrap" style={{ marginTop: 16 }}>
         <table>
           <thead>
@@ -2843,17 +3065,19 @@ function ReportsModule({ ots, setOts, users, user, lang = "fr", triggerRefresh }
               <th>{t.symptom}</th>
               <th>{t.cause}</th>
               <th>{t.remedy}</th>
+              <th>Validation</th>
               <th style={{ textAlign: "right" }}>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {reports.map(r => (
+            {filteredReports.map(r => (
               <tr key={r.id}>
                 <td className="mono" style={{ fontWeight: 600, color: COLORS.primaire }}>{r.number}</td>
                 <td><b>{r.equipmentName}</b><div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>{r.equipmentTag}</div></td>
                 <td>{r.rca?.symptom || r.description || "—"}</td>
                 <td>{r.rca?.cause || "—"}</td>
-                <td>{r.rca?.remedy || "—"}</td>
+                <td>{r.rca?.remedy || r.workOrder?.workPerformed || "—"}</td>
+                <td><StatusBadge status={r.status} lang={lang}/><div style={{fontSize:10,color:COLORS.muted,marginTop:3}}>{r.signatureSupervisorBy ? `Approuvé par ${toArr(users).find(u=>u.id===r.signatureSupervisorBy)?.nom||"responsable"}` : "En attente d'approbation"}</div></td>
                 <td style={{ textAlign: "right" }}>
                   <button className="btn primary tiny" onClick={() => setSelectedReport(r)}>
                     <Icon name="file-text" size={13} /> {lang === "en" ? "Generate PDF" : "Générer PDF CIMKO"}
@@ -2866,16 +3090,11 @@ function ReportsModule({ ots, setOts, users, user, lang = "fr", triggerRefresh }
       </div>
 
       {selectedReport && (
-        <PrintableCimkoReport
+        <PrintableWorkOrder
           report={selectedReport}
+          equipment={toArr(equipments).find(e => e.tag === selectedReport.equipmentTag)}
           users={users}
           onClose={() => setSelectedReport(null)}
-          canEditImages={["gestionnaire", "manager", "deputy", "assistant", "superviseur"].includes(user?.role) || selectedReport.technicianId === user?.id}
-          onSaved={updated => {
-            setSelectedReport(updated);
-            setOts(toArr(ots).map(item => item.id === updated.id ? updated : item));
-            triggerRefresh();
-          }}
         />
       )}
     </div>
@@ -2888,6 +3107,9 @@ function ReportsModule({ ots, setOts, users, user, lang = "fr", triggerRefresh }
 function HistoryModule({ equipments, ots, users, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
   const [q, setQ] = useState("");
+  const [deptF, setDeptF] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [detail, setDetail] = useState(null);
   const safeEquips = toArr(equipments);
   const safeOts = toArr(ots);
@@ -2898,7 +3120,11 @@ function HistoryModule({ equipments, ots, users, lang = "fr" }) {
     return { ...e, entries, isRecurring: urgentCount >= 3 };
   });
 
-  const filtered = meta.filter(e => (e.tag + " " + e.name).toLowerCase().includes(q.toLowerCase()));
+  const filtered = meta.filter(e => (e.tag + " " + e.name + " " + (e.area||"")).toLowerCase().includes(q.toLowerCase())
+    && (deptF === "all" || e.subdept === deptF));
+  const exportFilteredOts = [...new Map(filtered.flatMap(e => e.entries)
+    .filter(o => (!dateFrom || o.createdOn >= dateFrom) && (!dateTo || o.createdOn <= dateTo))
+    .map(o => [o.id, o])).values()];
 
   return (
     <div className="module">
@@ -2909,15 +3135,19 @@ function HistoryModule({ equipments, ots, users, lang = "fr" }) {
         </div>
         <button 
           className="btn secondary" 
-          onClick={() => exportToExactExcelRegister(ots, equipments, users)}
+          onClick={() => exportToExactExcelRegister(exportFilteredOts, equipments, users)}
           style={{ background: "white", color: COLORS.primaire, fontWeight: 700 }}
         >
-          <Icon name="download" size={14} /> Exporter Registre Excel (NYA-PLN-FRM-003.00)
+          <Icon name="download" size={14} /> Exporter les OT filtrés (Excel/HTML)
         </button>
       </div>
 
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder={t.search} value={q} onChange={e=>setQ(e.target.value)} /></div>
+        <select value={deptF} onChange={e=>setDeptF(e.target.value)} style={{padding:8,border:"1px solid #D3DBE1",borderRadius:8}}><option value="all">Tous les départements</option><option value="electrique">Électrique / Instrumentation</option><option value="mecanique">Mécanique</option></select>
+        <label style={{fontSize:11}}>Du <input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></label>
+        <label style={{fontSize:11}}>Au <input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} /></label>
+        <span style={{fontSize:11,color:COLORS.muted}}>{exportFilteredOts.length} OT inclus à l'export</span>
       </div>
 
       <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
@@ -3403,9 +3633,27 @@ function AccountModule({ user, lang = "fr", showToast, onPasswordChanged }) {
 // =====================================================================
 // Équipements Interactifs (QR Code SVG + Scanner Caméra + Action directe)
 // =====================================================================
+function downloadEquipmentCatalogCsv(equipments) {
+  const rows = [["Equipment Tag", "Source Tag", "Name", "Department", "Discipline", "Area", "Area Code", "Status", "Criticality", "Manufacturer", "Serial / Asset No", "Source Sheet(s)", "PM Checklist", "PM Tasks"]];
+  for (const e of toArr(equipments)) rows.push([
+    e.tag, e.sourceTag || e.tag, e.name, e.subdept, e.discipline, e.area, e.zoneId, e.status, e.criticality,
+    e.manufacturer, e.serial, (e.sourceSheets || []).map(s => `${s.file} p.${s.page}`).join(" | "),
+    (e.pmChecklist || []).join(" | "), (e.pmSchedule || []).map(p => `${p.frequency} · ${p.task}`).join(" | "),
+  ]);
+  const csv = "\uFEFF" + rows.map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const blob = new Blob([csv], { type:"text/csv;charset=utf-8" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `parc-CIMKO-filtre-${new Date().toISOString().slice(0,10)}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
   const [q, setQ] = useState("");
+  const [zoneF, setZoneF] = useState("all");
+  const [disciplineF, setDisciplineF] = useState("all");
   const [detail, setDetail] = useState(targetEquip);
   const [form, setForm] = useState(null);
   const [showScanner, setShowScanner] = useState(false);
@@ -3415,16 +3663,20 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
   }, [targetEquip]);
 
   const safeEquips = toArr(equipments);
-  const filtered = safeEquips.filter(e => e && ((e.tag || "") + " " + (e.name || "")).toLowerCase().includes(q.toLowerCase()));
+  const zones = [...new Set(safeEquips.map(e => String(e.zoneId || "")).filter(Boolean))].sort();
+  const filtered = safeEquips.filter(e => e && ((e.tag || "") + " " + (e.name || "") + " " + (e.area || "")).toLowerCase().includes(q.toLowerCase())
+    && (zoneF === "all" || String(e.zoneId) === zoneF)
+    && (disciplineF === "all" || (e.discipline || e.subdept) === disciplineF));
 
-  async function createEquip() {
+  async function saveEquipment() {
     if (!form.tag || !form.name || !form.subdept || !form.zoneId || !form.criticality || !form.status) {
       return alert("Renseignez le tag, la désignation, le département, la zone, la criticité et l'état opérationnel.");
     }
     try {
-      const e = await Api.post("/api/equipments", form);
-      setEquipments([e, ...safeEquips]);
-      showToast("Équipement ajouté !");
+      const e = form.id ? await Api.put("/api/equipments/" + form.id, form) : await Api.post("/api/equipments", form);
+      setEquipments(form.id ? safeEquips.map(item => item.id === e.id ? e : item) : [e, ...safeEquips]);
+      if (form.id) setDetail(e);
+      showToast(form.id ? "Fiche équipement mise à jour." : "Équipement ajouté !");
       setForm(null);
       triggerRefresh();
     } catch (err) { alert("Erreur : " + err.message); }
@@ -3441,7 +3693,7 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
   }
 
   function handleScannedTag(scannedTag) {
-    const found = safeEquips.find(e => e.tag.toLowerCase() === scannedTag.toLowerCase());
+    const found = safeEquips.find(e => e.tag.toLowerCase() === scannedTag.toLowerCase() || e.id.toLowerCase() === scannedTag.toLowerCase());
     if (found) {
       setDetail(found);
       showToast("Machine identifiée : " + found.name);
@@ -3458,22 +3710,30 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
       </div>
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder={t.search} value={q} onChange={e=>setQ(e.target.value)} /></div>
+        <select value={zoneF} onChange={e=>setZoneF(e.target.value)} aria-label="Filtrer par code de zone" style={{ padding:8,border:"1px solid #D3DBE1",borderRadius:8 }}>
+          <option value="all">Toutes les zones</option>{zones.map(zone=><option key={zone} value={zone}>Zone {zone}</option>)}
+        </select>
+        <select value={disciplineF} onChange={e=>setDisciplineF(e.target.value)} aria-label="Filtrer par discipline" style={{ padding:8,border:"1px solid #D3DBE1",borderRadius:8 }}>
+          <option value="all">Toutes disciplines</option>{[...new Set(safeEquips.map(e=>e.discipline).filter(Boolean))].sort().map(d=><option key={d} value={d}>{d}</option>)}
+        </select>
+        <button className="btn secondary" onClick={() => downloadEquipmentCatalogCsv(filtered)}><Icon name="download" size={14} /> Exporter {filtered.length} équipements</button>
         <button className="btn secondary" onClick={() => setShowScanner(true)}>
           <Icon name="camera" size={14} /> {t.scanQr}
         </button>
-        <button className="btn primary" onClick={()=>setForm({ tag:"", name:"", subdept:"", zoneId:"", criticality:"", status:"", manufacturer:"", serial:"" })}>
+        <button className="btn primary" onClick={()=>setForm({ tag:"", name:"", subdept:"", zoneId:"", area:"", discipline:"", criticality:"", status:"", manufacturer:"", serial:"" })}>
           <Icon name="plus" size={14} /> Nouvel équipement
         </button>
       </div>
       <div className="table-wrap">
         <table>
-          <thead><tr><th>{t.tag}</th><th>{t.partName}</th><th>Zone</th><th>Statut</th><th>{t.criticality}</th><th>QR</th></tr></thead>
+          <thead><tr><th>Code équipement</th><th>{t.partName}</th><th>Area / Zone</th><th>Discipline</th><th>Statut</th><th>{t.criticality}</th><th>QR</th></tr></thead>
           <tbody>
             {filtered.map(e => (
               <tr key={e.id} className="clickable" onClick={()=>setDetail(e)}>
                 <td className="mono" style={{ fontWeight: 600, color: COLORS.primaire }}>{e.tag}</td>
                 <td>{e.name}</td>
-                <td>Zone {String(e.zoneId).replace("z","")}</td>
+                <td>{e.area || `Area ${String(e.zoneId).replace("z","")}`} · {String(e.zoneId).replace("z","")}</td>
+                <td>{e.discipline || e.subdept}</td>
                 <td><span className="badge" style={{ background: e.status==="arret"?"#FBE9E7":"#E4F5EC", color: e.status==="arret"?COLORS.danger:COLORS.ok }}>{e.status || "en_service"}</span></td>
                 <td><span className="badge" style={{ background: e.criticality==="critique"?"#FBE9E7":"#EEF2F4", color: e.criticality==="critique"?COLORS.danger:"inherit" }}>{e.criticality}</span></td>
                 <td><Icon name="qr-code" size={16} style={{ color: COLORS.primaire }} /></td>
@@ -3488,7 +3748,8 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
           <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 14, marginBottom: 16 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Département</div><b>{detail.subdept}</b></div>
-              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Zone usine</div><b>Zone {String(detail.zoneId).replace("z","")}</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Area / code usine</div><b>{detail.area || `Area ${detail.zoneId}`} · {String(detail.zoneId).replace("z","")}</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Discipline / feuille source</div><b>{detail.discipline || detail.subdept}</b><div style={{fontSize:10}}>{(detail.sourceSheets||[]).map(s=>s.file).filter((v,i,a)=>a.indexOf(v)===i).map(file=><a key={file} href={`/assets/source-registers/${encodeURIComponent(file)}`} target="_blank" rel="noreferrer" style={{marginRight:6}}>{file}</a>)}</div></div>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Fabricant / Modèle</div><b>{detail.manufacturer || "—"}</b></div>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>N° Série</div><b className="mono">{detail.serial || "—"}</b></div>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Compteur heures</div><b className="mono" style={{ color: COLORS.muted }}>—</b></div>
@@ -3496,7 +3757,7 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-              <QrCodeDisplay tag={detail.tag} size={120} />
+              <QrCodeDisplay tag={detail.tag} equipmentId={detail.id} size={120} />
               <button 
                 className="btn tiny secondary" 
                 style={{ marginTop: 8 }}
@@ -3507,9 +3768,14 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
             </div>
           </div>
 
+          {(detail.pmChecklist?.length > 0 || detail.pmSchedule?.length > 0) && <div style={{ margin:"8px 0 14px", background:"#F8FBFC",border:"1px solid #D3DBE1",borderRadius:8,padding:10 }}>
+            <b>Master PM · tâches de la feuille source</b>
+            {(detail.pmChecklist||[]).map((task,i)=><div key={`c${i}`} style={{fontSize:11,marginTop:4}}>☐ {task}</div>)}
+            {(detail.pmSchedule||[]).map((task,i)=><div key={`p${i}`} style={{fontSize:11,marginTop:4}}><b>{task.frequency}</b> · {task.task} <span style={{color:COLORS.muted}}>({task.sourceSheet}, p.{task.sourcePage})</span></div>)}
+          </div>}
           <div style={{ borderTop: "1px solid #EEF2F4", paddingTop: 12 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 8 }}>Changer l'état opérationnel :</div>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}><div style={{ fontSize: 11, fontWeight: 700 }}>Fiche équipement :</div><button className="btn tiny secondary" onClick={()=>setForm({...detail})}><Icon name="edit" size={12}/> Modifier</button></div>
+            <div style={{ display: "flex", gap: 8, marginBottom:12 }}>
               <button className="btn tiny ok" onClick={()=>updateEquipStatus(detail, "en_service")}>En service</button>
               <button className="btn tiny secondary" onClick={()=>updateEquipStatus(detail, "maintenance")}>En maintenance</button>
               <button className="btn tiny danger" onClick={()=>updateEquipStatus(detail, "arret")}>Arrêt panne</button>
@@ -3519,9 +3785,9 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
       )}
 
       {form && (
-        <Modal title="Ajouter un équipement" onClose={()=>setForm(null)} footer={<>
+        <Modal title={form.id ? "Modifier la fiche équipement" : "Ajouter un équipement"} onClose={()=>setForm(null)} footer={<>
           <button className="btn secondary" onClick={()=>setForm(null)}>{t.cancel}</button>
-          <button className="btn primary" onClick={createEquip}>{t.save}</button>
+          <button className="btn primary" onClick={saveEquipment}>{t.save}</button>
         </>}>
           <div className="field"><span>{t.tag}</span><input value={form.tag} onChange={e=>setForm({...form, tag:e.target.value})} placeholder="111.AF060M01" required /></div>
           <div className="field"><span>{t.partName}</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} placeholder="Moteur broyeur" required /></div>
@@ -3535,15 +3801,14 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
             </div>
             <div className="field"><span>Zone</span>
               <select required value={form.zoneId} onChange={e=>setForm({...form, zoneId:e.target.value})}>
-                <option value="">Sélectionner une zone</option>
-                <option value="z100">Zone 100 — Manutention MP (Concassage)</option>
-                <option value="z200">Zone 200 — Additifs & Charbon</option>
-                <option value="z300">Zone 300 — Farine Crue (Raw Meal)</option>
-                <option value="z400">Zone 400 — Clinker / Four</option>
-                <option value="z500">Zone 500 — Broyage Ciment</option>
-                <option value="z600">Zone 600 — Stockage & Expédition</option>
+                <option value="">Sélectionner le code Area exact</option>
+                {[...new Set([...zones, "100", "200", "300", "400", "500", "600", "700", "800"])].sort().map(zone=><option key={zone} value={zone}>Area / Code {zone}</option>)}
               </select>
             </div>
+          </div>
+          <div className="field-row">
+            <div className="field"><span>Area / section</span><input value={form.area || ""} onChange={e=>setForm({...form, area:e.target.value})} placeholder={`Area ${form.zoneId || ""}`} /></div>
+            <div className="field"><span>Discipline</span><select value={form.discipline || ""} onChange={e=>setForm({...form, discipline:e.target.value})}><option value="">Par défaut</option><option value="electrique">Électrique</option><option value="instrumentation">Instrumentation</option><option value="mecanique">Mécanique</option><option value="hvac">HVAC</option><option value="dcs">DCS</option></select></div>
           </div>
           <div className="field-row">
             <div className="field"><span>{t.criticality}</span>
@@ -3827,7 +4092,7 @@ function App() {
       case "equip":   return <EquipmentModule equipments={equipments} setEquipments={setEquipments} targetEquip={targetEquip} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "stock":   return <StockModule parts={parts} setParts={setParts} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "prov":    return <ProvidersModule ots={ots} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
-      case "report":  return <ReportsModule ots={ots} setOts={setOts} users={users} user={user} lang={lang} triggerRefresh={loadData} />;
+      case "report":  return <ReportsModule ots={ots} setOts={setOts} equipments={equipments} users={users} user={user} lang={lang} triggerRefresh={loadData} />;
       case "hist":    return <HistoryModule equipments={equipments} ots={ots} users={users} lang={lang} />;
       case "reco":    return <RecommendationsModule ots={ots} lang={lang} onPlanOtFromReco={planOtFromReco} />;
       case "map":     return <MapModule equipments={equipments} ots={ots} onSelectEquip={handleMapSelectEquip} lang={lang} />;

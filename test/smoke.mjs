@@ -103,6 +103,7 @@ let createdEquipment;
 let createdPart;
 let technician;
 let technicianId;
+let technicianUserId;
 await check("création d'un compte, d'un équipement et d'un prestataire", async () => {
   const user = await call("/api/users", {
     method: "POST", token: T,
@@ -117,6 +118,7 @@ await check("création d'un compte, d'un équipement et d'un prestataire", async
   assert.equal(technicianLogin.status, 200, technicianLogin.raw);
   technician = technicianLogin.body.accessToken;
   technicianId = technicianLogin.body.user.id;
+  technicianUserId = technicianLogin.body.user.id;
 
   const equipment = await call("/api/equipments", {
     method: "POST", token: T,
@@ -142,43 +144,60 @@ await check("création d'un compte, d'un équipement et d'un prestataire", async
 await check("le rapport OT est partagé avec le registre et clôture le planning", async () => {
   const created = await call("/api/ots", {
     method: "POST", token: T,
-    body: { equipmentTag: createdEquipment.tag, type: "correctif", description: "Test synchronisation rapport", technicianId },
+    body: { equipmentTag: createdEquipment.tag, type: "correctif", description: "Test synchronisation rapport" },
   });
   assert.equal(created.status, 201, created.raw);
   const ot = created.body;
 
   const plan = await call("/api/plan", {
     method: "POST", token: T,
-    body: { otId: ot.id, date: new Date().toISOString().slice(0, 10), zoneCode: "100", type: "preventif", title: "Test workflow", technicianId },
+    body: { otId: ot.id, date: new Date().toISOString().slice(0, 10), zoneCode: "100", type: "preventif", title: "Test workflow" },
   });
   assert.equal(plan.status, 201, plan.raw);
   assert.equal(plan.body.status, "brouillon");
+  assert.equal(plan.body.technicianId, null);
   let approved = await call(`/api/plan/${plan.body.id}/status`, { method: "POST", token: T, body: { status: "approuve" } });
   assert.equal(approved.status, 200, approved.raw);
-  const assigned = await call(`/api/plan/${plan.body.id}/status`, { method: "POST", token: T, body: { status: "attribue" } });
+  const approvedOt = await call(`/api/ots/${ot.id}`, { token: T });
+  assert.equal(approvedOt.body.status, "validation");
+  const missingAssignment = await call(`/api/plan/${plan.body.id}/status`, { method: "POST", token: T, body: { status: "attribue" } });
+  assert.equal(missingAssignment.status, 400);
+  const assigned = await call(`/api/plan/${plan.body.id}/status`, { method: "POST", token: T, body: { status: "attribue", technicianId } });
   assert.equal(assigned.status, 200, assigned.raw);
+  const assignedOt = await call(`/api/ots/${ot.id}`, { token: T });
+  assert.equal(assignedOt.body.status, "assignation");
+  assert.equal(assignedOt.body.technicianId, technicianUserId);
+  assert.ok(approved.body.approvedBy && assigned.body.assignedBy);
 
-  for (const status of ["validation", "planification", "assignation", "execution", "controle"]) {
-    const r = await call(`/api/ots/${ot.id}`, { method: "PUT", token: T, body: { status } });
-    assert.equal(r.status, 200, `${status}: ${r.raw}`);
-  }
-  const closed = await call(`/api/ots/${ot.id}`, {
-    method: "PUT", token: T,
-    body: {
-      status: "cloture",
-      signature_supervisor: "data:image/png;base64,dGVzdA==",
-      rca: { symptom: "Symptôme test", why1: "cause test", cause: "cause test", remedy: "remède test" },
-    },
+  const technicianSign = await call(`/api/ots/${ot.id}`, {
+    method: "PUT", token: technician,
+    body: { status: "execution", signature_tech: "data:image/png;base64,dGVzdA==", workOrder: { workPerformed: "Remplacement et essai fonctionnel", safety: ["loto"], manHours: 2 } },
   });
-  assert.equal(closed.status, 200, closed.raw);
-  assert.equal(closed.body.rca.cause, "cause test");
+  assert.equal(technicianSign.status, 200, technicianSign.raw);
+  assert.equal(technicianSign.body.workOrder.workPerformed, "Remplacement et essai fonctionnel");
+  assert.equal(technicianSign.body.signatureTechBy, technicianUserId);
 
   const imageSaved = await call(`/api/ots/${ot.id}/report-images`, {
-    method: "PUT", token: T,
+    method: "PUT", token: technician,
     body: { images: ["data:image/png;base64,dGVzdA=="] },
   });
   assert.equal(imageSaved.status, 200, imageSaved.raw);
   assert.equal(imageSaved.body.images.length, 1);
+
+  const inspected = await call(`/api/ots/${ot.id}`, {
+    method: "PUT", token: technician,
+    body: { status: "controle", rca: { symptom: "Symptôme test", why1: "cause test", cause: "cause test", remedy: "remède test" } },
+  });
+  assert.equal(inspected.status, 200, inspected.raw);
+  assert.equal(inspected.body.rca.cause, "cause test");
+  const closed = await call(`/api/ots/${ot.id}`, {
+    method: "PUT", token: T,
+    body: { status: "cloture", signature_supervisor: "data:image/png;base64,dGVzdA==" },
+  });
+  assert.equal(closed.status, 200, closed.raw);
+  assert.ok(closed.body.signatureSupervisorBy);
+  const frozenImage = await call(`/api/ots/${ot.id}/report-images`, { method: "PUT", token: technician, body: { images: [] } });
+  assert.equal(frozenImage.status, 400, frozenImage.raw);
 
   const reports = await call("/api/stats/reports?days=365", { token: T });
   assert.equal(reports.status, 200, reports.raw);
@@ -187,6 +206,15 @@ await check("le rapport OT est partagé avec le registre et clôture le planning
   const plans = await call("/api/plan", { token: T });
   assert.equal(plans.status, 200, plans.raw);
   assert.equal(plans.body.find(item => item.id === plan.body.id)?.status, "realise");
+});
+
+await check("catalogue maître durable : tags uniques, feuilles sources et gammes PM", async () => {
+  const r = await call("/api/equipments", { token: T });
+  assert.equal(r.status, 200, r.raw);
+  assert.ok(r.body.length >= 1100, `catalogue attendu, reçu ${r.body.length} équipements`);
+  assert.equal(new Set(r.body.map(item => item.tag)).size, r.body.length);
+  assert.ok(r.body.some(item => item.pmChecklist?.length > 0 || item.pmSchedule?.length > 0));
+  assert.ok(r.body.some(item => item.sourceSheets?.length > 0));
 });
 
 await check("RBAC : technicien refusé sur /api/users", async () => {
