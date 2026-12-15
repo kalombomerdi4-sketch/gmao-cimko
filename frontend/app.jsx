@@ -3412,8 +3412,23 @@ function pmTemplateFor(sheet) {
   if (source.includes("DCS")) return { kind:"dcs", code:"NYA-ELC-CHK-009.01", department:"Electrical Department", title:"DCS EQUIPMENTS — DCS Equipment Inspection", columns:["Equip, No, & Name","Maintenance/ Lubrication","Column2","Sub Department","Status","Check the power supply, input/output status","PLC status LEDs","Communication status","Temperature and ventilation","Cleanliness","Visual inspection of wiring and terminat, check the corrosion","Remark"], legend:"T : TOP UP  -  C : CHANGE -  D : DAILY  -  W : WEEKLY  -  F : FORTNIGHTLY  -  M : MONTHLY  -  3M : QUARTERLY  -  6M : HALF YEARLY  -  Y : YEARLY  -  2Y : 2 YEARLY  -  O : OTHERS",signers:["Checked by","Supervisor","Ass.M/ Dep.M","PM Incharge","Manager"] };
   if (source.includes("HVAC")) return { kind:"hvac", code:"NYA-ELC-CHK-010.01", department:"Electrical Department", title:"Preventive Manintinance HVAC CIMKO NYUMBA YA AKIBA CEMENT PLANT", columns:["S.No","Area Code","Area Name","Clean Filters indoor","Clean outdoor coil (Filter)","Check Drain Pipe/And Clean","Check the Fan status","Check Sound","Check Opening/Closing of Damper","Check cooling (Make trouble shooting)","Check Remote State/ Make Trouble Shooting","Clean electrical board","Check the Physical condition (Dropping of water and others)","Remarks"], legend:"M : MONTHLY",signers:["Check by","Incharge/A.M","PM Head/D.M","Manager"] };
   if (source.includes("OFFICE") || source.includes("ACCOMODATION")) return { kind:"office", code:"NYA-ELC-CHK-003.01", department:"Electrical Department", title:"Inspection Of None FLS Equipment - Quarterly", columns:["N0","Areas","Subareas","Identification of electrical problem (Socket,light,Acs,exhaust fans etc)","Remark"], legend:"Inspection Of None FLS Equipment - Quarterly",signers:["Check by","Supervisor","PM Incharge","Manager"] };
+  if (source.includes("OTHER ELECTRICAL.PDF")) {
+    const page=Number(sheet?.sourcePage||sheet?.checklist?.[0]?.sourcePage||0);
+    if(page===1||page===2)return {kind:"electrical",code:"NYA-ELC-CHK-001.01",department:"Electrical Department",title:"Preventive Manintinance and Lubrication Master schedule - Monthly Electrical Maintenance Plan",columns:["Equip, No, & Name","Maintenance/ Lubrication","Column2","Sub Department","Status","Check the Sound","Check the Physical Condition of all instruments (motion detector, transmitter, proximity switch etc) related to this equipment","Check the Temperature (°)","Check the Vibration","DE (V) mm/s","DE (H) mm/s","NDE (V) mm/s","NDE (H) mm/s","Check the Current","Clean the motor/instrument if required","Mention all abnormalities found in area during inspection (light,socket etc)","Remark","O"],legend:"T : TOP UP  -  C : CHANGE  -  D : DAILY  -  W : WEEKLY  -  F : FORTNIGHTLY  -  M : MONTHLY  -  3M : QUARTERLY  -  6M : HALF YEARLY  -  Y : YEARLY  -  2Y : 2 YEARLY  -  3Y : 3 YEARLY  -  O : OTHERS",signers:["Checked by","Supervisor","A,M","PM Incharge/DM","Manager"]};
+    if(page===3||page===4)return {kind:"instrument",code:"NYA-ELC-CHK-011.01",department:"Electrical Department",title:"Preventive Manintinance and Lubrication Master schedule - Grid - M",columns:["Equip. No","Maintenance/ Lubrication","Column2","Sub Department","Status","Description of activity","Instructions","Remarks"],legend:"T : TOP UP  -  C : CHANGE  -  D : DAILY  -  W : WEEKLY  -  F : FORTNIGHTLY  -  M : MONTHLY  -  3M : QUARTERLY  -  6M : HALF YEARLY  -  Y : YEARLY  -  2Y : 2 YEARLY  -  3Y : 3 YEARLY  -  O : OTHERS",signers:["Checked by","PM Head","Manager"]};
+    if(page===5)return {kind:"dewatering",code:"NYA-ELC-CHK-012.00",department:"Electrical",title:"DEWATERING SYSTEM INSPECTION - Weekly",columns:["Equip. No. & Name","Status","Running Ampere","Motor DE V (mm/s)","Motor DE H (mm/s)","Motor DE gE","Motor DE Temperature","Motor NDE V (mm/s)","Motor NDE H (mm/s)","Motor NDE gE","Motor NDE Temperature","Motor Condition check","Motor Temperature check","Motor Noise","Remarks"],legend:"WEEKLY · DEWATERING SYSTEM INSPECTION",signers:["Check by","PM Incharge/D.M","Manager"]};
+    if(page===6)return {kind:"generator",code:"NYA-ELC-CHK-013.00",department:"Electrical",title:"Preventive Maintenance - Every 02 days (Monday, Wednesday, Friday) - Generator",columns:["Equipment no","Maintenance/Lubrication","Machine","Running Hours check before starting","Generator ON time","Generator Off time","Running test Duration","Check the Sound","Check the battery and Voltage status","Check the Physical condition","Check the Current","Confirm the mode of generator after stoppage if required","Instruction","Remarks"],legend:"Every 02 days it should run 20 min without the load. Check the diesel level (if less, fill it).",signers:["Inspected by","Production supervisor/AM","Electrical AM/DM","Electrical Manager"]};
+    if(page===7||page===8)return {kind:"earthing",code:"NYA-ELC-CHK-036.01",department:"Electrical",title:"EARTHING MEASUREMENT - YEARLY BASIS - 2026",columns:["Area name","Rainy Season Value 1 (OHM)","Rainy Season Value 2 (OHM)","Rainy Season Remark","Dry season Value 1 (OHM)","Dry season Value 2 (OHM)","Dry season Remark","Coment"],legend:"Value 01: one meter measurement from the earthing socket. Value 02: 10 meters measurement from the earthing socket.",signers:["Checked by","Manager"]};
+  }
   if (source.includes("ELECTRICAL") || source.includes("CLASSEUR")) return { kind:"electrical", code:"NYA-ELC-CHK-004.01", department:"Electrical Department", title:"Preventive Manintinance and Lubrication Master schedule - Monthtly", columns:["Equip, No, & Name","Maintenance/ Lubrication","Column2","Sub Department","Status","Check the Sound","Check the Physical Condition of all instruments (motion detector, transmitter, proximity switch etc) related to this equipment","Check the Temperature (°)","Check the Vibration","DE (V) mm/s","DE (H) mm/s","NDE (V) mm/s","NDE (H) mm/s","Check the Current","Clean the motor/instrument if required","Mention all abnormalities found in area during inspection (light,socket etc)","Remark","O"], legend:"T : TOP UP  -  C : CHANGE -  D : DAILY  -  W : WEEKLY  -  F : FORTNIGHTLY  -  M : MONTHLY  -  3M : QUARTERLY  -  6M : HALF YEARLY  -  Y : YEARLY  -  2Y : 2 YEARLY  -  3Y : 3 YEARLY  -  O : OTHERS",signers:["Checked by","Supervisor","A,M","PM Incharge/DM","Manager"] };
   return { kind:"generic", code:"PM-MONTHLY", department:"Maintenance Department", title:"Monthly Preventive Maintenance", columns:["Equipment","Zone","Maintenance/Lubrication","Status","Description of activity","Value / reading","Remark"], legend:"M : MONTHLY",signers:["Technician","Supervisor","Deputy / Manager"] };
+}
+
+function PmTableHeader({template,columns}) {
+  if(template.kind==="electrical")return <thead><tr>{columns.map((column,index)=>{if(/^DE \(V\)/i.test(column))return <th key="vibration-group" colSpan={4}>Check the Vibration</th>;if(/^(DE|NDE) \([VH]\)/i.test(column))return null;return <th key={`${column}-${index}`} rowSpan={2}>{column}</th>;})}</tr><tr>{columns.filter(column=>/^(DE|NDE) \([VH]\)/i.test(column)).map(column=><th key={column}>{column}</th>)}</tr></thead>;
+  if(template.kind==="dewatering")return <thead><tr><th rowSpan={2}>Equip. No. &amp; Name</th><th rowSpan={2}>Status</th><th rowSpan={2}>Running Ampere</th><th colSpan={4}>Motor DE</th><th colSpan={4}>Motor NDE</th><th rowSpan={2}>Motor Condition check</th><th rowSpan={2}>Motor Temperature check</th><th rowSpan={2}>Motor Noise</th><th rowSpan={2}>Remarks</th></tr><tr>{["V (mm/s)","H (mm/s)","gE","Temperature","V (mm/s)","H (mm/s)","gE","Temperature"].map((x,i)=><th key={i}>{x}</th>)}</tr></thead>;
+  if(template.kind==="earthing")return <thead><tr><th rowSpan={2}>Area name</th><th colSpan={3}>Rainy Season</th><th colSpan={3}>Dry season</th><th rowSpan={2}>Coment</th></tr><tr>{["Value 1 (OHM)","Value 2 (OHM)","Remark","Value 1 (OHM)","Value 2 (OHM)","Remark"].map((x,i)=><th key={i}>{x}</th>)}</tr></thead>;
+  return <thead><tr>{columns.map((column,index)=><th key={`${column}-${index}`}>{column}</th>)}</tr></thead>;
 }
 
 function pmFormDate(value) {
@@ -3431,6 +3446,9 @@ function PrintablePmForm({ sheets=[], equipments=[], users=[], lang="fr", pageTi
   const valueFor=(sheet,column)=>{
     const eq=equipmentFor(sheet), list=sheet.checklist||[];
     if(column.startsWith("Equip")||column.startsWith("Equipment"))return electrical?eq?.sourceTag||sheet.equipmentTag:`${eq?.sourceTag||sheet.equipmentTag} ${eq?.name||""}`;
+    if(column==="Machine")return eq?.name||eq?.sourceTag||sheet.equipmentTag;
+    if(column==="Area name")return eq?.sourceTag||eq?.name||"";
+    if(column==="Instruction"&&template.kind==="generator")return template.legend;
     if(column==="Maintenance/ Lubrication"||column==="Maintenance/Lubrication")return sheet.frequency||"M";
     if(column==="Column2")return template.kind==="electrical"?eq?.name||"":template.kind==="dcs"?"Inspection PLC Panel Control/DCS":"";
     if(column==="Sub Department")return ({electrique:"Electrical",instrument:"Instrument",mecanique:"Mechanical"}[sheet.dept]||sheet.dept||"");
@@ -3443,7 +3461,7 @@ function PrintablePmForm({ sheets=[], equipments=[], users=[], lang="fr", pageTi
     if(column==="Area Name")return eq?.name||eq?.area||"";
     if(column.startsWith("Areas"))return eq?.area||"";
     if(column.startsWith("Subareas"))return eq?.name||"";
-    if(column==="Remark"||column==="Remarks")return sheet.remarks||"";
+    if(column==="Remark"||column==="Remarks"||column==="Coment")return sheet.remarks||"";
     if(column==="O")return "";
     const index=pmFieldIndex(sheet,column);if(index<0)return "";
     const item=list[index];
@@ -3454,13 +3472,13 @@ function PrintablePmForm({ sheets=[], equipments=[], users=[], lang="fr", pageTi
   const technician=safeUsers.find(person=>person.id===first.technicianId);
   const supervisor=safeUsers.find(person=>person.id===first.supervisorId);
   const signature=(image,name)=>image?<div className="pm-signature-cell"><img src={image} alt="Signature"/><small>{name||""}</small></div>:<div className="pm-signature-cell"><span/>{name||""}</div>;
-  const header=electrical?<thead><tr>{columns.map((column,index)=>{if(/^DE \(V\)/i.test(column))return <th key="vibration-group" colSpan={4}>Check the Vibration</th>;if(/^(DE|NDE) \([VH]\)/i.test(column))return null;return <th key={`${column}-${index}`} rowSpan={2}>{column}</th>;})}</tr><tr>{columns.filter(column=>/^(DE|NDE) \([VH]\)/i.test(column)).map(column=><th key={column}>{column}</th>)}</tr></thead>:<thead><tr>{template.columns.map((column,index)=><th key={`${column}-${index}`}>{column}</th>)}</tr></thead>;
+  const header=<PmTableHeader template={template} columns={columns}/>;
   return <div id="pm-print-area" className="pm-print-area">
     <div className="pm-source-head"><img src="/assets/logo.png" alt="CIMKO"/><div className="pm-source-location">{title}</div><div className="pm-source-title">{template.title}</div><div className="pm-source-department"><b>{template.department}</b><span>{template.code}</span><span>{pmFormDate(first.dueDate)}</span></div></div>
     <div className="pm-source-legend"><b>LEGEND</b><span>{template.legend}</span></div>
     <div className="pm-paper-table-wrap"><table className={`pm-paper-table pm-${template.kind}`}>{header}<tbody>{electrical?records.map(sheet=><tr key={sheet.id}>{columns.map((column,index)=><td key={`${sheet.id}-${index}`}>{valueFor(sheet,column)}</td>)}</tr>):otherRows.map(({sheet,item},index)=><tr key={item?.id||`${sheet.id}-${index}`}>{template.columns.map((column,columnIndex)=>{
       if(!item)return <td key={`${column}-${columnIndex}`}>{valueFor(sheet,column)}</td>;
-      let value="";if(column.startsWith("Equip")||column.startsWith("Equipment"))value=`${sheet.equipmentTag} · ${equipmentFor(sheet)?.name||sheet.equipmentTag}`;else if(/Maintenance\/ Lubrication|Maintenance\/Lubrication/i.test(column))value=item.frequency||sheet.frequency||"M";else if(column==="Column2")value=item.checkType==="S"?"Calibration":"";else if(column==="Sub Department")value="Electrical";else if(column==="Status")value=item.checkType||"R";else if(/Description of activity/i.test(column))value=item.label;else if(column==="Value / reading")value=item.value||"";else if(/^Remark$|^Remarks$/i.test(column))value=item.remark||item.value||sheet.remarks||"";else value=item.value||(item.checked?"OK":"");return <td key={`${column}-${columnIndex}`}>{value}</td>;
+      let value="";if(column.startsWith("Equip")||column.startsWith("Equipment"))value=`${sheet.equipmentTag} · ${equipmentFor(sheet)?.name||sheet.equipmentTag}`;else if(/Maintenance\/ Lubrication|Maintenance\/Lubrication/i.test(column))value=item.frequency||sheet.frequency||"M";else if(column==="Column2")value=item.checkType==="S"?"Calibration":"";else if(column==="Sub Department")value="Electrical";else if(column==="Status")value=item.checkType||"R";else if(/Description of activity/i.test(column))value=item.label;else if(/Instructions/i.test(column))value=item.instruction||"";else if(column==="Value / reading")value=item.value||"";else if(/^Remark$|^Remarks$/i.test(column))value=item.remark||item.value||sheet.remarks||"";else value=item.value||(item.checked?"OK":"");return <td key={`${column}-${columnIndex}`}>{value}</td>;
     })}</tr>)}</tbody></table></div>
     {records.some(row=>row.remarks)||electrical?<div className="pm-paper-remarks"><b>Remark</b><span>{records.map(row=>row.remarks).filter(Boolean).join(" · ")}</span></div>:null}
     <table className="pm-signoff-table"><tbody>{template.signers.map((role,index)=><tr key={role}><th>{role}</th><td>Name : {index===0?technician?.nom||"":index===1?supervisor?.nom||"":index===template.signers.length-1?"Mr.Asim Shahzad":""}</td><td>Sign by : {index===0?signature(first.technicianSignature,technician?.nom):index===1?signature(first.supervisorSignature,supervisor?.nom):<div className="pm-signature-cell"><span/></div>}</td></tr>)}</tbody></table>
@@ -3489,6 +3507,9 @@ function exportPmWorkbook(sheets, equipments, month, lang, pageTitles={}, pageRo
     const valueFor=(sheet,column,item=null)=>{
       const equipment=equipmentFor(sheet);
       if(column.startsWith("Equip")||column.startsWith("Equipment"))return electrical?equipment?.sourceTag||sheet.equipmentTag:`${equipment?.sourceTag||sheet.equipmentTag} ${equipment?.name||""}`;
+      if(column==="Machine")return equipment?.name||equipment?.sourceTag||sheet.equipmentTag;
+      if(column==="Area name")return equipment?.sourceTag||equipment?.name||"";
+      if(column==="Instruction"&&template.kind==="generator")return template.legend;
       if(column==="Maintenance/ Lubrication"||column==="Maintenance/Lubrication")return item?.frequency||sheet.frequency||"M";
       if(column==="Column2")return electrical?equipment?.name||"":template.kind==="dcs"?"Inspection PLC Panel Control/DCS":item?.checkType==="S"?"Calibration":"";
       if(column==="Sub Department")return electrical?"Electrical":sheet.dept||equipment?.subdept||"";
@@ -3501,9 +3522,10 @@ function exportPmWorkbook(sheets, equipments, month, lang, pageTitles={}, pageRo
       if(column==="Area Name")return equipment?.name||equipment?.area||"";
       if(column.startsWith("Areas"))return equipment?.area||"";
       if(column.startsWith("Subareas"))return equipment?.name||"";
-      if(column==="Remark"||column==="Remarks")return electrical?sheet.remarks||"":item?.remark||item?.value||sheet.remarks||"";
+      if(column==="Remark"||column==="Remarks"||column==="Coment")return electrical||!item?sheet.remarks||"":item?.remark||item?.value||sheet.remarks||"";
       if(column==="O")return "";
       if(!electrical&&/Description of activity/i.test(column))return item?.label||"";
+      if(/Instructions/i.test(column))return item?.instruction||"";
       if(!item){const itemIndex=pmFieldIndex(sheet,column);item=itemIndex>=0?sheet.checklist[itemIndex]:null;}
       if(!item)return "";
       if(/abnormalities|Identification of electrical problem/i.test(column))return item.remark||item.value||"";
@@ -3513,17 +3535,20 @@ function exportPmWorkbook(sheets, equipments, month, lang, pageTitles={}, pageRo
     else for(const sheet of group.sheets)for(const item of sheet.checklist||[])rows.push(template.columns.map(column=>valueFor(sheet,column,item)));
     const location=pageTitles?.[group.sourceKey]||pmRegisterTitle(first,pageTitles,equipmentFor(first));
     const width=columns.length;
-    const headTop=electrical?columns.map((column,index)=>{
+    const groupedHeader=["electrical","dewatering","earthing"].includes(template.kind);
+    const headTop=electrical?columns.map(column=>{
       if(/^DE \(V\)/i.test(column))return "Check the Vibration";
       if(/^(DE|NDE) \([VH]\)/i.test(column))return "";
       return column;
-    }):columns;
-    const headSecond=electrical?columns.map(column=>/^(DE|NDE) \([VH]\)/i.test(column)?column:"") : [];
-    const matrix=[["CIMKO",location,template.title,template.department],[template.code,pmFormDate(first.dueDate||`${month}-01`),"", ""],[template.legend],[...headTop],...(electrical?[[...headSecond]]:[]),...rows];
-    const headerStart=4, dataStart=electrical?6:5;
+    }):template.kind==="dewatering"?["Equip. No. & Name","Status","Running Ampere","Motor DE","","","","Motor NDE","","","","Motor Condition check","Motor Temperature check","Motor Noise","Remarks"]:template.kind==="earthing"?["Area name","Rainy Season","","","Dry season","","","Coment"]:columns;
+    const headSecond=electrical?columns.map(column=>/^(DE|NDE) \([VH]\)/i.test(column)?column:""):template.kind==="dewatering"?["","","","V (mm/s)","H (mm/s)","gE","Temperature","V (mm/s)","H (mm/s)","gE","Temperature","","","",""]:template.kind==="earthing"?["","Value 1 (OHM)","Value 2 (OHM)","Remark","Value 1 (OHM)","Value 2 (OHM)","Remark",""]:[];
+    const matrix=[["CIMKO",location,template.title,template.department],[template.code,pmFormDate(first.dueDate||`${month}-01`),"", ""],[template.legend],[...headTop],...(groupedHeader?[[...headSecond]]:[]),...rows];
+    const headerStart=4, dataStart=groupedHeader?6:5;
     const rowsXml=matrix.map((row,rowIndex)=>`<row r="${rowIndex+1}"${rowIndex===0?' ht="28" customHeight="1"':rowIndex===2?' ht="24" customHeight="1"':''}>${row.map((value,colIndex)=>{if(value===""||value==null)return "";const ref=`${colName(colIndex+1)}${rowIndex+1}`;const styled=rowIndex>=headerStart-1&&rowIndex<dataStart-1;return `<c r="${ref}" t="inlineStr"${styled?' s="1"':''}><is><t xml:space="preserve">${safeXml(value)}</t></is></c>`;}).join("")}</row>`).join("");
     let merges=[];
     if(electrical){const firstV=columns.findIndex(column=>/^DE \(V\)/i.test(column))+1;for(let col=1;col<=width;col++)if(col<firstV||col>firstV+3)merges.push(`${colName(col)}4:${colName(col)}5`);merges.push(`${colName(firstV)}4:${colName(firstV+3)}4`);}
+    if(template.kind==="dewatering"){for(const col of [1,2,3,12,13,14,15])merges.push(`${colName(col)}4:${colName(col)}5`);merges.push("D4:G4","H4:K4");}
+    if(template.kind==="earthing"){merges.push("A4:A5","B4:D4","E4:G4","H4:H5");}
     const colWidths=columns.map((column,index)=>{let w=14;if(index===0)w=22;else if(/Physical Condition|abnormalities/i.test(column))w=32;else if(/Remark|Description of activity/i.test(column))w=26;else if(/DE \(|NDE \(/.test(column))w=10;else if(/Sound|Status|Column2/.test(column))w=12;return `<col min="${index+1}" max="${index+1}" width="${w}" customWidth="1"/>`;}).join("");
     const pageNo=first.sourcePage||index+1;
     let sheetName=String(location||`${template.kind} ${pageNo}`).replace(/[\\/?*\[\]:]/g,"-").slice(0,31)||`PM ${index+1}`;
@@ -3544,6 +3569,32 @@ function exportPmWorkbook(sheets, equipments, month, lang, pageTitles={}, pageRo
 function pmFieldIndex(sheet, column) {
   const list=sheet?.checklist||[];
   let pattern=null;
+  if(/Running Ampere/i.test(column))pattern=/^Running Ampere$/i;
+  else if(/Motor DE V/i.test(column))pattern=/Motor DE vibration V/i;
+  else if(/Motor DE H/i.test(column))pattern=/Motor DE vibration H/i;
+  else if(/Motor DE gE/i.test(column))pattern=/Motor DE vibration gE/i;
+  else if(/Motor DE Temperature/i.test(column))pattern=/Motor DE temperature/i;
+  else if(/Motor NDE V/i.test(column))pattern=/Motor NDE vibration V/i;
+  else if(/Motor NDE H/i.test(column))pattern=/Motor NDE vibration H/i;
+  else if(/Motor NDE gE/i.test(column))pattern=/Motor NDE vibration gE/i;
+  else if(/Motor NDE Temperature/i.test(column))pattern=/Motor NDE temperature/i;
+  else if(/Motor Condition check/i.test(column))pattern=/Motor Condition check/i;
+  else if(/Motor Temperature check/i.test(column))pattern=/Motor Temperature check/i;
+  else if(/Motor Noise/i.test(column))pattern=/Motor Noise/i;
+  else if(/Running Hours check/i.test(column))pattern=/Running hours check before starting/i;
+  else if(/Generator ON time/i.test(column))pattern=/Generator ON time/i;
+  else if(/Generator Off time/i.test(column))pattern=/Generator Off time/i;
+  else if(/Running test Duration/i.test(column))pattern=/Running test Duration/i;
+  else if(/Check the battery and Voltage/i.test(column))pattern=/battery and Voltage status/i;
+  else if(/Check the Physical condition/i.test(column))pattern=/Check the Physical condition/i;
+  else if(/Check the Current/i.test(column))pattern=/Check the Current/i;
+  else if(/Confirm the mode/i.test(column))pattern=/Confirm the mode of generator/i;
+  else if(/Rainy Season Value 1/i.test(column))pattern=/Rainy Season Value 1/i;
+  else if(/Rainy Season Value 2/i.test(column))pattern=/Rainy Season Value 2/i;
+  else if(/Rainy Season Remark/i.test(column))pattern=/Rainy Season Remark/i;
+  else if(/Dry season Value 1/i.test(column))pattern=/Dry Season Value 1/i;
+  else if(/Dry season Value 2/i.test(column))pattern=/Dry Season Value 2/i;
+  else if(/Dry season Remark/i.test(column))pattern=/Dry Season Remark/i;
   if(/^NDE \(V\)/i.test(column))pattern=/vibration.*\bNDE\s*\(V\)/i;
   else if(/^NDE \(H\)/i.test(column))pattern=/vibration.*\bNDE\s*\(H\)/i;
   else if(/^DE \(V\)/i.test(column))pattern=/vibration.*\bDE\s*\(V\)/i;
@@ -3654,6 +3705,9 @@ function PMRegisterDrawer({ rows, equipments, users, lang, user, pageTitles, pag
   const fieldContent=(sheet,column)=>{
     const eq=equipmentFor(sheet), checklist=sheet.checklist||[];
     if(column.startsWith("Equip")||column.startsWith("Equipment"))return template.kind==="instrument"?`${eq?.sourceTag||sheet.equipmentTag} ${eq?.name||""}`:eq?.sourceTag||sheet.equipmentTag;
+    if(column==="Machine")return eq?.name||eq?.sourceTag||sheet.equipmentTag;
+    if(column==="Area name")return eq?.sourceTag||eq?.name||"";
+    if(column==="Instruction"&&template.kind==="generator")return template.legend;
     if(column==="Maintenance/ Lubrication"||column==="Maintenance/Lubrication")return sheet.frequency||"M";
     if(column==="Column2")return template.kind==="electrical"?eq?.name||"":template.kind==="dcs"?"Inspection PLC Panel Control/DCS":"";
     if(column==="Sub Department")return ({electrique:"Electrical",instrument:"Instrument",mecanique:"Mechanical"}[sheet.dept]||sheet.dept||"");
@@ -3667,7 +3721,7 @@ function PMRegisterDrawer({ rows, equipments, users, lang, user, pageTitles, pag
     if(column.startsWith("Areas"))return eq?.area||"";
     if(column.startsWith("Subareas"))return eq?.name||"";
     if(column==="O")return "";
-    if(column==="Remark"||column==="Remarks")return sheet.remarks||"";
+    if(column==="Remark"||column==="Remarks"||column==="Coment")return sheet.remarks||"";
     if(/Maintenance\/ Lubrication/i.test(column))return sheet.frequency||"M";
     const index=pmFieldIndex(sheet,column);
     if(index<0)return "";
@@ -3684,10 +3738,11 @@ function PMRegisterDrawer({ rows, equipments, users, lang, user, pageTitles, pag
       if(column==="Sub Department")return <span>{sheet.dept||""}</span>;
       if(column==="Status")return <label className="pm-line-status"><span>{lineItem.checkType||"R"}</span><input type="checkbox" checked={!!lineItem.checked} disabled={!canEdit} onChange={event=>{setDrafts(current=>current.map(row=>row.id!==sheet.id?row:{...row,checklist:row.checklist.map((item,index)=>index===lineIndex?{...item,checked:event.target.checked}:item)}));setDirty(true);}}/></label>;
       if(/Description of activity/i.test(column))return <span>{lineItem.label}</span>;
+      if(/Instructions/i.test(column))return <span>{lineItem.instruction||""}</span>;
       if(/^Remark$|^Remarks$/i.test(column))return canEdit?<div className="pm-line-remarks">{lineItem.requiresValue&&<input className="pm-cell-input" aria-label="Reading" value={lineItem.value||""} placeholder={lineItem.unit||"Valeur"} onChange={event=>setItemValue(sheet.id,lineIndex,"value",event.target.value)}/>}<input className="pm-cell-input" aria-label="Remark" value={lineItem.remark||""} placeholder={en?"Result / remark":"Résultat / remarque"} onChange={event=>setItemValue(sheet.id,lineIndex,"remark",event.target.value)}/></div>:<span>{lineItem.remark||lineItem.value||""}</span>;
       return <span>{fieldContent(sheet,column)}</span>;
     }
-    if((column==="Remark"||column==="Remarks")&&canEdit)return <input className="pm-cell-input" aria-label={column} value={sheet.remarks||""} onChange={event=>setRemark(sheet.id,event.target.value)}/>;
+    if((column==="Remark"||column==="Remarks"||column==="Coment")&&canEdit)return <input className="pm-cell-input" aria-label={column} value={sheet.remarks||""} onChange={event=>setRemark(sheet.id,event.target.value)}/>;
     const index=pmFieldIndex(sheet,column);
     if(canEdit&&index>=0){const item=sheet.checklist[index];const isRemark=/abnormalities|Identification of electrical problem/i.test(column);return <input className="pm-cell-input" aria-label={column} value={isRemark?(item.remark||item.value||""):(item.value||"")} placeholder={item.unit||""} onChange={event=>setItemValue(sheet.id,index,isRemark?"remark":"value",event.target.value)}/>;}
     const value=fieldContent(sheet,column);
@@ -3708,7 +3763,7 @@ function PMRegisterDrawer({ rows, equipments, users, lang, user, pageTitles, pag
       {dirty&&<span className="badge warn">{en?"Saving automatically…":"Enregistrement automatique…"}</span>}
     </div>
     <div className="pm-register-scroll"><table className={`pm-register-table pm-register-${template.kind}`}>
-      <thead>{electrical?<><tr>{columns.map((column,index)=>{if(/^DE \(V\)/i.test(column))return <th key="vibration-group" colSpan={4}>{en?"Check the Vibration":"Check the Vibration"}</th>;if(/^(DE|NDE) \([VH]\)/i.test(column))return null;return <th key={`${column}-${index}`} rowSpan={2}>{column}</th>;})}</tr><tr>{columns.filter(column=>/^(DE|NDE) \([VH]\)/i.test(column)).map(column=><th key={column}>{column}</th>)}</tr></>:<tr>{columns.map((column,index)=><th key={`${column}-${index}`}>{column}</th>)}</tr>}</thead>
+      <PmTableHeader template={template} columns={columns}/>
       <tbody>{registerLines.map(line=><tr key={line.key}>{columns.map((column,index)=><td key={`${line.key}-${index}`}>{cell(line.sheet,column,line.itemIndex)}</td>)}</tr>)}</tbody>
     </table></div>
     {drafts.some(row=>row.status==="terminee")&&<div className="badge ok" style={{marginTop:8}}>{en?"Approved lines":"Lignes approuvées"}: {drafts.filter(row=>row.status==="terminee").length}/{drafts.length}</div>}
@@ -4348,7 +4403,7 @@ function downloadEquipmentCatalogCsv(equipments) {
   for (const e of toArr(equipments)) rows.push([
     e.tag, e.sourceTag || e.tag, e.name, e.subdept, e.discipline, e.area, e.zoneId, e.status, e.criticality,
     e.manufacturer, e.serial, (e.sourceSheets || []).map(s => `${s.file} p.${s.page}`).join(" | "),
-    (e.pmChecklist || []).join(" | "), (e.pmSchedule || []).map(p => `${p.frequency} · ${p.task}`).join(" | "),
+    (e.pmChecklist || []).join(" | "), (e.pmSchedule || []).map(p => `${p.frequency} · ${p.task}${p.instruction?` — ${p.instruction}`:""}`).join(" | "),
   ]);
   const csv = "\uFEFF" + rows.map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const blob = new Blob([csv], { type:"text/csv;charset=utf-8" });
@@ -4481,7 +4536,7 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
           {(detail.pmChecklist?.length > 0 || detail.pmSchedule?.length > 0) && <div style={{ margin:"8px 0 14px", background:"#F8FBFC",border:"1px solid #D3DBE1",borderRadius:8,padding:10 }}>
             <b>Master PM · tâches de la feuille source</b>
             {(detail.pmChecklist||[]).map((task,i)=><div key={`c${i}`} style={{fontSize:11,marginTop:4}}>☐ {task}</div>)}
-            {(detail.pmSchedule||[]).map((task,i)=><div key={`p${i}`} style={{fontSize:11,marginTop:4}}><b>{task.frequency}</b> · {task.task} <span style={{color:COLORS.muted}}>({task.sourceSheet}, p.{task.sourcePage})</span></div>)}
+            {(detail.pmSchedule||[]).map((task,i)=><div key={`p${i}`} style={{fontSize:11,marginTop:4}}><b>{task.frequency}</b> · {task.task} <span style={{color:COLORS.muted}}>({task.sourceSheet}, p.{task.sourcePage}){task.instruction?` · ${task.instruction}`:""}</span></div>)}
           </div>}
           <div style={{ borderTop: "1px solid #EEF2F4", paddingTop: 12 }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}><div style={{ fontSize: 11, fontWeight: 700 }}>Fiche équipement :</div><button className="btn tiny secondary" onClick={()=>setForm({...detail})}><Icon name="edit" size={12}/> Modifier</button></div>

@@ -19,7 +19,7 @@ function normalizePmList(value, name) {
     const source = typeof item === "string" ? { task:item } : item;
     const task = clean(source?.task || source?.label).slice(0,500);
     if (!task) throw bad(`${name}[${index}] doit contenir une description.`);
-    return { task, checkType:clean(source?.checkType || "C").slice(0,12), frequency:clean(source?.frequency || "M").slice(0,12), unit:clean(source?.unit).slice(0,30), sourceSheet:clean(source?.sourceSheet).slice(0,160), sourcePage:Number(source?.sourcePage || 0) || null };
+    return { task, checkType:clean(source?.checkType || "C").slice(0,12), frequency:clean(source?.frequency || "M").slice(0,12), unit:clean(source?.unit).slice(0,30), instruction:clean(source?.instruction).slice(0,500), sourceSheet:clean(source?.sourceSheet).slice(0,160), sourcePage:Number(source?.sourcePage || 0) || null };
   });
 }
 function assertEquipmentScope(user, row) {
