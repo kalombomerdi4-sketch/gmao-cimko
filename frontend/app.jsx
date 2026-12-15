@@ -7,7 +7,7 @@ const { useState, useEffect, useMemo, useRef } = React;
 
 const {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, Legend, ResponsiveContainer, ComposedChart
+  Tooltip, Legend, ResponsiveContainer, ComposedChart, ReferenceLine
 } = window.Recharts || Recharts || {};
 
 const toArr = (v, key) => {
@@ -178,6 +178,7 @@ const I18N = {
     dash: "Dashboard",
     ot: "Ordres de Travail",
     plan: "Planning",
+    pm: "Maintenance préventive",
     equip: "Équipements",
     stock: "Stock",
     prov: "Prestataires",
@@ -294,6 +295,7 @@ const I18N = {
     dash: "Dashboard",
     ot: "Work Orders",
     plan: "Planning",
+    pm: "Preventive Maintenance",
     equip: "Equipment",
     stock: "Inventory",
     prov: "Providers",
@@ -1585,10 +1587,12 @@ function AuthScreen({ onLogin, lang = "fr", notice = "" }) {
 // =====================================================================
 function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const [q, setQ] = useState("");
   const [deptF, setDeptF] = useState("all");
   const [form, setForm] = useState(null);
   const [createdSummary, setCreatedSummary] = useState(null);
+  const [resetSummary, setResetSummary] = useState(null);
   const [users, setUsers] = useState([]);
   const [showOrgChart, setShowOrgChart] = useState(false);
 
@@ -1645,6 +1649,15 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
     const updated = await Api.put("/api/users/" + u.id, { ...u, actif: !u.actif });
     setUsers(safeUsers.map(x => x.id === u.id ? updated : x));
     triggerRefresh();
+  }
+
+  async function resetUserPassword(u) {
+    if (!confirm(en ? `Generate a temporary password for ${u.nom}? Their current sessions will be revoked.` : `Générer un mot de passe temporaire pour ${u.nom} ? Ses sessions actuelles seront révoquées.`)) return;
+    try {
+      const result = await Api.post(`/api/users/${u.id}/reset-password`, {});
+      setResetSummary({ name:u.nom, password:result.temporaryPassword });
+      showToast(en ? "Temporary password generated." : "Mot de passe provisoire généré.");
+    } catch (error) { showToast(error.message, "error"); }
   }
 
   return (
@@ -1705,8 +1718,9 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
                   <td>{u.actif ? <span className="badge ok">Actif</span> : <span className="badge danger">Suspendu</span>}</td>
                   <td style={{ textAlign:"right" }}>
                     <div style={{ display:"inline-flex", gap:6 }}>
-                      <button className="btn secondary tiny" onClick={()=>setForm(u)}>Modifier</button>
-                      <button className="btn secondary tiny" onClick={()=>toggleActif(u)}>{u.actif ? "Suspendre" : "Activer"}</button>
+                      <button className="btn secondary tiny" onClick={()=>setForm(u)}>{en?"Edit":"Modifier"}</button>
+                      <button className="btn secondary tiny" onClick={()=>toggleActif(u)}>{u.actif ? (en?"Suspend":"Suspendre") : (en?"Activate":"Activer")}</button>
+                      <button className="btn secondary tiny" onClick={()=>resetUserPassword(u)} title={en?"Reset password":"Réinitialiser le mot de passe"}>{en?"Reset password":"Réinitialiser MDP"}</button>
                       <button className="btn danger tiny" onClick={()=>removeUser(u)} title={t.delete}><Icon name="trash-2" size={12} /> {t.delete}</button>
                     </div>
                   </td>
@@ -1768,6 +1782,13 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
         </Modal>
       )}
 
+      {resetSummary && <Modal title={en?"Temporary password":"Mot de passe temporaire"} onClose={()=>setResetSummary(null)} footer={<button className="btn primary" onClick={()=>setResetSummary(null)}>{en?"Done":"Terminé"}</button>}>
+        <div style={{background:"#FFF8E7",border:"1px solid #F6D98A",borderRadius:8,padding:14}}>
+          <div>{en?"Give this one-time password directly to":"À transmettre directement à"} <b>{resetSummary.name}</b>:</div>
+          <div className="mono" style={{fontSize:18,fontWeight:800,marginTop:8,wordBreak:"break-all"}}>{resetSummary.password}</div>
+          <p style={{fontSize:12,marginBottom:0}}>{en?"The account remains intact. The user must choose a new password at next sign-in.":"Le compte et ses données sont conservés. L'utilisateur devra définir un nouveau mot de passe à sa prochaine connexion."}</p>
+        </div>
+      </Modal>}
       {showOrgChart && (
         <OrgChartModal users={users} onClose={() => setShowOrgChart(false)} />
       )}
@@ -2056,6 +2077,15 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
           }}
           onAdvanceDirect={() => updateStatus(detail, getNextStage(detail.status))}
           onAssignTech={(ot, technicianId) => assignWorkOrder(ot, technicianId)}
+          onApprove={async stage => {
+            try {
+              const updated = await Api.post(`/api/ots/${detail.id}/approval`, { stage });
+              setOts(safeOts.map(o => o.id === updated.id ? updated : o));
+              setDetail(updated);
+              triggerRefresh();
+              showToast(lang === "en" ? `${stage === "deputy" ? "Deputy" : "Supervisor"} approval recorded.` : `Approbation ${stage === "deputy" ? "Deputy" : "superviseur"} enregistrée.`);
+            } catch (error) { showToast(error.message, "error"); }
+          }}
           onSetWaitingParts={() => updateStatus(detail, "attente_pieces")}
           onReopen={() => reopenWorkOrder(detail)}
           onSignAndClose={(supervisorSign) => updateStatus(detail, "cloture", { signature_supervisor: supervisorSign })}
@@ -2176,7 +2206,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
 // =====================================================================
 // TIROIR OT ENRICHI : 7 ÉTAPES, TIMER, CALCUL COÛTS, 5 POURQUOI & DOUBLE SIGNATURE
 // =====================================================================
-function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWorkOrder, onSaveTechSignature, onAssignTech, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onTimerAction, onToggleTask }) {
+function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWorkOrder, onSaveTechSignature, onAssignTech, onApprove, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onTimerAction, onToggleTask }) {
   const t = I18N[lang] || I18N.fr;
   
   // États 5 Pourquoi (RCA)
@@ -2228,12 +2258,20 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
   const safeUsers = toArr(users);
   const safeParts = toArr(parts);
   const tech = safeUsers.find(u => u.id === ot.technicianId);
+  const isAssignedTechnician = user?.role === "technicien" && ot.technicianId === user.id;
+  const isTechnicianOwner = user?.role === "technicien" && (ot.technicianId === user.id || ot.createdBy === user.id);
+  const canEditTechnicianFields = isTechnicianOwner && ot.status !== "cloture";
+  const canApproveDeputy = (user?.role === "deputy" || user?.role === "gestionnaire") && !ot.deputyApprovedBy;
+  const canApproveSupervisor = ((user?.role === "superviseur" && ot.superviseur === user.nom) || user?.role === "gestionnaire") && !ot.supervisorApprovedBy;
 
   // Coût réel : pièces effectivement sorties du stock + taux horaire saisi × heures-homme mesurées.
   const partsTotalCost = (ot.partsUsed || []).reduce((acc, p) => acc + Number(p.totalPrice ?? (p.qty || 0) * (p.unitPrice || 0) ?? 0), 0);
   const laborRate = Number(ot.workOrder?.laborRatePerHour || 0);
   const actualWorkers = Number(ot.workOrder?.actualWorkers || 0);
-  const laborManHours = elapsedSeconds / 3600 * actualWorkers;
+  const visibleElapsedSeconds = timerRunning && !isAssignedTechnician
+    ? Number(ot.timerAccumulatedSeconds ?? ot.durationSeconds ?? 0)
+    : elapsedSeconds;
+  const laborManHours = visibleElapsedSeconds / 3600 * actualWorkers;
   const laborTotalCost = laborManHours * laborRate;
   const grandTotalCost = partsTotalCost + laborTotalCost;
   const money = value => Number(value || 0).toLocaleString(lang === "en" ? "en-US" : "fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2266,7 +2304,7 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
                     </select>
                     <button className="btn primary" disabled={!assignTechId} onClick={()=>onAssignTech(ot,assignTechId)}>Attribuer et transmettre <Icon name="arrow-right" size={13}/></button>
                   </div>
-                ) : ot.status !== "planification" && <button className="btn primary" onClick={onAdvanceDirect}>Étape suivante <Icon name="arrow-right" size={13} /></button>}
+                ) : ot.status !== "planification" && <button className="btn primary" disabled={getNextStage(ot.status)==="execution" && (!ot.deputyApprovedBy || !ot.supervisorApprovedBy)} onClick={onAdvanceDirect} title={getNextStage(ot.status)==="execution" && (!ot.deputyApprovedBy || !ot.supervisorApprovedBy)?(lang === "en"?"Deputy and supervisor approvals required":"Approbations Deputy et superviseur requises"):""}>{lang === "en"?"Next step":"Étape suivante"} <Icon name="arrow-right" size={13} /></button>}
               </>
             )}
           </div>
@@ -2278,6 +2316,17 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
         <TypeBadge type={ot.type} lang={lang} />
         <PriorityBadge priority={ot.priority} lang={lang} />
         <StatusBadge status={ot.status} lang={lang} />
+      </div>
+
+      <div style={{background:"#F8FBFC",border:"1px solid #DCE5EA",borderRadius:9,padding:12,marginBottom:12}}>
+        <b style={{fontSize:12}}>{lang === "en" ? "Pre-execution approvals" : "Approbations préalables à l'exécution"}</b>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginTop:8}}>
+          <span className={`badge ${ot.deputyApprovedBy?"ok":"warn"}`}>{lang === "en"?"Deputy":"Deputy"}: {ot.deputyApprovedBy?(safeUsers.find(u=>u.id===ot.deputyApprovedBy)?.nom|| (lang === "en"?"Approved":"Approuvé")):(lang === "en"?"Pending":"En attente")}</span>
+          <span className={`badge ${ot.supervisorApprovedBy?"ok":"warn"}`}>{lang === "en"?"Supervisor":"Superviseur"}: {ot.supervisorApprovedBy?(safeUsers.find(u=>u.id===ot.supervisorApprovedBy)?.nom|| (lang === "en"?"Approved":"Approuvé")):(lang === "en"?"Pending":"En attente")}</span>
+          {canApproveDeputy && <button className="btn secondary tiny" onClick={()=>onApprove("deputy")}>{lang === "en"?"Approve as Deputy":"Approuver (Deputy)"}</button>}
+          {canApproveSupervisor && <button className="btn secondary tiny" onClick={()=>onApprove("supervisor")}>{lang === "en"?"Approve as Supervisor":"Approuver (superviseur)"}</button>}
+        </div>
+        {(!ot.deputyApprovedBy || !ot.supervisorApprovedBy) && <small style={{display:"block",marginTop:7,color:COLORS.muted}}>{lang === "en"?"Execution and timer remain locked until both distinct approvals are recorded.":"L'exécution et le chronomètre restent bloqués jusqu'à l'enregistrement des deux approbations distinctes."}</small>}
       </div>
 
       {/* WORKFLOW INDUSTRIEL EN 7 ÉTAPES */}
@@ -2302,10 +2351,12 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
         {/* Boîte Chronomètre */}
         <div style={{ background: "#F4F8FA", border: "1px solid #D0E2EC", borderRadius: 10, padding: 12 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaire }}>{t.elapsedTime} :</div>
-          <div style={{ fontFamily: "Barlow", fontSize: 24, fontWeight: 800, color: "#0E3A5C", margin: "4px 0" }}>
-            {String(Math.floor(elapsedSeconds / 3600)).padStart(2,"0")}:{String(Math.floor((elapsedSeconds % 3600) / 60)).padStart(2,"0")}:{String(elapsedSeconds % 60).padStart(2,"0")}
+          <div style={{ fontFamily: "Barlow", fontSize: isAssignedTechnician?24:12, fontWeight: 800, color: isAssignedTechnician?"#0E3A5C":COLORS.muted, margin: "4px 0" }}>
+            {isAssignedTechnician
+              ? `${String(Math.floor(elapsedSeconds / 3600)).padStart(2,"0")}:${String(Math.floor((elapsedSeconds % 3600) / 60)).padStart(2,"0")}:${String(elapsedSeconds % 60).padStart(2,"0")}`
+              : (lang === "en" ? "Private to assigned technician" : "Visible au technicien exécutant uniquement")}
           </div>
-          {(ot.status === "execution" || timerRunning) && (user?.role === "gestionnaire" || user?.role === "manager" || user?.role === "deputy" || user?.role === "assistant" || user?.role === "superviseur" || (user?.role === "technicien" && ot.technicianId === user?.id)) && (
+          {(ot.status === "execution" || timerRunning) && isAssignedTechnician && (
             <button className={`btn tiny ${timerRunning ? "danger" : "primary"}`} disabled={!timerRunning && ot.status !== "execution"}
               onClick={() => onTimerAction?.(timerRunning ? "pause" : "start")}
               style={{ width: "100%", justifyContent: "center" }}>
@@ -2338,7 +2389,7 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
         equipment={equipment}
         lang={lang}
         elapsedSeconds={elapsedSeconds}
-        canEdit={!(["cloture"].includes(ot.status)) && (["gestionnaire", "manager", "deputy", "assistant", "superviseur"].includes(user?.role) || (user?.role === "technicien" && ot.technicianId === user?.id))}
+        canEdit={canEditTechnicianFields}
         onSave={(workOrder, options) => onSaveWorkOrder(ot, workOrder, options)}
       />
 
@@ -2353,7 +2404,7 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
             const label = typeof task === "object" ? task.label : task;
             return (
               <label key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, cursor: "pointer" }}>
-                <input type="checkbox" checked={isChecked} onChange={() => onToggleTask(i)} />
+                <input type="checkbox" checked={isChecked} disabled={!canEditTechnicianFields} onChange={() => onToggleTask(i)} />
                 <span style={{ textDecoration: isChecked ? "line-through" : "none", color: isChecked ? "#93A2AF" : "inherit" }}>
                   {label}
                 </span>
@@ -2369,7 +2420,7 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
           <Icon name="shield-alert" size={14} /> Sécurité Usine & Permis LOTO :
         </div>
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
-          <input type="checkbox" checked={lotoChecked} onChange={(e) => setLotoChecked(e.target.checked)} />
+          <input type="checkbox" checked={lotoChecked} disabled={!canEditTechnicianFields} onChange={(e) => setLotoChecked(e.target.checked)} />
           <span>{t.lotoCheck} (Cadenas consignation posé)</span>
         </label>
       </div>
@@ -2393,12 +2444,12 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
           <Icon name="boxes" size={14} /> {t.consumePart} :
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <select value={selectedPart} onChange={e=>setSelectedPart(e.target.value)} style={{ flex: 1, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }}>
+          <select value={selectedPart} disabled={!canEditTechnicianFields} onChange={e=>setSelectedPart(e.target.value)} style={{ flex: 1, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }}>
             <option value="">-- {t.stock} ({safeParts.length} réf) --</option>
             {safeParts.map(p => <option key={p.id} value={p.id}>{p.ref} - {p.name} (Dispo: {p.qty})</option>)}
           </select>
-          <input type="number" min="1" value={partQty} onChange={e=>setPartQty(e.target.value)} style={{ width: 60, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }} />
-          <button className="btn primary tiny" onClick={()=>{ if (selectedPart) onConsumePart(ot, selectedPart, partQty); }}>{t.deductStock}</button>
+          <input type="number" min="1" value={partQty} disabled={!canEditTechnicianFields} onChange={e=>setPartQty(e.target.value)} style={{ width: 60, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <button className="btn primary tiny" disabled={!canEditTechnicianFields} onClick={()=>{ if (selectedPart) onConsumePart(ot, selectedPart, partQty); }}>{t.deductStock}</button>
         </div>
       </div>
 
@@ -2408,16 +2459,16 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
           <Icon name="help-circle" size={14} /> Analyse Cause Racine (Les 5 Pourquoi) :
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
-          <input value={why1} onChange={e => setWhy1(e.target.value)} placeholder="1. Pourquoi la machine s'est-elle arrêtée ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
-          <input value={why2} onChange={e => setWhy2(e.target.value)} placeholder="2. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
-          <input value={why3} onChange={e => setWhy3(e.target.value)} placeholder="3. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
-          <input value={why4} onChange={e => setWhy4(e.target.value)} placeholder="4. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
-          <input value={why5} onChange={e => setWhy5(e.target.value)} placeholder="5. Pourquoi (Cause Racine Finale) ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1", fontWeight: 700 }} />
+          <input value={why1} disabled={!canEditTechnicianFields} onChange={e => setWhy1(e.target.value)} placeholder="1. Pourquoi la machine s'est-elle arrêtée ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why2} disabled={!canEditTechnicianFields} onChange={e => setWhy2(e.target.value)} placeholder="2. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why3} disabled={!canEditTechnicianFields} onChange={e => setWhy3(e.target.value)} placeholder="3. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why4} disabled={!canEditTechnicianFields} onChange={e => setWhy4(e.target.value)} placeholder="4. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why5} disabled={!canEditTechnicianFields} onChange={e => setWhy5(e.target.value)} placeholder="5. Pourquoi (Cause Racine Finale) ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1", fontWeight: 700 }} />
           
           <div style={{ marginTop: 6, fontWeight: 700 }}>{t.remedy} :</div>
-          <textarea rows={2} value={remedy} onChange={e => setRemedy(e.target.value)} placeholder="Action corrective appliquée..." style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <textarea rows={2} value={remedy} disabled={!canEditTechnicianFields} onChange={e => setRemedy(e.target.value)} placeholder="Action corrective appliquée..." style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
           
-          <button className="btn primary tiny" style={{ alignSelf: "flex-end", marginTop: 4 }} onClick={() => onSaveRca({ why1, why2, why3, why4, why5, cause: why5 || why1, remedy })}>
+          <button className="btn primary tiny" disabled={!canEditTechnicianFields} style={{ alignSelf: "flex-end", marginTop: 4 }} onClick={() => onSaveRca({ why1, why2, why3, why4, why5, cause: why5 || why1, remedy })}>
             <Icon name="save" size={12} /> {t.validateRca}
           </button>
         </div>
@@ -2427,7 +2478,7 @@ function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWork
       <div style={{ borderTop: "1px solid #EEF2F4", paddingTop: 14 }}>
         <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Validation & Double Signature :</div>
         
-        {user?.role === "technicien" && ot.technicianId === user.id && ot.status !== "cloture" && (
+        {user?.role === "technicien" && ot.technicianId === user.id && ["execution","attente_pieces","controle"].includes(ot.status) && (
           <SignatureCanvasPad
             title="1. Signature du Technicien Exécutant"
             lang={lang}
@@ -3286,62 +3337,137 @@ function RecommendationsModule({ ots, lang = "fr", onPlanOtFromReco }) {
 // =====================================================================
 // 10) Module Carte de l'Usine CIMKO
 // =====================================================================
+// PM Monthly sheets module. Inserted into app.jsx by the patch script below.
+function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }) {
+  const en = lang === "en";
+  const [month, setMonth] = useState(new Date().toISOString().slice(0,7));
+  const [sheets, setSheets] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [checklist, setChecklist] = useState([]);
+  const [remarks, setRemarks] = useState("");
+  const [checklistDirty, setChecklistDirty] = useState(false);
+  const [signature, setSignature] = useState("");
+  const [technicianId, setTechnicianId] = useState("");
+  const [supervisorId, setSupervisorId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [equipmentFilter, setEquipmentFilter] = useState("");
+  const [areaFilter, setAreaFilter] = useState("");
+  const isManager = ["gestionnaire","manager","deputy"].includes(user?.role);
+  const safeUsers = toArr(users);
+  const fetchSheets = async () => {
+    try { setSheets(toArr(await Api.get(`/api/pm?month=${encodeURIComponent(month)}`))); }
+    catch(error) { showToast(error.message,"error"); }
+  };
+  useEffect(()=>{fetchSheets();},[month]);
+  useEffect(()=>{
+    setChecklist(selected?.checklist || []);
+    setRemarks(selected?.remarks || "");
+    setChecklistDirty(false);
+    setSignature("");
+    setTechnicianId(selected?.technicianId || "");
+    setSupervisorId(selected?.supervisorId || "");
+  },[selected?.id]);
+  useEffect(()=>{
+    if (!checklistDirty || user?.role!=="technicien" || selected?.technicianId!==user.id || selected?.status!=="en_cours") return undefined;
+    const sheetId=selected.id;
+    const savedChecklist=checklist;
+    const savedRemarks=remarks;
+    const timeout=setTimeout(async()=>{
+      try {
+        const updated=await Api.put(`/api/pm/${sheetId}`,{checklist:savedChecklist,remarks:savedRemarks});
+        setSheets(rows=>rows.map(row=>row.id===sheetId?updated:row));
+        setSelected(row=>row?.id===sheetId?{...row,checklist:updated.checklist,remarks:updated.remarks,updatedAt:updated.updatedAt}:row);
+        setChecklistDirty(false);
+      } catch(error) { showToast(error.message,"error"); }
+    },850);
+    return ()=>clearTimeout(timeout);
+  },[checklist,remarks,checklistDirty,selected?.id,selected?.status]);
+  const filtered = sheets.filter(sheet => (!equipmentFilter || `${sheet.equipmentTag} ${sheet.areaCode}`.toLowerCase().includes(equipmentFilter.toLowerCase())) && (!areaFilter || sheet.areaCode === areaFilter));
+  const updateSheet = updated => { setSheets(rows=>rows.map(row=>row.id===updated.id?updated:row)); setSelected(updated); };
+  const act = async (fn, message) => { setBusy(true); try { const updated=await fn(); if(updated?.id) updateSheet(updated); await fetchSheets(); showToast(message); } catch(error) { showToast(error.message,"error"); } finally { setBusy(false); } };
+  const generate = async () => act(async()=>{const result=await Api.post("/api/pm/generate",{month}); await fetchSheets(); return {};},en?"Monthly sheets generated from equipment PM schedules.":"Fiches mensuelles créées depuis les gammes PM des équipements.");
+  const assign = () => act(()=>Api.post(`/api/pm/${selected.id}/assign`,{technicianId,supervisorId}),en?"PM assigned.":"PM attribuée.");
+  const transition = status => act(()=>Api.post(`/api/pm/${selected.id}/status`,{status,signature:`Typed signature: ${user.nom} · ${new Date().toLocaleString()}`}),en?"PM status updated.":"Statut PM mis à jour.");
+  const saveChecklist = () => act(()=>Api.put(`/api/pm/${selected.id}`,{checklist,remarks}),en?"Checklist saved.":"Checklist enregistrée.");
+  const complete = async () => {
+    setBusy(true);
+    try {
+      const saved=await Api.put(`/api/pm/${selected.id}`,{checklist,remarks});
+      const submitted=await Api.post(`/api/pm/${selected.id}/status`,{status:"soumise",signature:`${signature} · ${new Date().toLocaleString()}`});
+      updateSheet(submitted); await fetchSheets(); showToast(en?"Signed PM report submitted to supervisor.":"Rapport PM signé transmis au superviseur.");
+    } catch(error) { showToast(error.message,"error"); } finally { setBusy(false); }
+  };
+  const approveReport = () => act(()=>Api.post(`/api/pm/${selected.id}/approve`,{signature:`${signature} · ${new Date().toLocaleString()}`}),en?"PM report approved.":"Rapport PM approuvé.");
+  const exportCsv = () => {
+    const headers=en?["Month","Equipment","Parent area","Due date","Status","Inspection point","Reading","Unit","Remark","Technician signature","Supervisor signature","Approved by"]:["Mois","Équipement","Zone mère","Échéance","Statut","Point de contrôle","Relevé","Unité","Remarque","Signature technicien","Signature superviseur","Approuvé par"];
+    const rows=[headers,...filtered.flatMap(sheet=>(sheet.checklist||[]).map(item=>[month,sheet.equipmentTag,sheet.areaCode,sheet.dueDate,pmStatusLabel(sheet.status),item.label,item.value,item.unit,item.remark,sheet.technicianSignature,sheet.supervisorSignature,sheet.approvedBy]))];
+    const csv=rows.map(row=>row.map(value=>`"${String(value??"").replaceAll('"','""')}"`).join(",")).join("\r\n");
+    const link=document.createElement("a");link.href=URL.createObjectURL(new Blob(["\\ufeff",csv],{type:"text/csv;charset=utf-8"}));link.download=`pm-${month}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+  };
+  const areas=[...new Set(sheets.map(sheet=>sheet.areaCode).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const pmStatusLabel = status => ({brouillon:en?"Draft":"Brouillon",approuvee:en?"Schedule approved":"Planning approuvé",attribuee:en?"Assigned":"Attribuée",en_cours:en?"In progress":"En cours",soumise:en?"Submitted":"Soumise",terminee:en?"Approved / closed":"Approuvée / terminée",annulee:en?"Cancelled":"Annulée"}[status] || status);
+  return <div className="module">
+    <div className="module-header"><div className="module-title-block"><div className="title">{en?"Monthly preventive maintenance":"Maintenance préventive mensuelle"}</div><div className="sub">{en?"Equipment-specific checklists, approvals and signed reports":"Checklists propres aux équipements, approbations et rapports signés"}</div></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input type="month" value={month} onChange={event=>setMonth(event.target.value)}/><button className="btn secondary" onClick={exportCsv}>{en?"Export Excel/CSV":"Exporter Excel/CSV"}</button><button className="btn secondary" onClick={()=>window.print()}>{en?"Print / PDF":"Imprimer / PDF"}</button>{isManager&&<button className="btn primary" onClick={generate} disabled={busy}>{en?"Generate month":"Générer le mois"}</button>}</div></div>
+    <div className="toolbar"><div className="search"><Icon name="search" size={14}/><input placeholder={en?"Equipment or area":"Équipement ou zone"} value={equipmentFilter} onChange={event=>setEquipmentFilter(event.target.value)}/></div><select value={areaFilter} onChange={event=>setAreaFilter(event.target.value)}><option value="">{en?"All parent areas":"Toutes les zones mères"}</option>{areas.map(area=><option key={area} value={area}>{area}</option>)}</select><span className="badge info">{filtered.length} {en?"sheets":"fiches"}</span></div>
+    <div className="table-wrap"><table><thead><tr><th>{en?"Equipment":"Équipement"}</th><th>{en?"Area":"Zone"}</th><th>{en?"Due date":"Échéance"}</th><th>{en?"Controls":"Contrôles"}</th><th>{en?"Status":"Statut"}</th><th/></tr></thead><tbody>{filtered.map(sheet=><tr key={sheet.id}><td className="mono">{sheet.equipmentTag}</td><td>{sheet.areaCode}</td><td>{sheet.dueDate}</td><td>{sheet.checklist?.length||0}</td><td><span className={`badge ${["terminee"].includes(sheet.status)?"ok":sheet.status==="soumise"?"warn":"info"}`}>{pmStatusLabel(sheet.status)}</span></td><td><button className="btn secondary tiny" onClick={()=>setSelected(sheet)}>{en?"Open":"Ouvrir"}</button></td></tr>)}</tbody></table>{!filtered.length&&<div style={{padding:20,color:COLORS.muted}}>{en?"No PM sheets for this month. Generate them from the equipment PM schedules.":"Aucune fiche PM pour ce mois. Générez-les depuis les gammes des équipements."}</div>}</div>
+    {selected&&<Drawer eyebrow={`${en?"Monthly PM":"PM mensuelle"} · ${selected.dueDate}`} title={selected.equipmentTag} subtitle={`${en?"Area":"Zone"} ${selected.areaCode}`} onClose={()=>setSelected(null)}>
+      <div style={{display:"grid",gap:9,marginTop:12}}>{(selected.checklist||[]).map((item,index)=><div key={item.id} style={{border:"1px solid #E3E8EC",borderRadius:8,padding:10}}><label style={{display:"flex",gap:8,alignItems:"flex-start"}}><input type="checkbox" checked={!!checklist[index]?.checked} disabled={user?.role!=="technicien"||selected.technicianId!==user.id||selected.status!=="en_cours"} onChange={event=>{setChecklist(rows=>rows.map((row,i)=>i===index?{...row,checked:event.target.checked}:row));setChecklistDirty(true);}}/><span><b>{item.label}</b><small style={{display:"block",color:COLORS.muted}}>{item.checkType} · {item.sourceSheet}{item.sourcePage?` p.${item.sourcePage}`:""}</small></span></label>{item.checkType==="R"&&<div className="field" style={{marginTop:6}}><span>{en?"Reading":"Relevé"} {item.unit&&`(${item.unit})`}<input value={checklist[index]?.value||""} disabled={user?.role!=="technicien"||selected.technicianId!==user.id||selected.status!=="en_cours"} onChange={event=>{setChecklist(rows=>rows.map((row,i)=>i===index?{...row,value:event.target.value}:row));setChecklistDirty(true);}}/></span></div>}</div>)}</div>}
+      {isManager&&selected.status==="brouillon"&&<button className="btn primary" disabled={busy} onClick={()=>transition("approuvee")}>{en?"Approve PM schedule":"Approuver la planification PM"}</button>}
+      {isManager&&selected.status==="approuvee"&&<div style={{display:"grid",gap:8}}><select value={technicianId} onChange={event=>setTechnicianId(event.target.value)}><option value="">{en?"Select technician":"Choisir technicien"}</option>{safeUsers.filter(person=>person.role==="technicien"&&person.actif&&(!selected.dept||person.dept===selected.dept)).map(person=><option key={person.id} value={person.id}>{person.nom}</option>)}</select><select value={supervisorId} onChange={event=>setSupervisorId(event.target.value)}><option value="">{en?"Select supervisor":"Choisir superviseur"}</option>{safeUsers.filter(person=>person.role==="superviseur"&&person.actif&&(!selected.dept||person.dept===selected.dept)).map(person=><option key={person.id} value={person.id}>{person.nom}</option>)}</select><button className="btn primary" disabled={busy||!technicianId||!supervisorId} onClick={assign}>{en?"Assign PM":"Attribuer la PM"}</button></div>}
+      {user?.role==="technicien"&&selected.technicianId===user.id&&selected.status==="attribuee"&&<button className="btn primary" onClick={()=>transition("en_cours")}>{en?"Start PM":"Démarrer la PM"}</button>}
+      {user?.role==="technicien"&&selected.technicianId===user.id&&selected.status==="en_cours"&&<><textarea rows="3" placeholder={en?"Remarks":"Remarques"} value={remarks} onChange={event=>{setRemarks(event.target.value);setChecklistDirty(true);}}/><button className="btn secondary" onClick={saveChecklist}>{en?"Save checklist":"Enregistrer la checklist"}</button><input value={signature} onChange={event=>setSignature(event.target.value)} placeholder={en?"Type your name as electronic signature":"Saisir votre nom comme signature électronique"}/><button className="btn primary" disabled={busy||!signature} onClick={complete}>{en?"Sign and submit":"Signer et transmettre"}</button></>}
+      {selected.status==="soumise"&&((user?.role==="superviseur"&&selected.supervisorId===user.id)||isManager)&&<><input value={signature} onChange={event=>setSignature(event.target.value)} placeholder={en?"Type approver name":"Saisir le nom de l'approbateur"}/><button className="btn primary" disabled={busy||!signature} onClick={approveReport}>{en?"Approve signed report":"Approuver le rapport signé"}</button></>}
+      {selected.status==="terminee"&&selected.supervisorSignature&&<div className="badge ok">{en?"Final report approved":"Rapport final approuvé"} · {selected.supervisorSignature}</div>}
+      {selected.status==="approuvee"&&selected.approvedBy&&<div className="badge info">{en?"Schedule approved; assignment required":"Planning approuvé; attribution requise"}</div>}
+    </Drawer>}
+  </div>;
+}
+
 function MapModule({ equipments, ots, onSelectEquip, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
   const [selected, setSelected] = useState(null);
   const safeEquips = toArr(equipments);
   const safeOts = toArr(ots);
-  // La carte est dérivée du parc réel; les codes d'Area du catalogue (ex. 131)
-  // ne doivent pas être forcés dans une liste statique de zones 100/200/…
-  const ZONES = [...new Set(safeEquips.map(e => String(e.zoneId || "").replace(/^z/i, "").trim()).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-    .map(code => ({
-      code,
-      name: safeEquips.find(e => String(e.zoneId || "").replace(/^z/i, "").trim() === code)?.area || (lang === "en" ? `Area ${code}` : `Zone ${code}`),
-    }));
-
+  const zoneCode = value => String(value || "").replace(/^z/i, "").trim();
+  const parentCode = value => {
+    const code = zoneCode(value);
+    const numeric = Number.parseInt(code, 10);
+    return Number.isFinite(numeric) ? String(Math.floor(numeric / 100) * 100) : code;
+  };
+  const groups = [...new Set(safeEquips.map(e => parentCode(e.zoneId)).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b, undefined, { numeric:true }))
+    .map(code => {
+      const list = safeEquips.filter(e => parentCode(e.zoneId) === code);
+      const subzones = [...new Set(list.map(e => zoneCode(e.zoneId)))].sort((a,b) => a.localeCompare(b, undefined, { numeric:true }));
+      const openTags = new Set(safeOts.filter(o => o.status !== "cloture" && o.status !== "termine").map(o => o.equipmentTag || o.tag));
+      return { code, list, subzones, alert:list.some(e => openTags.has(e.tag)), areaCount:subzones.length };
+    });
   return (
     <div className="module">
-      <div className="module-header">
-        <div className="module-title-block"><div className="title">{t.map}</div><div className="sub">Usine de Songololo · Kongo Central</div></div>
-      </div>
-      {ZONES.length === 0 ? <div className="chart-card" style={{marginTop:16}}>{lang === "en" ? "No equipment has an Area/zone code yet." : "Aucun équipement n'a encore de code Area/zone."}</div> : <div className="map-flow" style={{ marginTop: 20 }}>
-        {ZONES.map((z, i) => {
-          const zoneEquips = safeEquips.filter(e => String(e.zoneId).replace("z","") === z.code);
-          const hasAlert = zoneEquips.some(e => safeOts.some(o => (o.equipmentTag===e.tag||o.tag===e.tag) && (o.type==="urgent" || o.priority==="critique") && o.status!=="cloture"));
-          return (
-            <React.Fragment key={z.code}>
-              <div className={`flow-box ${hasAlert ? "alert" : ""}`} onClick={()=>setSelected({ ...z, list: zoneEquips })}>
-                <div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>{lang === "en" ? "Area" : "Zone"} {z.code}</div>
-                <div style={{ fontWeight: 700, fontSize: 13, margin: "4px 0" }}>{z.name}</div>
-                <div style={{ fontSize: 11, color: COLORS.muted }}>{zoneEquips.length} {lang === "en" ? "assets" : "équipements"}</div>
-              </div>
-              {i < ZONES.length - 1 && <Icon name="chevron-right" size={18} style={{ color: "#93A2AF" }} />}
-            </React.Fragment>
-          );
-        })}
-      </div>}
-
-      {selected && (
-        <Drawer eyebrow={`Zone ${selected.code}`} title={selected.name} onClose={()=>setSelected(null)}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
-            {selected.list.map(e => (
-              <div 
-                key={e.id} 
-                className="clickable"
-                style={{ background: "#F8FBFC", padding: "8px 12px", borderRadius: 6, display: "flex", justifyContent: "space-between", alignItems: "center" }}
-                onClick={() => {
-                  onSelectEquip(e);
-                  setSelected(null);
-                }}
-              >
-                <div><b>{e.name}</b> <div className="mono" style={{ fontSize: 11, color: COLORS.subtle }}>{e.tag}</div></div>
-                <Icon name="chevron-right" size={14} style={{ color: "#93A2AF" }} />
-              </div>
-            ))}
-          </div>
-        </Drawer>
-      )}
+      <div className="module-header"><div className="module-title-block"><div className="title">{t.map}</div><div className="sub">{lang === "en" ? "Plant areas grouped by the hundred-zone code" : "Zones d'usine regroupées par secteur de centaines"}</div></div></div>
+      {groups.length === 0 ? <div className="chart-card" style={{marginTop:16}}>{lang === "en" ? "No equipment has an Area/zone code yet." : "Aucun équipement n'a encore de code de zone."}</div> :
+        <div className="card-list" style={{marginTop:18}}>{groups.map(group => (
+          <button key={group.code} className={`zone-card ${group.alert ? "alert" : ""}`} style={{textAlign:"left",minHeight:126}} onClick={()=>setSelected(group)}>
+            <div className="mono" style={{fontSize:12,color:COLORS.subtle}}>{lang === "en" ? "AREA" : "ZONE"} {group.code}</div>
+            <div style={{fontWeight:800,fontSize:24,color:COLORS.primaire,margin:"5px 0"}}>{group.list.length}</div>
+            <div style={{fontSize:11,color:COLORS.muted}}>{lang === "en" ? "equipment" : "équipements"} · {group.areaCount} {lang === "en" ? "sub-areas" : "sous-zones"}</div>
+            <div style={{fontSize:10,color:COLORS.subtle,marginTop:6}}>{group.subzones.slice(0,8).join(" · ")}{group.subzones.length>8?" …":""}</div>
+            {group.alert && <span className="badge danger" style={{marginTop:7}}>{lang === "en" ? "Open WO" : "OT ouvert"}</span>}
+          </button>
+        ))}</div>}
+      {selected && <Drawer eyebrow={`${lang === "en" ? "Area" : "Zone"} ${selected.code}`} title={`${selected.list.length} ${lang === "en" ? "equipment" : "équipements"}`} onClose={()=>setSelected(null)}>
+        <div style={{display:"flex",flexDirection:"column",gap:12,marginTop:10}}>
+          {selected.subzones.map(subzone => {
+            const list=selected.list.filter(e=>zoneCode(e.zoneId)===subzone);
+            return <section key={subzone} style={{border:"1px solid #E3E8EC",borderRadius:9,padding:9}}>
+              <b style={{display:"block",marginBottom:7}}>{lang === "en" ? "Sub-area" : "Sous-zone"} {subzone} · {list.length}</b>
+              <div style={{display:"grid",gap:5}}>{list.map(e=><button key={e.id} className="btn secondary" style={{justifyContent:"space-between",textAlign:"left"}} onClick={()=>{onSelectEquip(e);setSelected(null);}}>
+                <span><b>{e.name}</b><small className="mono" style={{display:"block",color:COLORS.subtle}}>{e.tag}</small></span><Icon name="chevron-right" size={14}/>
+              </button>)}</div>
+            </section>;
+          })}
+        </div>
+      </Drawer>}
     </div>
   );
 }
@@ -3474,9 +3600,9 @@ async function exportDashboardWorkbook(lang, kpis) {
     catch (error) { console.warn("Chart image skipped", title, error); images.push({ title, png: null }); }
   }
   const monthlyHeaders = lang === "en"
-    ? ["Month", "Power consumption (kWh)", "Power factor (0–1)", "Spare consumption (USD)", "Minor injury", "Serious injury", "Fatality", "Notes"]
-    : ["Mois", "Consommation électrique (kWh)", "Facteur de puissance (0–1)", "Consommation de pièces (USD)", "Blessure mineure", "Blessure grave", "Décès", "Notes"];
-  const monthlyRows = [monthlyHeaders, ...kpis.map(row => [row.month, row.powerConsumption, row.powerFactor, row.spareConsumption, row.minorInjury, row.seriousInjury, row.fatality, row.notes || ""])];
+    ? ["Month", "Power consumption (MW)", "Power factor (no target)", "Spare consumption (USD)", "Clinker production (tonnes)", "Spare consumption (USD / CLICKER)", "Derived spare cost (USD / tonne clinker)", "Plant availability (%)", "Preventive planned", "Preventive completed", "Preventive completion (%)", "Minor injury", "Serious injury", "Fatality", "Notes"]
+    : ["Mois", "Consommation électrique (MW)", "Facteur de puissance (sans cible)", "Consommation de pièces (USD)", "Production clinker (tonnes)", "Consommation pièces (USD / CLICKER)", "Coût pièces calculé (USD / tonne clinker)", "Disponibilité usine (%)", "Préventifs planifiés", "Préventifs réalisés", "Préventif réalisé (%)", "Blessure mineure", "Blessure grave", "Décès", "Notes"];
+  const monthlyRows = [monthlyHeaders, ...kpis.map(row => [row.month, row.powerConsumptionMW, row.powerFactor, row.spareConsumption, row.clinkerProductionTonnes, row.spareConsumptionPerClicker, row.spareCostPerClinker, row.plantAvailability, row.preventivePlanned, row.preventiveCompleted, row.preventivePMRate, row.minorInjury, row.seriousInjury, row.fatality, row.notes || ""])];
   const colName = n => { let s=""; for(n++;n;n=Math.floor((n-1)/26)) s=String.fromCharCode((n-1)%26+65)+s; return s; };
   const cell = (address, value, style=0) => {
     const safe = escapeXml(value);
@@ -3484,7 +3610,7 @@ async function exportDashboardWorkbook(lang, kpis) {
     return `<c r="${address}" t="inlineStr"${style?` s="${style}"`:""}><is><t xml:space="preserve">${safe}</t></is></c>`;
   };
   const dataSheet = monthlyRows.map((row, ri) => `<row r="${ri+1}">${row.map((value, ci)=>cell(`${colName(ci)}${ri+1}`,value,ri===0?1:0)).join("")}</row>`).join("");
-  zip.file("xl/worksheets/sheet2.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols><col min="1" max="1" width="14" customWidth="1"/><col min="2" max="8" width="24" customWidth="1"/></cols><sheetData>${dataSheet}</sheetData><autoFilter ref="A1:H${monthlyRows.length}"/></worksheet>`);
+  zip.file("xl/worksheets/sheet2.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols><col min="1" max="1" width="14" customWidth="1"/><col min="2" max="15" width="24" customWidth="1"/></cols><sheetData>${dataSheet}</sheetData><autoFilter ref="A1:O${monthlyRows.length}"/></worksheet>`);
 
   const dashboardCellRows = new Map();
   const putDashboardCell = (row, xml) => dashboardCellRows.set(row, [...(dashboardCellRows.get(row) || []), xml]);
@@ -3532,11 +3658,12 @@ function DashboardModule({ ots, equipments, parts, user, showToast = () => {}, l
   const [monthlyKpis, setMonthlyKpis] = useState([]);
   const [kpiMonth, setKpiMonth] = useState(new Date().toISOString().slice(0,7));
   const [kpiBusy, setKpiBusy] = useState(false);
-  const [kpiForm, setKpiForm] = useState({ powerConsumption:"", powerFactor:"", spareConsumption:"", minorInjury:"", seriousInjury:"", fatality:"", notes:"" });
+  const emptyKpiForm = { powerConsumptionMW:"", powerFactor:"", spareConsumption:"", spareConsumptionPerClicker:"", clinkerProductionTonnes:"", plantAvailability:"", minorInjury:"", seriousInjury:"", fatality:"", notes:"" };
+  const [kpiForm, setKpiForm] = useState(emptyKpiForm);
   useEffect(() => { Api.get("/api/kpis/monthly").then(rows => setMonthlyKpis(toArr(rows))).catch(error => console.error("Monthly KPIs:", error)); }, []);
   useEffect(() => {
     const existing = monthlyKpis.find(row => row.month === kpiMonth);
-    setKpiForm(existing ? { powerConsumption:existing.powerConsumption, powerFactor:existing.powerFactor, spareConsumption:existing.spareConsumption, minorInjury:existing.minorInjury, seriousInjury:existing.seriousInjury, fatality:existing.fatality, notes:existing.notes||"" } : { powerConsumption:"", powerFactor:"", spareConsumption:"", minorInjury:"", seriousInjury:"", fatality:"", notes:"" });
+    setKpiForm(existing ? { powerConsumptionMW:existing.powerConsumptionMW ?? "", powerFactor:existing.powerFactor ?? "", spareConsumption:existing.spareConsumption ?? "", spareConsumptionPerClicker:existing.spareConsumptionPerClicker ?? "", clinkerProductionTonnes:existing.clinkerProductionTonnes ?? "", plantAvailability:existing.plantAvailability ?? "", minorInjury:existing.minorInjury ?? "", seriousInjury:existing.seriousInjury ?? "", fatality:existing.fatality ?? "", notes:existing.notes||"" } : emptyKpiForm);
   }, [monthlyKpis, kpiMonth]);
   const saveMonthlyKpi = async (event) => {
     event.preventDefault(); setKpiBusy(true);
@@ -3548,6 +3675,17 @@ function DashboardModule({ ots, equipments, parts, user, showToast = () => {}, l
     finally { setKpiBusy(false); }
   };
   const kpiChartData = monthlyKpis.map(row => ({ ...row, monthLabel: new Date(`${row.month}-01T00:00:00`).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { month:"short", year:"2-digit" }) }));
+  const selectedKpi = monthlyKpis.find(row => row.month === kpiMonth) || {};
+  const targetMetrics = [
+    { label: en ? "Power consumption" : "Consommation électrique", value:selectedKpi.powerConsumptionMW, unit:"MW", target:"≤ 15 MW", pass:v=>v<=15, delta:v=>v-15 },
+    { label: en ? "Power factor" : "Facteur de puissance", value:selectedKpi.powerFactor, unit:"", target:en?"No target":"Pas de cible", pass:()=>null },
+    { label: en ? "Spare consumption / CLICKER" : "Consommation pièces / CLICKER", value:selectedKpi.spareConsumptionPerClicker, unit:"USD/CLICKER", target:"≤ 0.15 USD/CLICKER", pass:v=>v<=0.15, delta:v=>v-0.15 },
+    { label: en ? "Plant availability" : "Disponibilité usine", value:selectedKpi.plantAvailability, unit:"%", target:"≥ 95%", pass:v=>v>=95, delta:v=>v-95 },
+    { label: en ? "Preventive maintenance" : "Maintenance préventive", value:selectedKpi.preventivePMRate, unit:"%", target:"≥ 85%", pass:v=>v>=85, delta:v=>v-85 },
+    { label: en ? "Minor injuries" : "Blessures mineures", value:selectedKpi.minorInjury, unit:"", target:"< 2", pass:v=>v<2, delta:v=>v-2 },
+    { label: en ? "Serious injuries" : "Blessures graves", value:selectedKpi.seriousInjury, unit:"", target:"< 1", pass:v=>v<1, delta:v=>v-1 },
+    { label: en ? "Fatalities" : "Décès", value:selectedKpi.fatality, unit:"", target:"= 0", pass:v=>v===0, delta:v=>v },
+  ];
   const exportDashboard = async () => {
     try { await exportDashboardWorkbook(lang, kpiChartData); }
     catch (error) { showToast((lang === "en" ? "Excel export failed: " : "Export Excel impossible : ") + error.message, "error"); }
@@ -3601,9 +3739,15 @@ function DashboardModule({ ots, equipments, parts, user, showToast = () => {}, l
         </div>
         <form onSubmit={saveMonthlyKpi} style={{marginTop:12}}>
           <div className="field-row">
-            <label className="field"><span>{en?"Power consumption (kWh)":"Consommation électrique (kWh)"}<input type="number" min="0" step="0.01" value={kpiForm.powerConsumption} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,powerConsumption:e.target.value})}/></span></label>
-            <label className="field"><span>{en?"Power factor (0–1)":"Facteur de puissance (0–1)"}<input type="number" min="0" max="1" step="0.001" value={kpiForm.powerFactor} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,powerFactor:e.target.value})}/></span></label>
+            <label className="field"><span>{en?"Power consumption (MW) · target ≤15":"Consommation électrique (MW) · cible ≤15"}<input type="number" min="0" step="0.01" value={kpiForm.powerConsumptionMW} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,powerConsumptionMW:e.target.value})}/></span></label>
+            <label className="field"><span>{en?"Power factor (no target)":"Facteur de puissance (sans cible)"}<input type="number" min="0" max="1" step="0.001" value={kpiForm.powerFactor} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,powerFactor:e.target.value})}/></span></label>
             <label className="field"><span>{en?"Spare consumption (USD)":"Consommation pièces (USD)"}<input type="number" min="0" step="0.01" value={kpiForm.spareConsumption} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,spareConsumption:e.target.value})}/></span></label>
+            <label className="field"><span>{en?"Clinker produced (tonnes)":"Production de clinker (tonnes)"}<input type="number" min="0" step="0.01" value={kpiForm.clinkerProductionTonnes} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,clinkerProductionTonnes:e.target.value})}/></span></label>
+          </div>
+          <div className="field-row" style={{marginTop:8}}>
+            <label className="field"><span>{en?"Spare consumption (USD/CLICKER) · target ≤0.15":"Consommation pièces (USD/CLICKER) · cible ≤0,15"}<input type="number" min="0" step="0.0001" value={kpiForm.spareConsumptionPerClicker} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,spareConsumptionPerClicker:e.target.value})}/></span></label>
+            <label className="field"><span>{en?"Plant availability (%) · target ≥95":"Disponibilité usine (%) · cible ≥95"}<input type="number" min="0" max="100" step="0.01" value={kpiForm.plantAvailability} disabled={!canEditKpis} onChange={e=>setKpiForm({...kpiForm,plantAvailability:e.target.value})}/></span></label>
+            <div className="field" style={{justifyContent:"center",fontSize:11,color:COLORS.muted}}>{en?"Clinker production remains a separate production KPI.":"La production clinker reste un indicateur de production distinct."}</div>
           </div>
           <div style={{fontSize:12,fontWeight:700,margin:"14px 0 8px"}}>{en?"Worker and public safety":"Sécurité des travailleurs et du public"}</div>
           <div className="field-row">
@@ -3617,22 +3761,46 @@ function DashboardModule({ ots, equipments, parts, user, showToast = () => {}, l
         </form>
       </section>
 
+      <div className="chart-card" style={{marginTop:14}}>
+        <div className="chart-title">{en?"Target variance and monthly result":"Écart aux cibles et résultat mensuel"} · {kpiMonth}</div>
+        <div className="card-list" style={{marginTop:10}}>{targetMetrics.map(metric=>{
+          const hasValue=metric.value!==null&&metric.value!==undefined&&Number.isFinite(Number(metric.value));
+          const passed=hasValue?metric.pass(Number(metric.value)):null;
+          const delta=hasValue&&metric.delta?Number(metric.delta(Number(metric.value))):null;
+          return <div key={metric.label} className="zone-card" style={{cursor:"default",borderColor:passed===true?"#1E8E5A":passed===false?"#C0392B":COLORS.border}}>
+            <div style={{fontSize:11,color:COLORS.muted}}>{metric.label}</div>
+            <div style={{fontSize:19,fontWeight:800,color:passed===false?COLORS.danger:passed===true?COLORS.ok:COLORS.primaire,margin:"4px 0"}}>{hasValue?`${Number(metric.value).toFixed(metric.unit===""?0:2)} ${metric.unit}`:"—"}</div>
+            <div style={{fontSize:10,color:COLORS.muted}}>{en?"Target":"Cible"}: {metric.target}{delta!==null&&<span style={{marginLeft:6,color:delta>0&&metric.label.includes("consumption")?COLORS.danger:COLORS.subtle}}>{en?"Δ":"Écart"} {delta>0?"+":""}{delta.toFixed(2)}{metric.unit}</span>}</div>
+            {passed!==null&&<span className={`badge ${passed?"ok":"danger"}`} style={{marginTop:7}}>{passed?(en?"On target":"Conforme"):(en?"Out of target":"Hors cible")}</span>}
+          </div>;
+        })}</div>
+        <div style={{fontSize:10,color:COLORS.subtle,marginTop:8}}>{en?"Power factor has no target. Availability is entered from the plant's approved monthly production report; preventive completion is calculated from due preventive plan tasks.":"Le facteur de puissance n'a pas de cible. La disponibilité est saisie depuis le rapport mensuel de production validé; le taux PM est calculé sur les tâches préventives arrivées à échéance."}</div>
+      </div>
+
       <div className="chart-grid-2" style={{marginTop:16}}>
         <div className="chart-card" data-dashboard-chart>
-          <div className="chart-title">{en?"Power consumption (kWh)":"Consommation électrique (kWh)"}</div>
-          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><LineChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis/><Tooltip/><Legend/><Line dataKey="powerConsumption" name={en?"kWh":"kWh"} stroke="#175582" strokeWidth={2.5} dot/></LineChart></ResponsiveContainer>}
+          <div className="chart-title">{en?"Power consumption (MW)":"Consommation électrique (MW)"} · {en?"target ≤15":"cible ≤15"}</div>
+          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><LineChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis/><Tooltip/><Legend/><ReferenceLine y={15} stroke="#C0392B" strokeDasharray="5 5" label={en?"Target 15 MW":"Cible 15 MW"}/><Line dataKey="powerConsumptionMW" name="MW" stroke="#175582" strokeWidth={2.5} dot connectNulls={false}/></LineChart></ResponsiveContainer>}
         </div>
         <div className="chart-card" data-dashboard-chart>
-          <div className="chart-title">{en?"Power factor":"Facteur de puissance"}</div>
+          <div className="chart-title">{en?"Power factor (no target)":"Facteur de puissance (sans cible)"}</div>
           {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><LineChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis domain={[0,1]}/><Tooltip/><Legend/><Line dataKey="powerFactor" name={en?"Power factor":"Facteur de puissance"} stroke="#1E8E5A" strokeWidth={2.5} dot/></LineChart></ResponsiveContainer>}
         </div>
         <div className="chart-card" data-dashboard-chart>
-          <div className="chart-title">{en?"Spare consumption (USD)":"Consommation de pièces (USD)"}</div>
-          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><BarChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis/><Tooltip/><Legend/><Bar dataKey="spareConsumption" name={en?"USD":"USD"} fill="#805AD5" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer>}
+          <div className="chart-title">{en?"Spare consumption per CLICKER":"Consommation pièces par CLICKER"} · ≤ 0.15 USD/CLICKER</div>
+          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><LineChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis/><Tooltip/><Legend/><ReferenceLine y={0.15} stroke="#C0392B" strokeDasharray="5 5" label="0.15 USD/CLICKER"/><Line dataKey="spareConsumptionPerClicker" name="USD/CLICKER" stroke="#805AD5" strokeWidth={2.5} dot/></LineChart></ResponsiveContainer>}
+        </div>
+        <div className="chart-card" data-dashboard-chart>
+          <div className="chart-title">{en?"Plant availability":"Disponibilité usine"} · ≥ 95%</div>
+          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><LineChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis domain={[0,100]}/><Tooltip/><Legend/><ReferenceLine y={95} stroke="#C0392B" strokeDasharray="5 5" label="95%"/><Line dataKey="plantAvailability" name="%" stroke="#1E8E5A" strokeWidth={2.5} dot/></LineChart></ResponsiveContainer>}
+        </div>
+        <div className="chart-card" data-dashboard-chart>
+          <div className="chart-title">{en?"Preventive maintenance completed":"Maintenance préventive réalisée"} · ≥ 85%</div>
+          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><LineChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis domain={[0,100]}/><Tooltip/><Legend/><ReferenceLine y={85} stroke="#C0392B" strokeDasharray="5 5" label="85%"/><Line dataKey="preventivePMRate" name="%" stroke="#175582" strokeWidth={2.5} dot/></LineChart></ResponsiveContainer>}
         </div>
         <div className="chart-card" data-dashboard-chart>
           <div className="chart-title">{en?"Worker and public safety":"Sécurité des travailleurs et du public"}</div>
-          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><BarChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis allowDecimals={false}/><Tooltip/><Legend/><Bar dataKey="minorInjury" name={en?"Minor injury":"Blessure mineure"} fill="#F6AD55"/><Bar dataKey="seriousInjury" name={en?"Serious injury":"Blessure grave"} fill="#E53E3E"/><Bar dataKey="fatality" name={en?"Fatality":"Décès"} fill="#742A2A"/></BarChart></ResponsiveContainer>}
+          {kpiChartData.length===0?<EmptyChart lang={lang}/>:<ResponsiveContainer width="100%" height={230}><ComposedChart data={kpiChartData}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="monthLabel"/><YAxis allowDecimals={false}/><Tooltip/><Legend/><ReferenceLine y={2} stroke="#D68B1E" strokeDasharray="4 4" label={en?"Minor <2":"Mineure <2"}/><ReferenceLine y={1} stroke="#C0392B" strokeDasharray="4 4" label={en?"Serious <1":"Grave <1"}/><Bar dataKey="minorInjury" name={en?"Minor injury":"Blessure mineure"} fill="#F6AD55"/><Bar dataKey="seriousInjury" name={en?"Serious injury":"Blessure grave"} fill="#E53E3E"/><Bar dataKey="fatality" name={en?"Fatality = 0":"Décès = 0"} fill="#742A2A"/></ComposedChart></ResponsiveContainer>}
         </div>
       </div>
 
@@ -4251,6 +4419,7 @@ function App() {
     { id: "dash",   label: t.dash,   icon: "activity" },
     { id: "ot",     label: t.ot,     icon: "clipboard-list" },
     { id: "plan",   label: t.plan,   icon: "calendar" },
+    { id: "pm",     label: t.pm,     icon: "check-square" },
     { id: "equip",  label: t.equip,  icon: "package" },
     { id: "stock",  label: t.stock,  icon: "boxes" },
     { id: "prov",   label: t.prov,   icon: "truck" },
@@ -4292,6 +4461,7 @@ function App() {
       case "admin":   return <AdminModule user={user} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "ot":      return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} parts={parts} setParts={setParts} user={user} lang={lang} prefillForm={prefillOt} showToast={showToast} triggerRefresh={loadData} />;
       case "plan":    return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} users={users} user={user} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "pm":      return <PMModule user={user} users={users} equipments={equipments} lang={lang} showToast={showToast} />;
       case "equip":   return <EquipmentModule equipments={equipments} setEquipments={setEquipments} targetEquip={targetEquip} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "stock":   return <StockModule parts={parts} setParts={setParts} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "prov":    return <ProvidersModule ots={ots} lang={lang} showToast={showToast} triggerRefresh={loadData} />;

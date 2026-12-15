@@ -1,0 +1,186 @@
+// Fiches PM mensuelles et rappels quotidiens par équipement.
+import express from "express";
+import crypto from "node:crypto";
+import { db, shape, audit, notify, nowIso } from "../db.js";
+import { authenticate, requireModule, hasPerm } from "../auth.js";
+import { clean, bad, forbidden, notFound, oneOf, date } from "../validate.js";
+
+const router = express.Router();
+router.use(authenticate, requireModule("ot"));
+const MANAGERS = ["gestionnaire", "manager", "deputy", "assistant"];
+const isManager = user => MANAGERS.includes(user.role);
+const today = () => new Date().toISOString().slice(0, 10);
+const shapeSheet = row => ({
+  ...row,
+  checklist: (() => { try { return JSON.parse(row.checklistJson || "[]"); } catch { return []; } })(),
+  readings: (() => { try { return JSON.parse(row.readingsJson || "{}"); } catch { return {}; } })(),
+});
+function visibleTo(user, row) {
+  if (user.role === "gestionnaire" || user.role === "ingenieur") return true;
+  if (user.role === "technicien") return row.technicianId === user.id;
+  return row.dept === (user.dept || "");
+}
+function requireManager(user) {
+  if (!isManager(user) || (!hasPerm(user, "plan_edit") && user.role !== "gestionnaire")) throw forbidden("Action de planning PM réservée aux responsables autorisés.");
+}
+
+// Idempotent: each sheet produces one notification per assigned person per day.
+export function sendDailyPmReminders() {
+  const current = today();
+  const rows = db.prepare(`SELECT * FROM pm_sheets WHERE dueDate<=? AND status NOT IN ('terminee','annulee') AND COALESCE(reminderDate,'')<>?`).all(current, current);
+  for (const row of rows) {
+    const title = `PM en retard · ${row.equipmentTag}`;
+    const body = `Fiche prévue le ${row.dueDate} — ${row.status === "soumise" ? "validation hiérarchique requise" : "action requise"}.`;
+    if (row.technicianId) notify({ userId: row.technicianId, title, body, level: "danger", link: `/pm/${row.id}` });
+    if (row.supervisorId && row.supervisorId !== row.technicianId) notify({ userId: row.supervisorId, title, body, level: "warning", link: `/pm/${row.id}` });
+    db.prepare("UPDATE pm_sheets SET reminderDate=?,updatedAt=? WHERE id=?").run(current, nowIso(), row.id);
+  }
+  return rows.length;
+}
+
+router.get("/", (req, res) => {
+  sendDailyPmReminders();
+  const { month, equipmentTag, areaCode, status } = req.query;
+  const rows = db.prepare("SELECT * FROM pm_sheets ORDER BY dueDate DESC,equipmentTag").all()
+    .filter(row => visibleTo(req.user, row))
+    .filter(row => !month || row.dueDate.startsWith(String(month)))
+    .filter(row => !equipmentTag || row.equipmentTag === String(equipmentTag))
+    .filter(row => !areaCode || row.areaCode === String(areaCode))
+    .filter(row => !status || row.status === String(status));
+  res.json(rows.map(shapeSheet));
+});
+
+// Generate the month's equipment-specific sheets from the source register's PM schedule.
+router.post("/generate", (req, res, next) => {
+  try {
+    requireManager(req.user);
+    const month = String(req.body?.month || "");
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw bad("Mois attendu au format AAAA-MM.");
+    const assets = db.prepare("SELECT * FROM equipments ORDER BY tag").all().map(shape.equipment);
+    const insert = db.prepare(`INSERT OR IGNORE INTO pm_sheets(id,equipmentTag,areaCode,dept,dueDate,frequency,sourceSheet,sourcePage,checklistJson,readingsJson,remarks,technicianId,supervisorId,status,createdBy,createdAt,updatedAt)
+      VALUES(?,?,?,?,?,?,?,?,?,'{}','',NULL,NULL,'brouillon',?,?,?)`);
+    let created = 0;
+    for (const asset of assets) {
+        if (req.user.role !== "gestionnaire" && asset.subdept && asset.subdept !== req.user.dept) continue;
+        const schedule = (asset.pmSchedule || []).filter(task => String(task.frequency || "M").toUpperCase() === "M");
+        const fallback = (asset.pmChecklist || []).map(item => typeof item === "string" ? { task:item, checkType:"C" } : item);
+        const source = schedule.length ? schedule : fallback;
+        if (!source.length) continue;
+        const day = Number(asset.pmDay || 1);
+        const dueDate = `${month}-${String(Math.min(28,Math.max(1,day))).padStart(2,"0")}`;
+        const checklist = source.map((item,index) => ({
+          id:`${asset.tag}-${index+1}`,
+          label:String(item.task || item.label || `Inspection ${index+1}`).slice(0,500),
+          checkType:String(item.checkType || "C"),
+          checked:false,
+          value:"",
+          unit:String(item.unit || ""),
+          sourceSheet:String(item.sourceSheet || "").slice(0,160),
+          sourcePage:Number(item.sourcePage || 0) || null,
+        }));
+        const exactZone = String(asset.zoneId || "").replace(/^z/i,"");
+        const numericZone = Number.parseInt(exactZone,10);
+        const parentZone = Number.isFinite(numericZone) ? String(Math.floor(numericZone/100)*100) : exactZone;
+        const result = insert.run(`pm_${crypto.randomBytes(9).toString("hex")}`,asset.tag,parentZone,asset.subdept || "",dueDate,"M",source[0]?.sourceSheet || "",source[0]?.sourcePage || null,JSON.stringify(checklist),req.user.id,nowIso(),nowIso());
+        created += result.changes;
+    }
+    audit({ actor:req.user, action:"pm_month_generated", entity:"pm_sheets", entityId:month, detail:`${created} fiches`, req });
+    const visibleSheets = db.prepare("SELECT * FROM pm_sheets WHERE dueDate LIKE ? ORDER BY equipmentTag").all(`${month}-%`).filter(row=>visibleTo(req.user,row)).map(shapeSheet);
+    res.status(201).json({ month, created, sheets:visibleSheets });
+  } catch (error) { next(error); }
+});
+
+router.post("/:id/assign", (req, res, next) => {
+  try {
+    requireManager(req.user);
+    const row = db.prepare("SELECT * FROM pm_sheets WHERE id=?").get(req.params.id);
+    if (!row) throw notFound("Fiche PM introuvable.");
+    if (!visibleTo(req.user,row)) throw forbidden("Fiche hors de votre périmètre.");
+    if (row.status !== "approuvee") throw bad("La planification doit être approuvée avant l'assignation.");
+    const techId = clean(req.body?.technicianId);
+    const supervisorId = clean(req.body?.supervisorId);
+    const technician = db.prepare("SELECT * FROM users WHERE id=? AND actif=1 AND role='technicien'").get(techId);
+    const supervisor = db.prepare("SELECT * FROM users WHERE id=? AND actif=1 AND role='superviseur'").get(supervisorId);
+    if (!technician || (row.dept && technician.dept !== row.dept)) throw bad("Technicien actif du département requis.");
+    if (!supervisor || (row.dept && supervisor.dept !== row.dept)) throw bad("Superviseur actif du département requis.");
+    db.prepare("UPDATE pm_sheets SET technicianId=?,supervisorId=?,status='attribuee',updatedAt=? WHERE id=?").run(techId,supervisorId,nowIso(),row.id);
+    notify({ userId:techId,title:`PM attribuée · ${row.equipmentTag}`,body:`Échéance ${row.dueDate}`,level:"info",link:`/pm/${row.id}` });
+    audit({ actor:req.user, action:"pm_assigned", entity:"pm_sheet", entityId:row.id, req });
+    res.json(shapeSheet(db.prepare("SELECT * FROM pm_sheets WHERE id=?").get(row.id)));
+  } catch (error) { next(error); }
+});
+
+router.post("/:id/status", (req, res, next) => {
+  try {
+    const row = db.prepare("SELECT * FROM pm_sheets WHERE id=?").get(req.params.id);
+    if (!row) throw notFound("Fiche PM introuvable.");
+    if (!visibleTo(req.user,row)) throw forbidden("Fiche hors de votre périmètre.");
+    const target = oneOf(req.body?.status,["approuvee","en_cours","soumise","annulee"],"statut");
+    const stamp = nowIso();
+    if (target === "approuvee") {
+      requireManager(req.user);
+      if (row.status !== "brouillon") throw bad("Seule une fiche brouillon peut être approuvée.");
+      db.prepare("UPDATE pm_sheets SET status='approuvee',approvedBy=?,approvedAt=?,updatedAt=? WHERE id=?").run(req.user.id,stamp,stamp,row.id);
+    } else if (target === "en_cours") {
+      if (req.user.role !== "technicien" || row.technicianId !== req.user.id || row.status !== "attribuee") throw forbidden("Seul le technicien assigné peut démarrer une PM approuvée et attribuée.");
+      db.prepare("UPDATE pm_sheets SET status='en_cours',updatedAt=? WHERE id=?").run(stamp,row.id);
+    } else if (target === "soumise") {
+      if (req.user.role !== "technicien" || row.technicianId !== req.user.id || row.status !== "en_cours") throw forbidden("Seul le technicien assigné peut soumettre sa fiche en cours.");
+      const checklist = JSON.parse(row.checklistJson || "[]");
+      if (checklist.some(item => !item.checked || (item.value === "" && item.checkType === "R"))) throw bad("Cochez tous les contrôles et saisissez les relevés requis avant signature.");
+      const signature = clean(req.body?.signature);
+      if (!signature || signature.length > 100_000) throw bad("Signature du technicien obligatoire.");
+      db.prepare("UPDATE pm_sheets SET status='soumise',technicianSignature=?,submittedAt=?,updatedAt=? WHERE id=?").run(signature,stamp,stamp,row.id);
+      const reportTitle = `PM à valider · ${row.equipmentTag}`;
+      const reportBody = `Fiche soumise par le technicien · ${row.dueDate}`;
+      if (row.supervisorId) notify({userId:row.supervisorId,title:reportTitle,body:reportBody,level:"info",link:`/pm/${row.id}`});
+      const leaders = db.prepare("SELECT id FROM users WHERE actif=1 AND (role='gestionnaire' OR (dept=? AND role IN ('manager','deputy'))) ").all(row.dept || "");
+      for (const leader of leaders) notify({userId:leader.id,title:reportTitle,body:reportBody,level:"info",link:`/pm/${row.id}`});
+    } else {
+      requireManager(req.user);
+      if (row.status === "approuvee") throw bad("Une fiche déjà approuvée ne peut pas être annulée.");
+      db.prepare("UPDATE pm_sheets SET status='annulee',updatedAt=? WHERE id=?").run(stamp,row.id);
+    }
+    audit({ actor:req.user, action:`pm_${target}`, entity:"pm_sheet", entityId:row.id, req });
+    res.json(shapeSheet(db.prepare("SELECT * FROM pm_sheets WHERE id=?").get(row.id)));
+  } catch (error) { next(error); }
+});
+
+router.put("/:id", (req, res, next) => {
+  try {
+    const row = db.prepare("SELECT * FROM pm_sheets WHERE id=?").get(req.params.id);
+    if (!row) throw notFound("Fiche PM introuvable.");
+    if (req.user.role !== "technicien" || row.technicianId !== req.user.id || row.status !== "en_cours") throw forbidden("Seul le technicien assigné peut renseigner une PM en cours d'exécution.");
+    const supplied = Array.isArray(req.body?.checklist) ? req.body.checklist : null;
+    if (!supplied) throw bad("La checklist complète est requise.");
+    const original = JSON.parse(row.checklistJson || "[]");
+    const byId = new Map(supplied.map(item => [String(item.id),item]));
+    const checklist = original.map(item => {
+      const value = byId.get(String(item.id));
+      return value ? { ...item, checked:!!value.checked, value:String(value.value ?? "").slice(0,120), remark:String(value.remark ?? "").slice(0,300) } : item;
+    });
+    db.prepare("UPDATE pm_sheets SET checklistJson=?,remarks=?,updatedAt=? WHERE id=?").run(JSON.stringify(checklist),clean(req.body?.remarks).slice(0,1000),nowIso(),row.id);
+    audit({ actor:req.user, action:"pm_sheet_updated", entity:"pm_sheet", entityId:row.id, req });
+    res.json(shapeSheet(db.prepare("SELECT * FROM pm_sheets WHERE id=?").get(row.id)));
+  } catch (error) { next(error); }
+});
+
+// Hierarchical approver signs the submitted maintenance report.
+router.post("/:id/approve", (req, res, next) => {
+  try {
+    const row = db.prepare("SELECT * FROM pm_sheets WHERE id=?").get(req.params.id);
+    if (!row) throw notFound("Fiche PM introuvable.");
+    if (!visibleTo(req.user,row)) throw forbidden("Fiche hors de votre périmètre.");
+    const isSupervisor = req.user.role === "superviseur" && row.supervisorId === req.user.id;
+    if (!isSupervisor && !["gestionnaire","manager","deputy"].includes(req.user.role)) throw forbidden("Approbation réservée au superviseur assigné ou à la hiérarchie.");
+    if (row.status !== "soumise") throw bad("La fiche doit être soumise par le technicien avant validation.");
+    const signature = clean(req.body?.signature);
+    if (!signature || signature.length > 100_000) throw bad("Signature de validation obligatoire.");
+    db.prepare("UPDATE pm_sheets SET status='terminee',supervisorSignature=?,updatedAt=? WHERE id=?").run(signature,nowIso(),row.id);
+    notify({ userId:row.technicianId,title:`PM approuvée · ${row.equipmentTag}`,body:`Rapport validé par ${req.user.nom}`,level:"success",link:`/pm/${row.id}` });
+    audit({ actor:req.user, action:"pm_report_approved", entity:"pm_sheet", entityId:row.id, req });
+    res.json(shapeSheet(db.prepare("SELECT * FROM pm_sheets WHERE id=?").get(row.id)));
+  } catch (error) { next(error); }
+});
+
+export default router;

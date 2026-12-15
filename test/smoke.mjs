@@ -104,6 +104,10 @@ let createdPart;
 let technician;
 let technicianId;
 let technicianUserId;
+let deputyToken;
+let supervisorToken;
+let supervisorUserId;
+let supervisorName = "Superviseur test";
 await check("création d'un compte, d'un équipement et d'un prestataire", async () => {
   const user = await call("/api/users", {
     method: "POST", token: T,
@@ -120,9 +124,22 @@ await check("création d'un compte, d'un équipement et d'un prestataire", async
   technicianId = technicianLogin.body.user.id;
   technicianUserId = technicianLogin.body.user.id;
 
+  const deputy = await call("/api/users", { method:"POST", token:T, body:{ nom:"Deputy Test", matricule:`D-${Date.now()}`, email:`deputy-${Date.now()}@cimko.cd`, role:"deputy", dept:"electrique" } });
+  assert.equal(deputy.status, 201, deputy.raw);
+  const deputyLogin = await call("/api/auth/login", { method:"POST", body:{identifier:deputy.body.email,password:deputy.body.temporaryPassword} });
+  assert.equal(deputyLogin.status, 200, deputyLogin.raw);
+  deputyToken = deputyLogin.body.accessToken;
+
+  const supervisor = await call("/api/users", { method:"POST", token:T, body:{ nom:supervisorName, matricule:`S-${Date.now()}`, email:`supervisor-${Date.now()}@cimko.cd`, role:"superviseur", dept:"electrique" } });
+  assert.equal(supervisor.status, 201, supervisor.raw);
+  const supervisorLogin = await call("/api/auth/login", { method:"POST", body:{identifier:supervisor.body.email,password:supervisor.body.temporaryPassword} });
+  assert.equal(supervisorLogin.status, 200, supervisorLogin.raw);
+  supervisorToken = supervisorLogin.body.accessToken;
+  supervisorUserId = supervisorLogin.body.user.id;
+
   const equipment = await call("/api/equipments", {
     method: "POST", token: T,
-    body: { tag: `TEST.${Date.now()}`, name: "Équipement de test", subdept: "electrique", zoneId: "100", criticality: "moyen", status: "en_service" },
+    body: { tag: `TEST.${Date.now()}`, name: "Équipement de test", subdept: "electrique", zoneId: "111", criticality: "moyen", status: "en_service", pmSchedule:[{frequency:"M",checkType:"R",task:"Mesurer la température du palier",unit:"°C",sourceSheet:"TEST-PM.pdf",sourcePage:1}] },
   });
   assert.equal(equipment.status, 201, equipment.raw);
   createdEquipment = equipment.body;
@@ -141,10 +158,38 @@ await check("création d'un compte, d'un équipement et d'un prestataire", async
   createdPart = part.body;
 });
 
+await check("les fiches PM mensuelles suivent approbation, attribution, exécution et signature hiérarchique", async () => {
+  const month = new Date().toISOString().slice(0, 7);
+  const generated = await call("/api/pm/generate", { method:"POST", token:T, body:{month} });
+  assert.equal(generated.status, 201, generated.raw);
+  const sheet = generated.body.sheets.find(item => item.equipmentTag === createdEquipment.tag);
+  assert.ok(sheet, "fiche PM personnalisée absente");
+  assert.equal(sheet.checklist[0].sourceSheet, "TEST-PM.pdf");
+  assert.equal(sheet.areaCode, "100", "la PM doit être regroupée sous la zone mère");
+  assert.equal(sheet.status, "brouillon");
+  const premature = await call(`/api/pm/${sheet.id}/assign`, { method:"POST", token:T, body:{technicianId,supervisorId:supervisorUserId} });
+  assert.equal(premature.status, 400);
+  const approvedPlan = await call(`/api/pm/${sheet.id}/status`, { method:"POST", token:T, body:{status:"approuvee"} });
+  assert.equal(approvedPlan.status, 200, approvedPlan.raw);
+  const assignedPm = await call(`/api/pm/${sheet.id}/assign`, { method:"POST", token:T, body:{technicianId,supervisorId:supervisorUserId} });
+  assert.equal(assignedPm.status, 200, assignedPm.raw);
+  const started = await call(`/api/pm/${sheet.id}/status`, { method:"POST", token:technician, body:{status:"en_cours"} });
+  assert.equal(started.status, 200, started.raw);
+  const checklist = started.body.checklist.map(item=>({...item,checked:true,value:"68.4"}));
+  const saved = await call(`/api/pm/${sheet.id}`, { method:"PUT", token:technician, body:{checklist,remarks:"Mesure conforme"} });
+  assert.equal(saved.status, 200, saved.raw);
+  const submitted = await call(`/api/pm/${sheet.id}/status`, { method:"POST", token:technician, body:{status:"soumise",signature:"signature-technicien"} });
+  assert.equal(submitted.status, 200, submitted.raw);
+  const final = await call(`/api/pm/${sheet.id}/approve`, { method:"POST", token:supervisorToken, body:{signature:"signature-superviseur"} });
+  assert.equal(final.status, 200, final.raw);
+  assert.equal(final.body.status, "terminee");
+  assert.equal(final.body.supervisorSignature, "signature-superviseur");
+});
+
 await check("le rapport OT est partagé avec le registre et clôture le planning", async () => {
   const created = await call("/api/ots", {
     method: "POST", token: T,
-    body: { equipmentTag: createdEquipment.tag, type: "correctif", description: "Test synchronisation rapport" },
+    body: { equipmentTag: createdEquipment.tag, type: "correctif", description: "Test synchronisation rapport", superviseur: supervisorName },
   });
   assert.equal(created.status, 201, created.raw);
   const ot = created.body;
@@ -168,6 +213,15 @@ await check("le rapport OT est partagé avec le registre et clôture le planning
   assert.equal(assignedOt.body.status, "assignation");
   assert.equal(assignedOt.body.technicianId, technicianUserId);
   assert.ok(approved.body.approvedBy && assigned.body.assignedBy);
+  const blockedExecution = await call(`/api/ots/${ot.id}`, { method:"PUT", token:technician, body:{status:"execution"} });
+  assert.equal(blockedExecution.status, 400, blockedExecution.raw);
+
+  const deputyApproval = await call(`/api/ots/${ot.id}/approval`, { method:"POST", token:deputyToken, body:{stage:"deputy"} });
+  assert.equal(deputyApproval.status, 200, deputyApproval.raw);
+  const sameUserApproval = await call(`/api/ots/${ot.id}/approval`, { method:"POST", token:deputyToken, body:{stage:"supervisor"} });
+  assert.equal(sameUserApproval.status, 403, sameUserApproval.raw);
+  const supervisorApproval = await call(`/api/ots/${ot.id}/approval`, { method:"POST", token:supervisorToken, body:{stage:"supervisor"} });
+  assert.equal(supervisorApproval.status, 200, supervisorApproval.raw);
 
   const technicianSign = await call(`/api/ots/${ot.id}`, {
     method: "PUT", token: technician,
@@ -179,6 +233,8 @@ await check("le rapport OT est partagé avec le registre et clôture le planning
   const timerStarted = await call(`/api/ots/${ot.id}/timer`, { method: "POST", token: technician, body: { action: "start" } });
   assert.equal(timerStarted.status, 200, timerStarted.raw);
   assert.ok(timerStarted.body.timerStartedAt);
+  const managerViewDuringClock = await call(`/api/ots/${ot.id}`, { token:T });
+  assert.equal(managerViewDuringClock.body.durationSeconds, 0, "le temps actif ne doit pas être révélé à la hiérarchie avant synchronisation");
   await new Promise(resolve => setTimeout(resolve, 1200));
   const timerPaused = await call(`/api/ots/${ot.id}/timer`, { method: "POST", token: technician, body: { action: "pause" } });
   assert.equal(timerPaused.status, 200, timerPaused.raw);
@@ -231,12 +287,19 @@ await check("KPI mensuels persistés et protégés par rôle", async () => {
   const month = new Date().toISOString().slice(0, 7);
   const saved = await call(`/api/kpis/monthly/${month}`, {
     method: "PUT", token: T,
-    body: { powerConsumption: 18420.5, powerFactor: 0.94, spareConsumption: 3250, minorInjury: 1, seriousInjury: 0, fatality: 0, notes: "test" },
+    body: { powerConsumptionMW: 14.8, powerFactor: 0.94, spareConsumption: 3250, spareConsumptionPerClicker: 0.14, clinkerProductionTonnes: 25000, plantAvailability: 96.2, minorInjury: 1, seriousInjury: 0, fatality: 0, notes: "test" },
   });
   assert.equal(saved.status, 200, saved.raw);
   assert.equal(saved.body.powerFactor, 0.94);
+  assert.equal(saved.body.powerConsumptionMW, 14.8);
+  assert.equal(saved.body.spareCostPerClinker, 0.13);
+  assert.equal(saved.body.spareConsumptionPerClicker, 0.14);
+  assert.equal(saved.body.plantAvailability, 96.2);
+  assert.equal(saved.body.preventiveCompleted, 1);
+  assert.ok(saved.body.preventivePlanned >= 1);
+  assert.ok(saved.body.preventivePMRate > 0 && saved.body.preventivePMRate < 1, "le taux doit rapporter la PM signée à toutes les fiches planifiées du mois");
   const list = await call("/api/kpis/monthly", { token: T });
-  assert.ok(list.body.some(item => item.month === month && item.minorInjury === 1));
+  assert.ok(list.body.some(item => item.month === month && item.minorInjury === 1 && item.plantAvailability === 96.2));
   const forbiddenWrite = await call(`/api/kpis/monthly/${month}`, { method: "PUT", token: technician, body: { powerConsumption: 1 } });
   assert.equal(forbiddenWrite.status, 403);
 });

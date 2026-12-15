@@ -14,7 +14,7 @@ import { db, seedIfEmpty } from "./db.js";
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/users.routes.js";
 import equipmentRoutes from "./routes/equipments.routes.js";
-import otRoutes from "./routes/ots.routes.js";
+import otRoutes, { sendDailyOverdueReminders } from "./routes/ots.routes.js";
 import partRoutes from "./routes/parts.routes.js";
 import providerRoutes from "./routes/providers.routes.js";
 import planRoutes from "./routes/plan.routes.js";
@@ -23,6 +23,7 @@ import notificationRoutes from "./routes/notifications.routes.js";
 import directoryRoutes from "./routes/directory.routes.js";
 import metaRoutes from "./routes/meta.routes.js";
 import kpiRoutes from "./routes/kpis.routes.js";
+import pmRoutes, { sendDailyPmReminders } from "./routes/pm.routes.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -115,6 +116,7 @@ app.use("/api/stats", statsRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/directory", directoryRoutes);
 app.use("/api/kpis", kpiRoutes);
+app.use("/api/pm", pmRoutes);
 
 /* ------------------------- Frontend + fallback SPA -------------------- */
 const indexFile = path.join(config.frontendDir, "index.html");
@@ -157,7 +159,14 @@ if (config.seedDemo && fs.existsSync(path.join(config.dataDir, "gmao.db"))) {
 
 const server = app.listen(config.port, config.host, () => {
   console.log(`GMAO CIMKO opérationnelle sur http://localhost:${config.port}`);
+  sendDailyPmReminders();
+  sendDailyOverdueReminders();
 });
+const reminderInterval = setInterval(() => {
+  sendDailyPmReminders();
+  sendDailyOverdueReminders();
+}, 60 * 60 * 1000);
+reminderInterval.unref?.();
 
 function shutdown(signal) {
   server.close(() => {
