@@ -231,12 +231,6 @@ ensureColumns("equipments", {
   installDate: "TEXT",
   location: "TEXT DEFAULT ''",
   notes: "TEXT DEFAULT ''",
-  area: "TEXT DEFAULT ''",
-  discipline: "TEXT DEFAULT ''",
-  sourceTag: "TEXT DEFAULT ''",
-  sourceSheets: "TEXT DEFAULT '[]'",
-  pmChecklist: "TEXT DEFAULT '[]'",
-  pmSchedule: "TEXT DEFAULT '[]'",
   created_at: "TEXT",
   updated_at: "TEXT",
 });
@@ -252,27 +246,12 @@ ensureColumns("ots", {
   // Workflow industriel en 7 étapes : signature superviseur, chronomètre,
   // réouverture, rapport « 5 Pourquoi » complet, consignation LOTO.
   signature_supervisor: "TEXT",
-  signatureTechBy: "TEXT",
-  signatureTechAt: "TEXT",
-  signatureSupervisorBy: "TEXT",
-  signatureSupervisorAt: "TEXT",
-  workOrderJson: "TEXT",
   durationMinutes: "INTEGER NOT NULL DEFAULT 0",
   reopenedAt: "TEXT",
   rcaJson: "TEXT",
   reportImages: "TEXT",
   loto: "INTEGER NOT NULL DEFAULT 0",
 });
-ensureColumns("plan_tasks", {
-  dept: "TEXT DEFAULT ''",
-  approvedBy: "TEXT",
-  approvedAt: "TEXT",
-  assignedBy: "TEXT",
-  assignedAt: "TEXT",
-  completedBy: "TEXT",
-  completedAt: "TEXT",
-});
-db.exec(`UPDATE plan_tasks SET dept=(SELECT dept FROM ots WHERE ots.id=plan_tasks.otId) WHERE COALESCE(dept, '')='' AND otId IS NOT NULL`);
 ensureColumns("parts", {
   location: "TEXT DEFAULT ''",
   created_at: "TEXT",
@@ -365,12 +344,6 @@ export const shape = {
       installDate: row.installDate || null,
       location: row.location || "",
       notes: row.notes || "",
-      area: row.area || `Area ${row.zoneId || "—"}`,
-      discipline: row.discipline || row.subdept || "",
-      sourceTag: row.sourceTag || row.tag,
-      sourceSheets: jsonArray(row.sourceSheets),
-      pmChecklist: jsonArray(row.pmChecklist),
-      pmSchedule: jsonArray(row.pmSchedule),
       createdAt: row.created_at || null,
     };
   },
@@ -385,8 +358,7 @@ export const shape = {
       number: row.number,
       equipmentTag: row.equipmentTag,
       equipmentName: row.equipmentName,
-      createdBy: row.createdBy || null,
-      dept: row.dept || "",
+      dept: row.dept,
       zoneCode: row.zoneCode,
       type: row.type,
       status: LEGACY_OT_STATUS[row.status] || row.status,
@@ -406,14 +378,9 @@ export const shape = {
       loto: !!row.loto,
       signature_tech: row.signature_tech || null,
       signature_supervisor: row.signature_supervisor || null,
-      signatureTechBy: row.signatureTechBy || null,
-      signatureTechAt: row.signatureTechAt || null,
-      signatureSupervisorBy: row.signatureSupervisorBy || null,
-      signatureSupervisorAt: row.signatureSupervisorAt || null,
       closedAt: row.closedAt || null,
       closedBy: row.closedBy || null,
       reopenedAt: row.reopenedAt || null,
-      workOrder: jsonObject(row.workOrderJson) || {},
     };
   },
   part(row) {
@@ -457,14 +424,7 @@ export const shape = {
       otId: row.otId || null,
       date: row.date,
       zoneCode: row.zoneCode,
-      dept: row.dept || "",
       type: row.type,
-      approvedBy: row.approvedBy || null,
-      approvedAt: row.approvedAt || null,
-      assignedBy: row.assignedBy || null,
-      assignedAt: row.assignedAt || null,
-      completedBy: row.completedBy || null,
-      completedAt: row.completedAt || null,
       technicianId: row.technicianId || null,
       title: row.title,
       status: row.status,
@@ -533,40 +493,6 @@ export function notifyRole(roles, payload) {
 /* ------------------------------------------------------------------ */
 /* Seed initial                                                        */
 /* ------------------------------------------------------------------ */
-function importMasterEquipmentCatalog() {
-  const ts = nowIso();
-  const insert = db.prepare(`
-    INSERT INTO equipments(
-      id,tag,name,subdept,zoneId,criticality,status,manufacturer,serial,installDate,
-      location,notes,area,discipline,sourceTag,sourceSheets,pmChecklist,pmSchedule,created_at,updated_at
-    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(tag) DO UPDATE SET
-      sourceTag=CASE WHEN COALESCE(equipments.sourceTag,'')='' THEN excluded.sourceTag ELSE equipments.sourceTag END,
-      area=CASE WHEN COALESCE(equipments.area,'')='' OR equipments.area='Area '||equipments.zoneId THEN excluded.area ELSE equipments.area END,
-      discipline=CASE WHEN COALESCE(equipments.discipline,'')='' THEN excluded.discipline ELSE equipments.discipline END,
-      sourceSheets=CASE WHEN COALESCE(equipments.sourceSheets,'[]')='[]' THEN excluded.sourceSheets ELSE equipments.sourceSheets END,
-      pmChecklist=CASE WHEN COALESCE(equipments.pmChecklist,'[]')='[]' THEN excluded.pmChecklist ELSE equipments.pmChecklist END,
-      pmSchedule=CASE WHEN COALESCE(equipments.pmSchedule,'[]')='[]' THEN excluded.pmSchedule ELSE equipments.pmSchedule END
-  `);
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    for (const e of SEED_EQUIPMENTS) {
-      const id = `master_${crypto.createHash("sha1").update(e.tag).digest("hex").slice(0, 16)}`;
-      insert.run(
-        id, e.tag, e.name, e.subdept || "electrique", String(e.zoneId || "000"), e.criticality || "moyen",
-        e.status || "en_service", e.manufacturer || "", e.serial || "", e.installDate || null,
-        e.location || "", e.notes || "", e.area || `Area ${e.zoneId || "000"}`, e.discipline || e.subdept || "",
-        e.sourceTag || e.tag, JSON.stringify(e.sourceSheets || []), JSON.stringify(e.pmChecklist || []),
-        JSON.stringify(e.pmSchedule || []), ts, ts
-      );
-    }
-    db.exec("COMMIT");
-  } catch (error) {
-    try { db.exec("ROLLBACK"); } catch (_) {}
-    throw error;
-  }
-}
-
 function seedIfEmpty() {
   const count = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
   const force = process.argv.includes("--force");
@@ -576,7 +502,6 @@ function seedIfEmpty() {
     for (const t of ["part_movements", "plan_tasks", "notifications", "audit_log", "refresh_tokens", "ots", "parts", "providers", "equipments", "users"]) {
       db.prepare(`DELETE FROM ${t}`).run();
     }
-    importMasterEquipmentCatalog();
   }
 
   const insUser = db.prepare(
@@ -594,7 +519,7 @@ function seedIfEmpty() {
   }
 
   const insEq = db.prepare(
-    `INSERT OR IGNORE INTO equipments(id,tag,name,subdept,zoneId,criticality,status,created_at,updated_at)
+    `INSERT INTO equipments(id,tag,name,subdept,zoneId,criticality,status,created_at,updated_at)
      VALUES(?,?,?,?,?,?, 'en_service', ?, ?)`
   );
   for (const e of SEED_EQUIPMENTS) insEq.run(e.id, e.tag, e.name, e.subdept, e.zoneId, e.criticality, ts, ts);
@@ -644,7 +569,6 @@ function seedIfEmpty() {
   return true;
 }
 
-importMasterEquipmentCatalog();
 if (config.seedDemo) seedIfEmpty();
 normalizeLegacyOtStatuses();
 

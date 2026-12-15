@@ -12,15 +12,9 @@ router.use(authenticate); // lecture ouverte à tout utilisateur authentifié ; 
 
 const CRIT = ["critique", "moyen", "faible"];
 const STATUS = ["en_service", "arret", "maintenance", "hors_service"];
-function assertEquipmentScope(user, row) {
-  if (["gestionnaire", "ingenieur"].includes(user.role)) return;
-  if (user.dept && row.subdept !== user.dept) throw forbidden("Équipement hors de votre département.");
-}
 
 router.get("/", (req, res) => {
-  const rows = ["gestionnaire", "ingenieur"].includes(req.user.role)
-    ? db.prepare("SELECT * FROM equipments ORDER BY zoneId, tag").all()
-    : db.prepare("SELECT * FROM equipments WHERE subdept=? ORDER BY zoneId, tag").all(req.user.dept || "");
+  const rows = db.prepare("SELECT * FROM equipments ORDER BY zoneId, tag").all();
   res.json(rows.map(shape.equipment));
 });
 
@@ -28,7 +22,6 @@ router.get("/:id", (req, res, next) => {
   try {
     const row = db.prepare("SELECT * FROM equipments WHERE id=? OR tag=?").get(req.params.id, req.params.id);
     if (!row) throw notFound("Équipement introuvable.");
-    assertEquipmentScope(req.user, row);
     const ots = db.prepare("SELECT * FROM ots WHERE equipmentTag=? ORDER BY createdOn DESC").all(row.tag).map(shape.ot);
     res.json({ equipment: shape.equipment(row), ots });
   } catch (e) {
@@ -41,7 +34,7 @@ router.post("/", (req, res, next) => {
     if (!hasPerm(req.user, "ot_urgent") && req.user.role !== "gestionnaire") {
       throw forbidden("Création d'équipement réservée aux responsables de maintenance.");
     }
-    const body = pick(req.body, ["tag", "name", "subdept", "zoneId", "criticality", "status", "manufacturer", "serial", "installDate", "location", "notes", "area", "discipline"]);
+    const body = pick(req.body, ["tag", "name", "subdept", "zoneId", "criticality", "status", "manufacturer", "serial", "installDate", "location", "notes"]);
     const tag = str(body.tag, { name: "tag", max: 40 }).toUpperCase();
     const name = str(body.name, { name: "désignation", max: 160 });
     const subdept = oneOf(body.subdept, ["electrique", "mecanique"], "département");
@@ -53,13 +46,12 @@ router.post("/", (req, res, next) => {
     const newId = "e_" + crypto.randomBytes(8).toString("hex");
     const ts = nowIso();
     db.prepare(
-      `INSERT INTO equipments(id,tag,name,subdept,zoneId,criticality,status,manufacturer,serial,installDate,location,notes,area,discipline,created_at,updated_at)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+      `INSERT INTO equipments(id,tag,name,subdept,zoneId,criticality,status,manufacturer,serial,installDate,location,notes,created_at,updated_at)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
     ).run(
       newId, tag, name, subdept, zone, criticality, status,
       clean(body.manufacturer).slice(0, 80), clean(body.serial).slice(0, 60),
-      install, clean(body.location).slice(0, 120), clean(body.notes).slice(0, 800),
-      clean(body.area).slice(0, 120) || `Area ${zone}`, clean(body.discipline).slice(0, 40) || subdept, ts, ts
+      install, clean(body.location).slice(0, 120), clean(body.notes).slice(0, 800), ts, ts
     );
     audit({ actor: req.user, action: "equipment_created", entity: "equipment", entityId: newId, detail: `${tag} — ${name}`, req });
     res.status(201).json(shape.equipment(db.prepare("SELECT * FROM equipments WHERE id=?").get(newId)));
@@ -73,11 +65,10 @@ router.put("/:id", (req, res, next) => {
   try {
     const row = db.prepare("SELECT * FROM equipments WHERE id=?").get(req.params.id);
     if (!row) throw notFound("Équipement introuvable.");
-    assertEquipmentScope(req.user, row);
     if (!["gestionnaire", "manager", "deputy", "superviseur", "ingenieur"].includes(req.user.role)) {
       throw forbidden("Modification réservée aux responsables.");
     }
-    const body = pick(req.body, ["tag", "name", "subdept", "zoneId", "criticality", "status", "manufacturer", "serial", "installDate", "location", "notes", "area", "discipline"]);
+    const body = pick(req.body, ["tag", "name", "subdept", "zoneId", "criticality", "status", "manufacturer", "serial", "installDate", "location", "notes"]);
     const tag = body.tag !== undefined ? str(body.tag, { name: "tag", max: 40 }).toUpperCase() : row.tag;
     const name = body.name !== undefined ? str(body.name, { name: "désignation", max: 160 }) : row.name;
     const subdept = body.subdept !== undefined ? oneOf(body.subdept, ["electrique", "mecanique"], "département") : row.subdept;
@@ -89,7 +80,7 @@ router.put("/:id", (req, res, next) => {
       : row.installDate;
 
     db.prepare(
-      `UPDATE equipments SET tag=?,name=?,subdept=?,zoneId=?,criticality=?,status=?,manufacturer=?,serial=?,installDate=?,location=?,notes=?,area=?,discipline=?,updated_at=? WHERE id=?`
+      `UPDATE equipments SET tag=?,name=?,subdept=?,zoneId=?,criticality=?,status=?,manufacturer=?,serial=?,installDate=?,location=?,notes=?,updated_at=? WHERE id=?`
     ).run(
       tag, name, subdept, zone, criticality, status,
       clean(body.manufacturer ?? row.manufacturer).slice(0, 80),
@@ -97,8 +88,6 @@ router.put("/:id", (req, res, next) => {
       install,
       clean(body.location ?? row.location).slice(0, 120),
       clean(body.notes ?? row.notes).slice(0, 800),
-      clean(body.area ?? row.area).slice(0, 120) || `Area ${zone}`,
-      clean(body.discipline ?? row.discipline).slice(0, 40) || subdept,
       nowIso(), row.id
     );
     if (tag !== row.tag) {
@@ -116,7 +105,6 @@ router.delete("/:id", (req, res, next) => {
   try {
     const row = db.prepare("SELECT * FROM equipments WHERE id=?").get(req.params.id);
     if (!row) throw notFound("Équipement introuvable.");
-    assertEquipmentScope(req.user, row);
     if (req.user.role !== "gestionnaire") throw forbidden("Suppression réservée au gestionnaire de maintenance.");
     const linked = db.prepare("SELECT COUNT(*) AS n FROM ots WHERE equipmentTag=?").get(row.tag).n;
     if (linked > 0) throw bad(`Impossible : ${linked} OT sont rattachés à cet équipement. Archivez-les d'abord.`);

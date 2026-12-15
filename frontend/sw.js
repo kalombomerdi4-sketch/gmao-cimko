@@ -5,8 +5,8 @@
 //  - L'interface et les bibliothèques sont mises en cache pour un
 //    démarrage plus rapide et un écran de secours hors connexion.
 // =====================================================================
-const VERSION = "gmao-v2";
-const SHELL = ["/", "/app.jsx", "/manifest.webmanifest", "/assets/logo.png", "/assets/icon-192.png", "/assets/vendor/qrcode-generator.js", "/assets/vendor/html5-qrcode.min.js"];
+const VERSION = "gmao-v1";
+const SHELL = ["/", "/app.jsx", "/manifest.webmanifest", "/assets/logo.png", "/assets/icon-192.png"];
 const CDN_HOSTS = ["unpkg.com", "cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (event) => {

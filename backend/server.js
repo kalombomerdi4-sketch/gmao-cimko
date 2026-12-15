@@ -58,13 +58,6 @@ app.use(
   })
 );
 
-function isSameOrigin(origin, req) {
-  if (!origin) return true;
-  const hosts = [req.get("host"), req.get("x-forwarded-host")].filter(Boolean);
-  const proto = (req.get("x-forwarded-proto") || req.protocol || "http").split(",")[0].trim();
-  return hosts.some((host) => origin === `${proto}://${host}`);
-}
-
 // AUTORISATION EXPLICITE DE LA CAMÉRA POUR LE SCANNER QR CODE
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -73,17 +66,25 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use((req, res, next) => {
-  const origin = req.get("Origin");
-  const allowed = !origin || config.corsOrigins.includes(origin) || isSameOrigin(origin, req);
-  if (!allowed) return res.status(403).json({ error: "Origine non autorisée." });
-  return cors({
-    origin: origin || false,
+app.use(
+  cors({
+    origin(origin, cb) {
+      if (!origin) return cb(null, true);
+      return cb(null, config.corsOrigins.includes(origin));
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     maxAge: 600,
-  })(req, res, next);
+  })
+);
+
+app.use("/api", (req, res, next) => {
+  const origin = req.get("Origin");
+  if (origin && !config.corsOrigins.includes(origin)) {
+    return res.status(403).json({ error: "Origine non autorisée." });
+  }
+  next();
 });
 
 app.use(express.json({ limit: config.maxBody }));
