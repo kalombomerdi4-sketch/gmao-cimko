@@ -548,7 +548,11 @@ function importMasterEquipmentCatalog() {
       pmChecklist=CASE WHEN COALESCE(equipments.pmChecklist,'[]')='[]' THEN excluded.pmChecklist ELSE equipments.pmChecklist END,
       pmSchedule=CASE WHEN COALESCE(equipments.pmSchedule,'[]')='[]' THEN excluded.pmSchedule ELSE equipments.pmSchedule END
   `);
-  db.exec("BEGIN IMMEDIATE");
+  // L'adaptateur libSQL/Turso en réplique embarquée autocommitte les écritures
+  // locales; une transaction SQL explicite peut perdre son état avant COMMIT.
+  // Les adaptateurs SQLite locaux gardent l'import atomique.
+  const transactional = db.kind !== "turso";
+  if (transactional) db.exec("BEGIN IMMEDIATE");
   try {
     for (const e of SEED_EQUIPMENTS) {
       const id = `master_${crypto.createHash("sha1").update(e.tag).digest("hex").slice(0, 16)}`;
@@ -560,9 +564,12 @@ function importMasterEquipmentCatalog() {
         JSON.stringify(e.pmSchedule || []), ts, ts
       );
     }
-    db.exec("COMMIT");
+    if (transactional) db.exec("COMMIT");
+    else if (typeof db.sync === "function") db.sync();
   } catch (error) {
-    try { db.exec("ROLLBACK"); } catch (_) {}
+    if (transactional) {
+      try { db.exec("ROLLBACK"); } catch (_) {}
+    }
     throw error;
   }
 }

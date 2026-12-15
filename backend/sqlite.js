@@ -115,6 +115,10 @@ class TursoAdapter {
     this.db.exec(sql);
     return this;
   }
+  sync() {
+    this.db.sync();
+    return this;
+  }
   pragma(stmt) {
     try {
       if (typeof this.db.pragma === "function") this.db.pragma(stmt);
