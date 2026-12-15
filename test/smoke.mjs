@@ -139,7 +139,7 @@ await check("création d'un compte, d'un équipement et d'un prestataire", async
 
   const equipment = await call("/api/equipments", {
     method: "POST", token: T,
-    body: { tag: `TEST.${Date.now()}`, name: "Équipement de test", subdept: "electrique", zoneId: "111", criticality: "moyen", status: "en_service", pmSchedule:[{frequency:"M",checkType:"R",task:"Mesurer la température du palier",unit:"°C",sourceSheet:"TEST-PM.pdf",sourcePage:1}] },
+    body: { tag: `TEST.${Date.now()}`, name: "Équipement de test", subdept: "electrique", zoneId: "111", criticality: "moyen", status: "en_service", pmSchedule:[{frequency:"M",checkType:"R",task:"Mesurer la température du palier",unit:"°C",sourceSheet:"TEST-PM.pdf",sourcePage:1},{frequency:"M",checkType:"R",task:"Check vibration",sourceSheet:"TEST-ELECTRICAL.pdf",sourcePage:2}] },
   });
   assert.equal(equipment.status, 201, equipment.raw);
   createdEquipment = equipment.body;
@@ -165,6 +165,8 @@ await check("les fiches PM mensuelles suivent approbation, attribution, exécuti
   const sheet = generated.body.sheets.find(item => item.equipmentTag === createdEquipment.tag);
   assert.ok(sheet, "fiche PM personnalisée absente");
   assert.equal(sheet.checklist[0].sourceSheet, "TEST-PM.pdf");
+  assert.equal(sheet.checklist[0].requiresValue, true, "un relevé température doit être obligatoire");
+  assert.equal(sheet.checklist.filter(item=>/^Check vibration (DE|NDE)/.test(item.label)).length, 4, "les vibrations doivent séparer DE/NDE et vertical/horizontal");
   assert.equal(sheet.areaCode, "100", "la PM doit être regroupée sous la zone mère");
   assert.equal(sheet.status, "brouillon");
   const premature = await call(`/api/pm/${sheet.id}/assign`, { method:"POST", token:T, body:{technicianId,supervisorId:supervisorUserId} });
@@ -175,6 +177,11 @@ await check("les fiches PM mensuelles suivent approbation, attribution, exécuti
   assert.equal(assignedPm.status, 200, assignedPm.raw);
   const started = await call(`/api/pm/${sheet.id}/status`, { method:"POST", token:technician, body:{status:"en_cours"} });
   assert.equal(started.status, 200, started.raw);
+  const blankReadings = started.body.checklist.map(item=>({...item,checked:true,value:""}));
+  const blankSaved = await call(`/api/pm/${sheet.id}`, { method:"PUT", token:technician, body:{checklist:blankReadings,remarks:"Mesure manquante"} });
+  assert.equal(blankSaved.status, 200, blankSaved.raw);
+  const missingReading = await call(`/api/pm/${sheet.id}/status`, { method:"POST", token:technician, body:{status:"soumise",signature:"signature-technicien"} });
+  assert.equal(missingReading.status, 400, "la soumission doit refuser un relevé numérique obligatoire absent");
   const checklist = started.body.checklist.map(item=>({...item,checked:true,value:"68.4"}));
   const saved = await call(`/api/pm/${sheet.id}`, { method:"PUT", token:technician, body:{checklist,remarks:"Mesure conforme"} });
   assert.equal(saved.status, 200, saved.raw);

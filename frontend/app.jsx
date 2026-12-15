@@ -564,7 +564,30 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .wo-line-grid { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px 12px; margin:5px 0; }
 .wo-signatures td { height:40px; }
 .wo-signatures img { max-height:34px; max-width:140px; object-fit:contain; }
-@media print { @page { size:A4 portrait; margin:10mm; } .work-order-paper { max-width:none; padding:0; border:0; font-size:9px; } .work-order-paper h2 { margin-top:6px; } .wo-execution { min-height:54px; } }
+.pm-print-area { display:none; background:#fff; color:#111; font:9px Arial,sans-serif; }
+.pm-paper-header { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #111; padding:0 0 8px; }
+.pm-paper-header b { font-size:12px; }
+.pm-paper-date { font-size:10px; text-align:right; }
+.pm-print-area h1 { font-size:14px; text-align:center; margin:10px 0; }
+.pm-paper-meta { display:flex; flex-wrap:wrap; gap:4px 15px; border:1px solid #333; padding:6px; margin-bottom:6px; }
+.pm-paper-legend { font-size:7px; margin:5px 0; }
+.pm-paper-table-wrap { width:100%; overflow:visible; }
+.pm-paper-table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:6.5px; }
+.pm-paper-table th,.pm-paper-table td { border:1px solid #333; padding:3px; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+.pm-paper-table th { background:#eceff1; text-align:center; }
+.pm-paper-table.pm-electrical { font-size:5.8px; }
+.pm-paper-table.pm-electrical th:nth-child(1) { width:9%; }
+.pm-paper-table.pm-electrical th:nth-child(7) { width:11%; }
+.pm-paper-table.pm-electrical th:nth-child(15) { width:10%; }
+.pm-signoff-table { width:100%; border-collapse:collapse; margin-top:12px; table-layout:fixed; }
+.pm-signoff-table th,.pm-signoff-table td { border:1px solid #333; padding:4px; font-size:8px; vertical-align:top; }
+.pm-signoff-table th { background:#eceff1; }
+.pm-signature-cell { height:55px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; }
+.pm-signature-cell span { border-bottom:1px solid #777; display:block; width:90%; height:32px; }
+.pm-signature-cell img { max-width:96%; max-height:34px; object-fit:contain; }
+.pm-paper-footer { border-top:1px solid #777; padding-top:4px; margin-top:7px; font-size:7px; }
+.pm-paper-remarks { border:1px solid #555; min-height:32px; padding:5px; }
+@media print { @page { size:A4 landscape; margin:8mm; } .work-order-paper { max-width:none; padding:0; border:0; font-size:9px; } .work-order-paper h2 { margin-top:6px; } .wo-execution { min-height:54px; } }
 
 /* Organigramme Tree Styles */
 .org-tree { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 20px; }
@@ -575,12 +598,13 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 /* Impression A4 du Rapport CIMKO */
 @media print {
   body * { visibility: hidden; }
-  #cimko-pdf-print-area, #cimko-pdf-print-area *, #work-order-print-area, #work-order-print-area * { visibility: visible; }
+  #cimko-pdf-print-area, #cimko-pdf-print-area *, #work-order-print-area, #work-order-print-area *, #pm-print-area, #pm-print-area * { visibility: visible; }
   #cimko-pdf-print-area {
     position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 20px;
     background: white !important; color: black !important;
   }
   #work-order-print-area { position:absolute; left:0; top:0; width:100%; margin:0; padding:0; background:#fff !important; color:#000 !important; }
+  #pm-print-area { display:block !important; position:absolute; left:0; top:0; width:100%; margin:0; padding:0; background:#fff !important; color:#000 !important; }
   .no-print { display: none !important; }
   .pdf-page-break { page-break-after: always; }
 }
@@ -800,6 +824,7 @@ function SignatureCanvasPad({ onSave, title, lang = "fr" }) {
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     setHasSigned(false);
+    onSave?.("");
   };
 
   return (
@@ -3338,6 +3363,133 @@ function RecommendationsModule({ ots, lang = "fr", onPlanOtFromReco }) {
 // 10) Module Carte de l'Usine CIMKO
 // =====================================================================
 // PM Monthly sheets module. Inserted into app.jsx by the patch script below.
+function pmTemplateFor(sheet) {
+  const source = [sheet?.sourceSheet, ...(sheet?.checklist || []).map(item=>item.sourceSheet)].filter(Boolean).join(" ").toUpperCase();
+  if (source.includes("INSTRUMENT")) return { kind:"instrument", code:"NYA-ELC-CHK-008.01", department:"Electrical Department", title:"INSTRUMENT PREVENTIVE MAINTENANCE", columns:["Equip. No. & Name","Maintenance/ Lubrication","Column2","Sub Department","Status","Description of activity","Remarks"], legend:"T : TOP UP  -  C : CHANGE -  D : DAILY  -  W : WEEKLY  -  F : FORTNIGHTLY  -  M : MONTHLY  -  3M : QUARTERLY  -  6M : HALF YEARLY  -  Y : YEARLY  -  2Y : 2 YEARLY  -  3Y : 3 YEARLY  -  O : OTHERS",signers:["Check by","Supervisor","PM Incharge/D.M","Manager"] };
+  if (source.includes("DCS")) return { kind:"dcs", code:"NYA-ELC-CHK-009.01", department:"Electrical Department", title:"DCS EQUIPMENTS — DCS Equipment Inspection", columns:["Equip, No, & Name","Maintenance/ Lubrication","Column2","Sub Department","Status","Check the power supply, input/output status","PLC status LEDs","Communication status","Temperature and ventilation","Cleanliness","Visual inspection of wiring and terminat, check the corrosion","Remark"], legend:"T : TOP UP  -  C : CHANGE -  D : DAILY  -  W : WEEKLY  -  F : FORTNIGHTLY  -  M : MONTHLY  -  3M : QUARTERLY  -  6M : HALF YEARLY  -  Y : YEARLY  -  2Y : 2 YEARLY  -  O : OTHERS",signers:["Checked by","Supervisor","Ass.M/ Dep.M","PM Incharge","Manager"] };
+  if (source.includes("HVAC")) return { kind:"hvac", code:"NYA-ELC-CHK-010.01", department:"Electrical Department", title:"Preventive Manintinance HVAC CIMKO NYUMBA YA AKIBA CEMENT PLANT", columns:["S.No","Area Code","Area Name","Clean Filters indoor","Clean outdoor coil (Filter)","Check Drain Pipe/And Clean","Check the Fan status","Check Sound","Check Opening/Closing of Damper","Check cooling (Make trouble shooting)","Check Remote State/ Make Trouble Shooting","Clean electrical board","Check the Physical condition (Dropping of water and others)","Remarks"], legend:"M : MONTHLY",signers:["Check by","Incharge/A.M","PM Head/D.M","Manager"] };
+  if (source.includes("OFFICE") || source.includes("ACCOMODATION")) return { kind:"office", code:"NYA-ELC-CHK-003.01", department:"Electrical Department", title:"Inspection Of None FLS Equipment - Quarterly", columns:["N0","Areas","Subareas","Identification of electrical problem (Socket,light,Acs,exhaust fans etc)","Remark"], legend:"Inspection Of None FLS Equipment - Quarterly",signers:["Check by","Supervisor","PM Incharge","Manager"] };
+  if (source.includes("ELECTRICAL") || source.includes("CLASSEUR")) return { kind:"electrical", code:"NYA-ELC-CHK-004.01", department:"Electrical Department", title:"Preventive Manintinance and Lubrication Master schedule - Monthtly", columns:["Equip, No, & Name","Maintenance/ Lubrication","Column2","Sub Department","Status","Check the Sound","Check the Physical Condition of all instruments (motion detector, transmitter, proximity switch etc) related to this equipment","Check the Temperature (°)","Check the Vibration","DE (V) mm/s","DE (H) mm/s","NDE (V) mm/s","NDE (H) mm/s","Check the Current","Clean the motor/instrument if required","Mention all abnormalities found in area during inspection (light,socket etc)","Remark","O"], legend:"T : TOP UP  -  C : CHANGE -  D : DAILY  -  W : WEEKLY  -  F : FORTNIGHTLY  -  M : MONTHLY  -  3M : QUARTERLY  -  6M : HALF YEARLY  -  Y : YEARLY  -  2Y : 2 YEARLY  -  3Y : 3 YEARLY  -  O : OTHERS",signers:["Checked by","Supervisor","A,M","PM Incharge/DM","Manager"] };
+  return { kind:"generic", code:"PM-MONTHLY", department:"Maintenance Department", title:"Monthly Preventive Maintenance", columns:["Equipment","Zone","Maintenance/Lubrication","Status","Description of activity","Value / reading","Remark"], legend:"M : MONTHLY",signers:["Technician","Supervisor","Deputy / Manager"] };
+}
+
+function PrintablePmForm({ sheet, equipment, users, lang="fr" }) {
+  const template=pmTemplateFor(sheet);
+  const checks=sheet.checklist||[];
+  const controlText=(item, column) => {
+    const label=item.label.toLowerCase();
+    if (column.includes("DE (V)") && /de\s*\(?v|de vertical/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (column.includes("DE (H)") && /de\s*\(?h|de horizontal/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (column.includes("NDE (V)") && /nde\s*\(?v|nde vertical/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (column.includes("NDE (H)") && /nde\s*\(?h|nde horizontal/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (/sound/i.test(column) && /sound/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (/Check the Vibration/i.test(column) && /vibration/i.test(label) && !/\b(?:DE|NDE)\s*\(/i.test(label)) return item.checked?"OK":"";
+    if (/Physical Condition/i.test(column) && /physical/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (/Temperature/i.test(column) && /temperature|température/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (/Current/i.test(column) && /current|courant/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (/abnormalities|remark|remarks/i.test(column) && item.remark) return item.remark;
+    if (/clean/i.test(column) && /clean/i.test(label)) return item.checked?"OK":"";
+    if (template.kind==="instrument" && /Description of activity/i.test(column)) return item.label;
+    if (template.kind==="dcs" && /(power supply|input\/output)/i.test(column) && /power supply|input\/output/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (template.kind==="dcs" && /PLC status/i.test(column) && /PLC status/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (template.kind==="dcs" && /Communication status/i.test(column) && /communication/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (template.kind==="dcs" && /Temperature and ventilation/i.test(column) && /temperature|ventilation/i.test(label)) return item.value || (item.checked?"OK":"");
+    if (template.kind==="dcs" && /Cleanliness/i.test(column) && /clean/i.test(label)) return item.checked?"OK":"";
+    return "";
+  };
+  const rowFor=(column,item)=>{
+    if (column.startsWith("Equip")||column.startsWith("Equipment")) return `${sheet.equipmentTag} · ${equipment?.name||sheet.equipmentTag}`;
+    if (/Maintenance\/ Lubrication/i.test(column)) return item.frequency||sheet.frequency||"M";
+    if (column==="Column2") return item.checkType||"R";
+    if (column==="Sub Department") return sheet.dept||equipment?.subdept||"";
+    if (/^Status$/i.test(column)) return item.checked?(item.checkType||"OK"):"";
+    if (column==="O") return item.checkType==="O"?"O":"";
+    if (column==="Zone") return sheet.areaCode;
+    if (column==="Equipment") return sheet.equipmentTag;
+    if (column==="Value / reading") return item.value||"";
+    if (/^Remark$|^Remarks$/i.test(column)) return item.remark||sheet.remarks||"";
+    if (column==="S.No") return 1;
+    if (column==="Area Code") return sheet.areaCode;
+    if (column==="Area Name") return equipment?.area||equipment?.name||"";
+    if (column.startsWith("Areas")) return equipment?.area||"";
+    if (column.startsWith("Subareas")) return equipment?.name||"";
+    if (column.startsWith("Identification of electrical problem")) return item.remark||"";
+    return controlText(item,column);
+  };
+  const technician=toArr(users).find(person=>person.id===sheet.technicianId);
+  const supervisor=toArr(users).find(person=>person.id===sheet.supervisorId);
+  const signature=(image,name)=>image?<div className="pm-signature-cell"><img src={image} alt="Signature"/><small>{name||""}</small></div>:<div className="pm-signature-cell"><span/>{name||""}</div>;
+  return <div id="pm-print-area" className="pm-print-area">
+    <header className="pm-paper-header"><div><b>{template.department}</b><br/><b>{template.code}</b></div><div className="pm-paper-date">{new Date(`${sheet.dueDate}T00:00:00`).toLocaleDateString(lang==="en"?"en-GB":"fr-FR",{month:"long",year:"numeric"})}</div></header>
+    <h1>{template.title}</h1>
+    <div className="pm-paper-meta"><span>Equipment / Équipement : <b>{equipment?.name||sheet.equipmentTag}</b></span><span>Equip. No. : <b>{sheet.equipmentTag}</b></span><span>Area / Zone mère : <b>{sheet.areaCode}</b></span><span>Sub Department : <b>{sheet.dept||equipment?.subdept||""}</b></span><span>Due date : <b>{sheet.dueDate}</b></span></div>
+    <div className="pm-paper-legend">{template.legend}</div>
+    <div className="pm-paper-table-wrap"><table className={`pm-paper-table pm-${template.kind}`}><thead><tr>{template.columns.map((column,index)=><th key={`${column}-${index}`}>{column}</th>)}</tr></thead><tbody>{checks.map((item,index)=><tr key={item.id||index}>{template.columns.map((column,columnIndex)=><td key={`${column}-${columnIndex}`}>{rowFor(column,item)}</td>)}</tr>)}</tbody></table></div>
+    {sheet.remarks&&<p className="pm-paper-remarks"><b>Remarks / Remarques:</b> {sheet.remarks}</p>}
+    <table className="pm-signoff-table"><thead><tr>{template.signers.map(role=><th key={role}>{role}{role==="Supervisor"||role==="Manager"||role==="PM Incharge/DM"||role==="PM Head/D.M"?` · ${role==="Supervisor"?supervisor?.nom||"":role==="Manager"?sheet.approvedBy||"":""}`:""}</th>)}</tr></thead><tbody><tr>{template.signers.map(role=><td key={role}>{role.toLowerCase().includes("check")||role.toLowerCase().includes("technician")?signature(sheet.technicianSignature,technician?.nom):role.toLowerCase().includes("supervisor")||role.toLowerCase().includes("manager")||role.toLowerCase().includes("incharge")||role.toLowerCase().includes("head")?signature(sheet.supervisorSignature,supervisor?.nom||sheet.approvedBy):<div className="pm-signature-cell"><span/>{sheet.approvedBy||""}</div>}</td>)}</tr></tbody></table>
+    <footer className="pm-paper-footer">{template.code} · {sheet.sourceSheet||""} · {sheet.status} · {sheet.dueDate}</footer>
+  </div>;
+}
+
+function exportPmWorkbook(sheets, equipments, month, lang) {
+  if(!window.JSZip) throw new Error(lang==="en"?"Excel export library is unavailable.":"La bibliothèque Excel est indisponible.");
+  const zip=new window.JSZip();
+  const groups=new Map();
+  for(const sheet of sheets){const template=pmTemplateFor(sheet);if(!groups.has(template.kind))groups.set(template.kind,{template,rows:[]});const group=groups.get(template.kind);const equipment=toArr(equipments).find(item=>item.tag===sheet.equipmentTag);
+    for(const item of sheet.checklist||[]){
+      const values=group.template.columns.map(column=>{
+        if(column.startsWith("Equip")||column.startsWith("Equipment"))return `${sheet.equipmentTag} · ${equipment?.name||sheet.equipmentTag}`;
+        if(column==="Maintenance/ Lubrication"||column==="Maintenance/Lubrication")return item.frequency||sheet.frequency||"M";
+        if(column==="Column2")return item.checkType||"R";
+        if(column==="Sub Department")return sheet.dept||equipment?.subdept||"";
+        if(column==="Status")return item.checked?(item.checkType||"OK"):"";
+        if(column==="O")return item.checkType==="O"?"O":"";
+        if(column==="Check the Vibration")return /vibration/i.test(String(item.label||""))&&!/\b(?:DE|NDE)\s*\(/i.test(String(item.label||""))&&item.checked?"OK":"";
+        if(column==="Zone")return sheet.areaCode;
+        if(column==="Value / reading")return item.value||"";
+        if(column==="S.No")return group.rows.length+1;
+        if(column==="Area Code")return sheet.areaCode;
+        if(column==="Area Name")return equipment?.area||equipment?.name||"";
+        if(column.startsWith("Areas"))return equipment?.area||"";
+        if(column.startsWith("Subareas"))return equipment?.name||"";
+        if(/^Remark$|^Remarks$/i.test(column))return item.remark||sheet.remarks||"";
+        if(column.startsWith("Identification of electrical problem"))return item.remark||"";
+        const label=String(item.label||"").toLowerCase();
+        if(/DE \(V\)/i.test(column)&&/de.*vertical|de.*\bv\b/i.test(label))return item.value||"OK";
+        if(/DE \(H\)/i.test(column)&&/de.*horizontal|de.*\bh\b/i.test(label))return item.value||"OK";
+        if(/NDE \(V\)/i.test(column)&&/nde.*vertical|nde.*\bv\b/i.test(label))return item.value||"OK";
+        if(/NDE \(H\)/i.test(column)&&/nde.*horizontal|nde.*\bh\b/i.test(label))return item.value||"OK";
+        if(/sound/i.test(column)&&/sound/i.test(label))return item.value||(item.checked?"OK":"");
+        if(/Physical Condition/i.test(column)&&/physical/i.test(label))return item.value||(item.checked?"OK":"");
+        if(/Temperature/i.test(column)&&/temperature|température/i.test(label))return item.value||(item.checked?"OK":"");
+        if(/Current/i.test(column)&&/current|courant/i.test(label))return item.value||(item.checked?"OK":"");
+        if(/vibration/i.test(column)&&/vibration/i.test(label))return item.value||(item.checked?"OK":"");
+        if(group.template.kind==="instrument"&&/Description of activity/i.test(column))return item.label;
+        if(/clean/i.test(column)&&/clean/i.test(label))return item.checked?"OK":"";
+        if(group.template.kind==="dcs"&&/PLC status/i.test(column)&&/PLC status/i.test(label))return item.value||(item.checked?"OK":"");
+        if(group.template.kind==="dcs"&&/Communication status/i.test(column)&&/communication/i.test(label))return item.value||(item.checked?"OK":"");
+        return "";
+      });group.rows.push(values);
+    }
+  }
+  const esc=value=>escapeXml(value).replace(/'/g,"&apos;");
+  const colName=n=>{let result="";while(n){n--;result=String.fromCharCode(65+n%26)+result;n=Math.floor(n/26);}return result;};
+  const sheetEntries=[...groups.values()];if(!sheetEntries.length){const t=pmTemplateFor({});sheetEntries.push({template:t,rows:[]});}
+  const worksheets=sheetEntries.map((group,index)=>{
+    const matrix=[group.template.columns,...group.rows];
+    const rowsXml=matrix.map((row,rowIndex)=>`<row r="${rowIndex+1}">${row.map((value,colIndex)=>{const ref=`${colName(colIndex+1)}${rowIndex+1}`;return `<c r="${ref}" t="inlineStr"${rowIndex===0?' s="1"':''}><is><t xml:space="preserve">${esc(value)}</t></is></c>`;}).join("")}</row>`).join("");
+    const name=`PM ${index+1} ${group.template.kind}`.slice(0,31).replace(/[\/?*\[\]:]/g,"-");
+    zip.file(`xl/worksheets/sheet${index+1}.xml`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><sheetData>${rowsXml}</sheetData><autoFilter ref="A1:${colName(group.template.columns.length)}${Math.max(1,matrix.length)}"/></worksheet>`);
+    return {name,id:index+1};
+  });
+  zip.file("[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheetEntries.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`);
+  zip.folder("_rels").file(".rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  zip.folder("xl").folder("_rels").file("workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${worksheets.map(item=>`<Relationship Id="rId${item.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${item.id}.xml"/>`).join("")}<Relationship Id="rId${worksheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  zip.folder("xl").file("workbook.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${worksheets.map(item=>`<sheet name="${esc(item.name)}" sheetId="${item.id}" r:id="rId${item.id}"/>`).join("")}</sheets></workbook>`);
+  zip.folder("xl").file("styles.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7EDF1"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="1" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
+  zip.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}).then(blob=>{const link=document.createElement("a");link.href=URL.createObjectURL(blob);link.download=`pm-${month}.xlsx`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);});
+}
+
 function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }) {
   const en = lang === "en";
   const [month, setMonth] = useState(new Date().toISOString().slice(0,7));
@@ -3387,38 +3539,38 @@ function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }
   const act = async (fn, message) => { setBusy(true); try { const updated=await fn(); if(updated?.id) updateSheet(updated); await fetchSheets(); showToast(message); } catch(error) { showToast(error.message,"error"); } finally { setBusy(false); } };
   const generate = async () => act(async()=>{const result=await Api.post("/api/pm/generate",{month}); await fetchSheets(); return {};},en?"Monthly sheets generated from equipment PM schedules.":"Fiches mensuelles créées depuis les gammes PM des équipements.");
   const assign = () => act(()=>Api.post(`/api/pm/${selected.id}/assign`,{technicianId,supervisorId}),en?"PM assigned.":"PM attribuée.");
-  const transition = status => act(()=>Api.post(`/api/pm/${selected.id}/status`,{status,signature:`Typed signature: ${user.nom} · ${new Date().toLocaleString()}`}),en?"PM status updated.":"Statut PM mis à jour.");
+  const transition = status => act(()=>Api.post(`/api/pm/${selected.id}/status`,{status}),en?"PM status updated.":"Statut PM mis à jour.");
   const saveChecklist = () => act(()=>Api.put(`/api/pm/${selected.id}`,{checklist,remarks}),en?"Checklist saved.":"Checklist enregistrée.");
   const complete = async () => {
     setBusy(true);
     try {
       const saved=await Api.put(`/api/pm/${selected.id}`,{checklist,remarks});
-      const submitted=await Api.post(`/api/pm/${selected.id}/status`,{status:"soumise",signature:`${signature} · ${new Date().toLocaleString()}`});
+      const submitted=await Api.post(`/api/pm/${selected.id}/status`,{status:"soumise",signature});
       updateSheet(submitted); await fetchSheets(); showToast(en?"Signed PM report submitted to supervisor.":"Rapport PM signé transmis au superviseur.");
     } catch(error) { showToast(error.message,"error"); } finally { setBusy(false); }
   };
-  const approveReport = () => act(()=>Api.post(`/api/pm/${selected.id}/approve`,{signature:`${signature} · ${new Date().toLocaleString()}`}),en?"PM report approved.":"Rapport PM approuvé.");
+  const approveReport = () => act(()=>Api.post(`/api/pm/${selected.id}/approve`,{signature}),en?"PM report approved.":"Rapport PM approuvé.");
   const exportCsv = () => {
-    const headers=en?["Month","Equipment","Parent area","Due date","Status","Inspection point","Reading","Unit","Remark","Technician signature","Supervisor signature","Approved by"]:["Mois","Équipement","Zone mère","Échéance","Statut","Point de contrôle","Relevé","Unité","Remarque","Signature technicien","Signature superviseur","Approuvé par"];
-    const rows=[headers,...filtered.flatMap(sheet=>(sheet.checklist||[]).map(item=>[month,sheet.equipmentTag,sheet.areaCode,sheet.dueDate,pmStatusLabel(sheet.status),item.label,item.value,item.unit,item.remark,sheet.technicianSignature,sheet.supervisorSignature,sheet.approvedBy]))];
-    const csv=rows.map(row=>row.map(value=>`"${String(value??"").replaceAll('"','""')}"`).join(",")).join("\r\n");
-    const link=document.createElement("a");link.href=URL.createObjectURL(new Blob(["\\ufeff",csv],{type:"text/csv;charset=utf-8"}));link.download=`pm-${month}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+    try { exportPmWorkbook(filtered,equipments,month,lang); }
+    catch(error) { showToast(error.message,"error"); }
   };
   const areas=[...new Set(sheets.map(sheet=>sheet.areaCode).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   const pmStatusLabel = status => ({brouillon:en?"Draft":"Brouillon",approuvee:en?"Schedule approved":"Planning approuvé",attribuee:en?"Assigned":"Attribuée",en_cours:en?"In progress":"En cours",soumise:en?"Submitted":"Soumise",terminee:en?"Approved / closed":"Approuvée / terminée",annulee:en?"Cancelled":"Annulée"}[status] || status);
   return <div className="module">
-    <div className="module-header"><div className="module-title-block"><div className="title">{en?"Monthly preventive maintenance":"Maintenance préventive mensuelle"}</div><div className="sub">{en?"Equipment-specific checklists, approvals and signed reports":"Checklists propres aux équipements, approbations et rapports signés"}</div></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input type="month" value={month} onChange={event=>setMonth(event.target.value)}/><button className="btn secondary" onClick={exportCsv}>{en?"Export Excel/CSV":"Exporter Excel/CSV"}</button><button className="btn secondary" onClick={()=>window.print()}>{en?"Print / PDF":"Imprimer / PDF"}</button>{isManager&&<button className="btn primary" onClick={generate} disabled={busy}>{en?"Generate month":"Générer le mois"}</button>}</div></div>
+    <div className="module-header"><div className="module-title-block"><div className="title">{en?"Monthly preventive maintenance":"Maintenance préventive mensuelle"}</div><div className="sub">{en?"Equipment-specific checklists, approvals and signed reports":"Checklists propres aux équipements, approbations et rapports signés"}</div></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input type="month" value={month} onChange={event=>setMonth(event.target.value)}/><button className="btn secondary" onClick={exportCsv}>{en?"Export Excel workbook":"Exporter le classeur Excel"}</button><button className="btn secondary" disabled={!selected} onClick={()=>window.print()}>{en?"Print selected form / PDF":"Imprimer la fiche ouverte / PDF"}</button>{isManager&&<button className="btn primary" onClick={generate} disabled={busy}>{en?"Generate month":"Générer le mois"}</button>}</div></div>
     <div className="toolbar"><div className="search"><Icon name="search" size={14}/><input placeholder={en?"Equipment or area":"Équipement ou zone"} value={equipmentFilter} onChange={event=>setEquipmentFilter(event.target.value)}/></div><select value={areaFilter} onChange={event=>setAreaFilter(event.target.value)}><option value="">{en?"All parent areas":"Toutes les zones mères"}</option>{areas.map(area=><option key={area} value={area}>{area}</option>)}</select><span className="badge info">{filtered.length} {en?"sheets":"fiches"}</span></div>
     <div className="table-wrap"><table><thead><tr><th>{en?"Equipment":"Équipement"}</th><th>{en?"Area":"Zone"}</th><th>{en?"Due date":"Échéance"}</th><th>{en?"Controls":"Contrôles"}</th><th>{en?"Status":"Statut"}</th><th/></tr></thead><tbody>{filtered.map(sheet=><tr key={sheet.id}><td className="mono">{sheet.equipmentTag}</td><td>{sheet.areaCode}</td><td>{sheet.dueDate}</td><td>{sheet.checklist?.length||0}</td><td><span className={`badge ${["terminee"].includes(sheet.status)?"ok":sheet.status==="soumise"?"warn":"info"}`}>{pmStatusLabel(sheet.status)}</span></td><td><button className="btn secondary tiny" onClick={()=>setSelected(sheet)}>{en?"Open":"Ouvrir"}</button></td></tr>)}</tbody></table>{!filtered.length&&<div style={{padding:20,color:COLORS.muted}}>{en?"No PM sheets for this month. Generate them from the equipment PM schedules.":"Aucune fiche PM pour ce mois. Générez-les depuis les gammes des équipements."}</div>}</div>
     {selected&&<Drawer eyebrow={`${en?"Monthly PM":"PM mensuelle"} · ${selected.dueDate}`} title={selected.equipmentTag} subtitle={`${en?"Area":"Zone"} ${selected.areaCode}`} onClose={()=>setSelected(null)}>
-      <div style={{display:"grid",gap:9,marginTop:12}}>{(selected.checklist||[]).map((item,index)=><div key={item.id} style={{border:"1px solid #E3E8EC",borderRadius:8,padding:10}}><label style={{display:"flex",gap:8,alignItems:"flex-start"}}><input type="checkbox" checked={!!checklist[index]?.checked} disabled={user?.role!=="technicien"||selected.technicianId!==user.id||selected.status!=="en_cours"} onChange={event=>{setChecklist(rows=>rows.map((row,i)=>i===index?{...row,checked:event.target.checked}:row));setChecklistDirty(true);}}/><span><b>{item.label}</b><small style={{display:"block",color:COLORS.muted}}>{item.checkType} · {item.sourceSheet}{item.sourcePage?` p.${item.sourcePage}`:""}</small></span></label>{item.checkType==="R"&&<div className="field" style={{marginTop:6}}><span>{en?"Reading":"Relevé"} {item.unit&&`(${item.unit})`}<input value={checklist[index]?.value||""} disabled={user?.role!=="technicien"||selected.technicianId!==user.id||selected.status!=="en_cours"} onChange={event=>{setChecklist(rows=>rows.map((row,i)=>i===index?{...row,value:event.target.value}:row));setChecklistDirty(true);}}/></span></div>}</div>)}</div>}
+      <div style={{display:"grid",gap:9,marginTop:12}}>{(selected.checklist||[]).map((item,index)=><div key={item.id} style={{border:"1px solid #E3E8EC",borderRadius:8,padding:10}}><label style={{display:"flex",gap:8,alignItems:"flex-start"}}><input type="checkbox" checked={!!checklist[index]?.checked} disabled={user?.role!=="technicien"||selected.technicianId!==user.id||selected.status!=="en_cours"} onChange={event=>{setChecklist(rows=>rows.map((row,i)=>i===index?{...row,checked:event.target.checked}:row));setChecklistDirty(true);}}/><span><b>{item.label}</b><small style={{display:"block",color:COLORS.muted}}>{item.frequency||"M"} · {item.checkType||"R"} · {item.sourceSheet}{item.sourcePage?` p.${item.sourcePage}`:""}</small></span></label>{item.requiresValue&&<div className="field" style={{marginTop:6}}><span>{en?"Required reading":"Valeur requise"} {item.unit&&`(${item.unit})`}<input type="text" value={checklist[index]?.value||""} disabled={user?.role!=="technicien"||selected.technicianId!==user.id||selected.status!=="en_cours"} onChange={event=>{setChecklist(rows=>rows.map((row,i)=>i===index?{...row,value:event.target.value}:row));setChecklistDirty(true);}}/></span></div>}{user?.role==="technicien"&&selected.technicianId===user.id&&selected.status==="en_cours"&&<textarea rows="2" value={checklist[index]?.remark||""} placeholder={en?"Finding / remark":"Constat / remarque"} onChange={event=>{setChecklist(rows=>rows.map((row,i)=>i===index?{...row,remark:event.target.value}:row));setChecklistDirty(true);}}/>}</div>)}</div>}
       {isManager&&selected.status==="brouillon"&&<button className="btn primary" disabled={busy} onClick={()=>transition("approuvee")}>{en?"Approve PM schedule":"Approuver la planification PM"}</button>}
       {isManager&&selected.status==="approuvee"&&<div style={{display:"grid",gap:8}}><select value={technicianId} onChange={event=>setTechnicianId(event.target.value)}><option value="">{en?"Select technician":"Choisir technicien"}</option>{safeUsers.filter(person=>person.role==="technicien"&&person.actif&&(!selected.dept||person.dept===selected.dept)).map(person=><option key={person.id} value={person.id}>{person.nom}</option>)}</select><select value={supervisorId} onChange={event=>setSupervisorId(event.target.value)}><option value="">{en?"Select supervisor":"Choisir superviseur"}</option>{safeUsers.filter(person=>person.role==="superviseur"&&person.actif&&(!selected.dept||person.dept===selected.dept)).map(person=><option key={person.id} value={person.id}>{person.nom}</option>)}</select><button className="btn primary" disabled={busy||!technicianId||!supervisorId} onClick={assign}>{en?"Assign PM":"Attribuer la PM"}</button></div>}
       {user?.role==="technicien"&&selected.technicianId===user.id&&selected.status==="attribuee"&&<button className="btn primary" onClick={()=>transition("en_cours")}>{en?"Start PM":"Démarrer la PM"}</button>}
-      {user?.role==="technicien"&&selected.technicianId===user.id&&selected.status==="en_cours"&&<><textarea rows="3" placeholder={en?"Remarks":"Remarques"} value={remarks} onChange={event=>{setRemarks(event.target.value);setChecklistDirty(true);}}/><button className="btn secondary" onClick={saveChecklist}>{en?"Save checklist":"Enregistrer la checklist"}</button><input value={signature} onChange={event=>setSignature(event.target.value)} placeholder={en?"Type your name as electronic signature":"Saisir votre nom comme signature électronique"}/><button className="btn primary" disabled={busy||!signature} onClick={complete}>{en?"Sign and submit":"Signer et transmettre"}</button></>}
-      {selected.status==="soumise"&&((user?.role==="superviseur"&&selected.supervisorId===user.id)||isManager)&&<><input value={signature} onChange={event=>setSignature(event.target.value)} placeholder={en?"Type approver name":"Saisir le nom de l'approbateur"}/><button className="btn primary" disabled={busy||!signature} onClick={approveReport}>{en?"Approve signed report":"Approuver le rapport signé"}</button></>}
-      {selected.status==="terminee"&&selected.supervisorSignature&&<div className="badge ok">{en?"Final report approved":"Rapport final approuvé"} · {selected.supervisorSignature}</div>}
+      {user?.role==="technicien"&&selected.technicianId===user.id&&selected.status==="en_cours"&&<><textarea rows="3" placeholder={en?"Remarks":"Remarques"} value={remarks} onChange={event=>{setRemarks(event.target.value);setChecklistDirty(true);}}/><button className="btn secondary" onClick={saveChecklist}>{en?"Save checklist":"Enregistrer la checklist"}</button><SignatureCanvasPad title={en?"Technician signature":"Signature du technicien"} lang={lang} onSave={data=>setSignature(data)}/><button className="btn primary" disabled={busy||!signature} onClick={complete}>{en?"Sign and submit":"Signer et transmettre"}</button></>}
+      {selected.status==="soumise"&&((user?.role==="superviseur"&&selected.supervisorId===user.id)||isManager)&&<><SignatureCanvasPad title={en?"Approver signature":"Signature de l'approbateur"} lang={lang} onSave={data=>setSignature(data)}/><button className="btn primary" disabled={busy||!signature} onClick={approveReport}>{en?"Approve signed report":"Approuver le rapport signé"}</button></>}
+      {selected.status==="terminee"&&selected.supervisorSignature&&<div className="badge ok">{en?"Final report approved":"Rapport final approuvé"}</div>}
       {selected.status==="approuvee"&&selected.approvedBy&&<div className="badge info">{en?"Schedule approved; assignment required":"Planning approuvé; attribution requise"}</div>}
+      <div className="no-print" style={{marginTop:12}}><button className="btn secondary" onClick={()=>window.print()}><Icon name="printer" size={13}/>{en?" Print / Save as PDF":" Imprimer / Enregistrer en PDF"}</button></div>
+      <PrintablePmForm sheet={selected} equipment={toArr(equipments).find(item=>item.tag===selected.equipmentTag)} users={safeUsers} lang={lang}/>
     </Drawer>}
   </div>;
 }
