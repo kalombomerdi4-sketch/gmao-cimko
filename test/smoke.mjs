@@ -172,6 +172,19 @@ await check("les fiches PM mensuelles suivent approbation, attribution, exécuti
   assert.equal(register131.length, 21, "le registre source 300 page 1 doit reprendre les 21 équipements du 131");
   assert.equal(generated.body.sheets.filter(item=>item.sourceSheet==="DCS.pdf").length, 61, "les équipements DCS doivent être importés du registre source");
   assert.equal(generated.body.sheets.filter(item=>item.sourceSheet==="HVAC.pdf").length, 55, "les unités HVAC doivent être importées du registre source");
+  assert.equal(generated.body.sheets.filter(item=>item.sourceSheet==="OTHER ELECTRICAL.pdf"&&item.sourcePage===5).length, 6, "les six pompes du registre Dewatering doivent être planifiées");
+  const generatorSheet=generated.body.sheets.find(item=>item.sourceSheet==="OTHER ELECTRICAL.pdf"&&item.sourcePage===6);
+  assert.ok(generatorSheet, "le générateur doit être planifié selon sa cadence source");
+  assert.equal(generatorSheet.frequency,"2D");
+  assert.ok(generatorSheet.checklist.some(item=>item.requiresValue&&/Running hours/i.test(item.label)), "les heures moteur doivent être des valeurs requises");
+  const transformerSheet=generated.body.sheets.find(item=>item.equipmentTag==="900.HT100T01");
+  assert.ok(transformerSheet?.checklist.some(item=>item.sourceSheet==="OTHER ELECTRICAL.pdf"&&/oil and winding temperature/i.test(item.label)), "la gamme mensuelle transformateur doit conserver ses tâches et sa source");
+  if ([6,12].includes(Number(month.slice(5,7)))) assert.ok(transformerSheet.checklist.some(item=>/silica gel/i.test(item.label)), "la tâche semestrielle transformateur doit revenir à l'échéance");
+  if (Number(month.slice(5,7))===12) {
+    const earthingSheets=generated.body.sheets.filter(item=>item.sourceSheet==="OTHER ELECTRICAL.pdf"&&(item.sourcePage===7||item.sourcePage===8));
+    assert.equal(earthingSheets.length,41,"les 41 points de mise à la terre annuels doivent être planifiés");
+    assert.ok(earthingSheets.every(item=>item.checklist.filter(field=>field.requiresValue).length===4), "les quatre mesures ohmiques rainy/dry doivent être obligatoires");
+  }
   if ([3,6,9,12].includes(Number(month.slice(5,7)))) assert.equal(generated.body.sheets.filter(item=>item.sourceSheet==="OFFICE AND ACCOMODATION.pdf").length, 85, "les fiches trimestrielles Office doivent être générées sur les mois du trimestre");
   assert.equal(sheet.areaCode, "100", "la PM doit être regroupée sous la zone mère");
   assert.equal(sheet.status, "brouillon");
@@ -294,7 +307,11 @@ await check("le rapport OT est partagé avec le registre et clôture le planning
 await check("catalogue maître durable : tags uniques, feuilles sources et gammes PM", async () => {
   const r = await call("/api/equipments", { token: T });
   assert.equal(r.status, 200, r.raw);
-  assert.ok(r.body.length >= 1100, `catalogue attendu, reçu ${r.body.length} équipements`);
+  assert.ok(r.body.length >= 1421, `catalogue attendu, reçu ${r.body.length} équipements`);
+  assert.equal(r.body.filter(item=>item.tag.startsWith("DEWATERING.")).length,6);
+  assert.equal(r.body.filter(item=>item.tag.startsWith("EARTHING.")).length,41);
+  assert.ok(r.body.find(item=>item.tag==="800.EG610")?.pmSchedule?.some(task=>task.sourceSheet==="OTHER ELECTRICAL.pdf"&&task.frequency==="2D"));
+  assert.ok(r.body.find(item=>item.tag==="900.HT100T01")?.pmSchedule?.some(task=>task.frequency==="6M"));
   assert.equal(new Set(r.body.map(item => item.tag)).size, r.body.length);
   assert.ok(r.body.some(item => item.pmChecklist?.length > 0 || item.pmSchedule?.length > 0));
   assert.ok(r.body.some(item => item.sourceSheets?.length > 0));

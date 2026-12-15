@@ -76,7 +76,7 @@ router.post("/generate", (req, res, next) => {
           sourceSheet:item?.sourceSheet || sourceDoc.file || "",
           sourcePage:item?.sourcePage || sourceDoc.page || null,
         }));
-        let source = schedule.length ? schedule : fallback;
+        let source = (asset.pmSchedule||[]).length ? schedule : fallback;
         if (!source.length) continue;
         // The electrical source registers have four distinct vibration columns.
         // Split the generic vibration point so each bearing reading is recorded separately.
@@ -92,10 +92,12 @@ router.post("/generate", (req, res, next) => {
           id:`${asset.tag}-${index+1}`,
           label:String(item.task || item.label || `Inspection ${index+1}`).slice(0,500),
           checkType:String(item.checkType || "R"),
+          frequency:String(item.frequency || "M").toUpperCase(),
           checked:false,
           value:"",
-          requiresValue:/\b(temperature|température|courant|tension|pression|débit|vitesse|étalonnage|niveau|relevé|current|voltage|pressure|flow|speed|calibration|set.?point|reading|level|rpm|amperage)\b/i.test(String(item.task || item.label || "")) || (/\bvibration\b/i.test(String(item.task||item.label||"")) && /\b(?:DE|NDE)\s*\(/i.test(String(item.task||item.label||""))),
+          requiresValue:/\b(temperature|température|courant|tension|pression|débit|vitesse|étalonnage|niveau|relevé|current|voltage|pressure|flow|speed|calibration|set.?point|reading|level|rpm|amperage|running hours|on time|off time|duration|ohm|value 1|value 2|ampere)\b/i.test(String(item.task || item.label || "")) || (/\bvibration\b/i.test(String(item.task||item.label||"")) && /\b(?:DE|NDE)\b/i.test(String(item.task||item.label||"")) ),
           unit:String(item.unit || ""),
+          instruction:String(item.instruction || ""),
           sourceSheet:String(item.sourceSheet || "").slice(0,160),
           sourcePage:Number(item.sourcePage || 0) || null,
         }));

@@ -622,6 +622,18 @@ function importMasterEquipmentCatalog() {
   // locales; une transaction SQL explicite peut perdre son état avant COMMIT.
   // Les adaptateurs SQLite locaux gardent l'import atomique.
   const transactional = db.kind !== "turso";
+  const selectCatalogRows=db.prepare("SELECT id,sourceSheets,pmChecklist,pmSchedule FROM equipments WHERE tag=?");
+  const mergeCatalogRows=db.prepare("UPDATE equipments SET sourceSheets=?,pmChecklist=?,pmSchedule=?,updated_at=? WHERE tag=?");
+  const parseList=value=>{try{const parsed=JSON.parse(value||"[]");return Array.isArray(parsed)?parsed:null;}catch{return null;}};
+  const mergeList=(current,incoming,keyOf)=>{
+    if(!current||!Array.isArray(incoming))return current;
+    const result=[...current],seen=new Set(current.map(keyOf));
+    for(const item of incoming){const key=keyOf(item);if(!seen.has(key)){seen.add(key);result.push(item);}}
+    return result;
+  };
+  const sourceKey=item=>`${item?.file||""}:${item?.page||""}`;
+  const checklistKey=item=>typeof item==="string"?`text:${item.trim().toLowerCase()}`:`${item?.sourceSheet||""}:${item?.sourcePage||""}:${item?.task||item?.label||""}:${item?.checkType||""}`;
+  const scheduleKey=item=>`${item?.sourceSheet||""}:${item?.sourcePage||""}:${item?.frequency||""}:${item?.checkType||""}:${item?.task||item?.label||""}:${item?.unit||""}`;
   if (transactional) db.exec("BEGIN IMMEDIATE");
   try {
     for (const e of SEED_EQUIPMENTS) {
@@ -633,6 +645,16 @@ function importMasterEquipmentCatalog() {
         e.sourceTag || e.tag, JSON.stringify(e.sourceSheets || []), JSON.stringify(e.pmChecklist || []),
         JSON.stringify(e.pmSchedule || []), ts, ts
       );
+      const current=selectCatalogRows.get(e.tag);
+      if(!current)continue;
+      const sourceSheets=mergeList(e.sourceSheets||[],parseList(current.sourceSheets),sourceKey);
+      const pmChecklist=mergeList(e.pmChecklist||[],parseList(current.pmChecklist),checklistKey);
+      const pmSchedule=mergeList(e.pmSchedule||[],parseList(current.pmSchedule),scheduleKey);
+      if(sourceSheets&&pmChecklist&&pmSchedule&&(
+        JSON.stringify(sourceSheets)!==JSON.stringify(parseList(current.sourceSheets))||
+        JSON.stringify(pmChecklist)!==JSON.stringify(parseList(current.pmChecklist))||
+        JSON.stringify(pmSchedule)!==JSON.stringify(parseList(current.pmSchedule))
+      ))mergeCatalogRows.run(JSON.stringify(sourceSheets),JSON.stringify(pmChecklist),JSON.stringify(pmSchedule),ts,e.tag);
     }
     if (transactional) db.exec("COMMIT");
     else if (typeof db.sync === "function") db.sync();
