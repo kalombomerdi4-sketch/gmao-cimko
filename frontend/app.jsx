@@ -4701,6 +4701,7 @@ function App() {
   const [prefillOt, setPrefillOt] = useState(null);
   const [targetEquip, setTargetEquip] = useState(null);
   const [toast, setToast] = useState(null);
+  const [dataLoadFailures, setDataLoadFailures] = useState([]);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 3000); };
@@ -4767,12 +4768,13 @@ function App() {
       {name:"notifications",load:()=>Api.get("/api/notifications"),apply:value=>setNotifs(toArr(value,"notifications"))},
     ];
     const results=await Promise.allSettled(resources.map(resource=>resource.load()));
-    let complete=true;
+    const failures=[];
     results.forEach((result,index)=>{
       if(result.status==="fulfilled")resources[index].apply(result.value);
-      else{complete=false;console.error(`Chargement ${resources[index].name}:`,result.reason);}
+      else{failures.push(resources[index].name);console.error(`Chargement ${resources[index].name}:`,result.reason);}
     });
-    return complete;
+    setDataLoadFailures(failures);
+    return failures.length===0;
   };
 
   useEffect(() => {
@@ -4887,10 +4889,14 @@ function App() {
       <ToastArea msg={toast} onClear={() => setToast(null)} />
 
       {/* BANDEAU PERMANENT DE SYNCHRONISATION */}
-      <div className="sync-bar" style={{ background: !isOnline ? "#C0392B" : "#0E3A5C" }}>
+      <div className="sync-bar" style={{ background: !isOnline ? "#C0392B" : dataLoadFailures.length ? "#A66A00" : "#0E3A5C" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Icon name={isOnline ? "wifi" : "wifi-off"} size={13} />
-          <span>{isOnline ? "Connecté au réseau de l'usine (Songololo)" : "Mode hors-ligne — Données sécurisées localement"}</span>
+          <Icon name={!isOnline ? "wifi-off" : dataLoadFailures.length ? "alert-triangle" : "wifi"} size={13} />
+          <span>{!isOnline
+            ? "Mode hors-ligne — Données sécurisées localement"
+            : dataLoadFailures.length
+              ? `${lang === "en" ? "Data unavailable" : "Données non chargées"} : ${dataLoadFailures.join(", ")}`
+              : "Connecté au réseau de l'usine (Songololo)"}</span>
         </div>
         <button
           onClick={async () => {
