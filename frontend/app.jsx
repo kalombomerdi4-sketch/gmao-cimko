@@ -2611,6 +2611,7 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
   const [detail, setDetail] = useState(null);
   const [selectedPlanTechnician, setSelectedPlanTechnician] = useState("");
   const [planTasks, setPlanTasks] = useState([]);
+  const eligibleTechnicians = toArr(users).filter(person => person?.role === "technicien" && person?.actif);
   const canEditPlan = user?.permissions?.includes("plan_edit") || user?.role === "gestionnaire";
   useEffect(() => { setSelectedPlanTechnician(""); }, [detail?.id]);
 
