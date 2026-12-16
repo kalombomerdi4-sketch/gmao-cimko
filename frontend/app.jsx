@@ -4757,26 +4757,22 @@ function App() {
   }, []);
 
   const loadData = async () => {
-    if (!user) return;
-    try {
-      const allowed = user.allowedModules || [];
-      const [dir, eq, list, pts, ntf] = await Promise.all([
-        Api.get("/api/directory"),
-        Api.get("/api/equipments"),
-        allowed.includes("ot") ? Api.get("/api/ots") : Promise.resolve([]),
-        allowed.includes("stock") ? Api.get("/api/parts") : Promise.resolve([]),
-        Api.get("/api/notifications")
-      ]);
-      setUsers(toArr(dir, "users"));
-      setEquipments(toArr(eq, "equipments"));
-      setOts(toArr(list, "ots"));
-      setParts(toArr(pts, "parts"));
-      setNotifs(toArr(ntf, "notifications"));
-      return true;
-    } catch (e) {
-      console.error("Chargement données:", e);
-      return false;
-    }
+    if (!user) return false;
+    const allowed = user.allowedModules || [];
+    const resources = [
+      {name:"annuaire",load:()=>Api.get("/api/directory"),apply:value=>setUsers(toArr(value,"users"))},
+      {name:"équipements",load:()=>Api.get("/api/equipments"),apply:value=>setEquipments(toArr(value,"equipments"))},
+      {name:"ordres de travail",load:()=>allowed.includes("ot")?Api.get("/api/ots"):Promise.resolve([]),apply:value=>setOts(toArr(value,"ots"))},
+      {name:"stock",load:()=>allowed.includes("stock")?Api.get("/api/parts"):Promise.resolve([]),apply:value=>setParts(toArr(value,"parts"))},
+      {name:"notifications",load:()=>Api.get("/api/notifications"),apply:value=>setNotifs(toArr(value,"notifications"))},
+    ];
+    const results=await Promise.allSettled(resources.map(resource=>resource.load()));
+    let complete=true;
+    results.forEach((result,index)=>{
+      if(result.status==="fulfilled")resources[index].apply(result.value);
+      else{complete=false;console.error(`Chargement ${resources[index].name}:`,result.reason);}
+    });
+    return complete;
   };
 
   useEffect(() => {
