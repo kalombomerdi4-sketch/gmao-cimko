@@ -743,7 +743,10 @@ function seedIfEmpty() {
   return true;
 }
 
-importMasterEquipmentCatalog();
+// L'import du catalogue Master est explicite : 1 421 équipements et plusieurs
+// milliers de contrôles rendent une synchronisation synchrone au démarrage
+// trop longue pour le contrôle de port du fournisseur d'hébergement.
+if (config.syncMasterCatalog) importMasterEquipmentCatalog();
 if (config.seedDemo) seedIfEmpty();
 normalizeLegacyOtStatuses();
 
