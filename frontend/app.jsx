@@ -619,6 +619,22 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .pm-register-electrical th:nth-child(5) { width:46px; }
 .pm-register-electrical th:nth-child(7) { width:150px; }
 .pm-register-electrical th:nth-child(15) { width:155px; }
+.pm-view-switch { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0; }
+.pm-view-switch .btn.selected { background:#175582; color:#fff; border-color:#175582; }
+.pm-planning-scroll { overflow:auto; max-height:68vh; border:1px solid #D3DBE1; background:#fff; }
+.pm-planning-table { border-collapse:collapse; width:100%; min-width:1760px; table-layout:fixed; font-size:10px; }
+.pm-planning-table th,.pm-planning-table td { border:1px solid #c3cbd1; padding:4px; text-align:center; vertical-align:middle; }
+.pm-planning-table thead th { position:sticky; top:0; z-index:2; background:#eef1f3; }
+.pm-planning-table .pm-planning-asset { min-width:230px; text-align:left; position:sticky; left:0; z-index:1; background:#fff; }
+.pm-planning-table thead .pm-planning-asset { z-index:3; background:#eef1f3; }
+.pm-planning-table .pm-planning-area { min-width:70px; }
+.pm-planning-table .pm-planning-slot { width:29px; min-width:29px; padding:2px; }
+.pm-planning-table .pm-planning-slot.active { color:#175582; font-weight:900; font-size:15px; background:#eef7fd; }
+.pm-planning-table .pm-planning-week { background:#dfe8ed; }
+.pm-planning-table .pm-planning-actions { min-width:180px; }
+.pm-planning-empty { padding:18px; color:#667784; }
+.pm-planning-date { width:132px; min-width:132px; }
+@media (max-width:760px) { .pm-planning-table { min-width:1500px; } .pm-planning-table .pm-planning-asset { min-width:190px; } }
 .pm-cell-input { width:100%; min-width:40px; box-sizing:border-box; border:0; border-bottom:1px solid #aab2b8; border-radius:0; padding:4px 2px; font:inherit; color:#111; background:transparent; text-align:center; }
 .pm-cell-input:focus { outline:2px solid #175582; background:#f3faff; }
 .pm-register-actions .signature-pad { max-width:380px; }
@@ -3812,8 +3828,12 @@ function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }
   const [busy, setBusy] = useState(false);
   const [equipmentFilter, setEquipmentFilter] = useState("");
   const [areaFilter, setAreaFilter] = useState("");
-  const isManager = ["gestionnaire","manager","deputy"].includes(user?.role);
+  const [disciplineFilter, setDisciplineFilter] = useState("");
+  const [viewMode, setViewMode] = useState("planning");
+  const isManager = ["gestionnaire","manager","deputy","assistant"].includes(user?.role) && (user?.role === "gestionnaire" || user?.permissions?.includes("plan_edit"));
   const safeUsers = toArr(users);
+  const safeEquipments = toArr(equipments);
+  const equipmentByTag = useMemo(() => new Map(safeEquipments.map(item => [item.tag,item])), [safeEquipments]);
   const fetchSheets = async () => {
     setBusy(true);
     try {
@@ -3830,14 +3850,20 @@ function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }
     fetch("/assets/source-registers/pm-page-rows.json").then(response=>response.ok?response.json():{}).then(setPageRows).catch(()=>{});
   },[]);
   const normalizeArea=value=>{const numeric=Number.parseInt(String(value||""),10);return Number.isFinite(numeric)?String(Math.floor(numeric/100)*100).padStart(3,"0"):String(value||"");};
-  const filtered = sheets.filter(sheet => (!areaFilter || normalizeArea(sheet.areaCode) === areaFilter) && (!equipmentFilter || `${sheet.equipmentTag} ${sheet.areaCode}`.toLowerCase().includes(equipmentFilter.toLowerCase())));
+  const disciplines=[...new Set(safeEquipments.map(item=>item.discipline||item.subdept).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const filtered = sheets.filter(sheet => {
+    const equipment=equipmentByTag.get(sheet.equipmentTag);
+    return (!areaFilter || normalizeArea(sheet.areaCode) === areaFilter)
+      && (!equipmentFilter || `${sheet.equipmentTag} ${equipment?.name||""} ${sheet.areaCode}`.toLowerCase().includes(equipmentFilter.toLowerCase()))
+      && (!disciplineFilter || (equipment?.discipline||equipment?.subdept)===disciplineFilter);
+  });
   const registerGroups = (()=>{
     const map=new Map();
-    for(const sheet of sheets){
+    for(const sheet of filtered){
       const key=sheet.sourceSheet&&sheet.sourcePage?`${sheet.sourceSheet}:${sheet.sourcePage}`:`equipment:${sheet.equipmentTag}`;
       if(!map.has(key))map.set(key,{key,sheets:[]});map.get(key).sheets.push(sheet);
     }
-    return [...map.values()].filter(group=>group.sheets.some(sheet=>(!areaFilter||normalizeArea(sheet.areaCode)===areaFilter)&&(!equipmentFilter||`${sheet.equipmentTag} ${sheet.areaCode}`.toLowerCase().includes(equipmentFilter.toLowerCase()))));
+    return [...map.values()];
   })();
   const selectedGroup = selected ? sheets.filter(sheet=>sheet.sourceSheet===selected.sourceSheet&&sheet.sourcePage===selected.sourcePage&&sheet.dueDate===selected.dueDate&&(selected.sourceSheet&&selected.sourcePage?true:sheet.equipmentTag===selected.equipmentTag)) : [];
   const updateRegisterRows = updated => {
@@ -3854,12 +3880,23 @@ function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }
     try { exportPmWorkbook(filtered,equipments,month,lang,pageTitles,pageRows); }
     catch(error) { showToast(error.message,"error"); }
   };
-  const areas=[...new Set([...sheets.map(sheet=>normalizeArea(sheet.areaCode)),...toArr(equipments).map(item=>normalizeArea(item.zoneId))].filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const areas=[...new Set([...sheets.map(sheet=>normalizeArea(sheet.areaCode)),...safeEquipments.map(item=>normalizeArea(item.zoneId))].filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const dayLabels=en?["M","T","W","T","F","S"]:["L","M","M","J","V","S"];
+  const planningSlots=Array.from({length:24},(_,index)=>({index,week:Math.floor(index/6)+1,day:dayLabels[index%6]}));
+  const planningSlotsFor=sheet=>{const source=Array.isArray(sheet.plannedSlots)?sheet.plannedSlots:[];if(source.length)return source;const value=sheet.plannedDate||(sheet.status==="brouillon"?"":sheet.dueDate);if(!value)return [];const day=Number(String(value).slice(8,10)),weekday=new Date(`${value}T00:00:00Z`).getUTCDay();if(!Number.isFinite(day)||day<1||weekday===0)return [];return [Math.min(3,Math.floor((day-1)/7))*6+weekday-1];};
+  const planningRows=[...filtered].sort((a,b)=>String(a.areaCode).localeCompare(String(b.areaCode),undefined,{numeric:true})||String(a.sourceSheet).localeCompare(String(b.sourceSheet))||String(a.equipmentTag).localeCompare(String(b.equipmentTag),undefined,{numeric:true}));
+  async function updateScheduleDate(sheet,plannedDate){
+    if(!plannedDate||plannedDate===sheet.plannedDate)return;
+    try{const updated=await Api.put(`/api/pm/${sheet.id}/schedule`,{plannedDate});setSheets(rows=>rows.map(row=>row.id===updated.id?updated:row));showToast(en?"Planned date updated.":"Date prévue mise à jour.");}
+    catch(error){showToast(error.message,"error");fetchSheets();}
+  }
   const pmStatusLabel = status => ({brouillon:en?"Draft":"Brouillon",approuvee:en?"Schedule approved":"Planning approuvé",attribuee:en?"Assigned":"Attribuée",en_cours:en?"In progress":"En cours",soumise:en?"Submitted":"Soumise",terminee:en?"Approved / closed":"Approuvée / terminée",annulee:en?"Cancelled":"Annulée"}[status] || status);
   return <div className="module">
-    <div className="module-header"><div className="module-title-block"><div className="title">{en?"Monthly preventive maintenance":"Maintenance préventive mensuelle"}</div><div className="sub">{en?"Equipment-specific checklists, approvals and signed reports":"Checklists propres aux équipements, approbations et rapports signés"}</div></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input type="month" value={month} onChange={event=>setMonth(event.target.value)}/><button className="btn secondary" onClick={exportCsv}>{en?"Export Excel workbook":"Exporter le classeur Excel"}</button><button className="btn secondary" disabled={!selected} onClick={()=>printOnly("pm-form")}>{en?"Print selected form / PDF":"Imprimer la fiche ouverte / PDF"}</button>{isManager&&<button className="btn primary" onClick={generate} disabled={busy}>{en?"Generate month":"Générer le mois"}</button>}</div></div>
-    <div className="toolbar"><div className="search"><Icon name="search" size={14}/><input placeholder={en?"Equipment or area":"Équipement ou zone"} value={equipmentFilter} onChange={event=>setEquipmentFilter(event.target.value)}/></div><select value={areaFilter} onChange={event=>setAreaFilter(event.target.value)}><option value="">{en?"All parent areas":"Toutes les zones mères"}</option>{areas.map(area=><option key={area} value={area}>{area}</option>)}</select><span className="badge info">{registerGroups.length} {en?"source registers":"registres sources"}</span></div>
-    <div className="table-wrap"><table><thead><tr><th>{en?"Source document / form":"Document source / formulaire"}</th><th>{en?"Parent area":"Zone mère"}</th><th>{en?"Due date":"Échéance"}</th><th>{en?"Equipment lines":"Lignes équipement"}</th><th>{en?"Progress":"Avancement"}</th><th/></tr></thead><tbody>{registerGroups.map(group=>{const first=group.sheets[0];const complete=group.sheets.filter(row=>row.status==="terminee").length;const submitted=group.sheets.filter(row=>row.status==="soumise").length;const title=pmRegisterTitle(first,pageTitles,toArr(equipments).find(item=>item.tag===first.equipmentTag));return <tr key={group.key}><td><b>{title}</b><small className="mono" style={{display:"block",color:COLORS.subtle}}>{first.sourceSheet}{first.sourcePage?` · p.${first.sourcePage}`:""}</small></td><td>{first.areaCode}{[...new Set(group.sheets.map(row=>row.equipmentTag.slice(0,3)))].length>1?` · ${[...new Set(group.sheets.map(row=>row.equipmentTag.slice(0,3)))].join(", ")}`:""}</td><td>{first.dueDate}</td><td>{group.sheets.length}</td><td><span className={`badge ${complete===group.sheets.length?"ok":submitted?"warn":"info"}`}>{complete===group.sheets.length?pmStatusLabel("terminee"):submitted?`${submitted}/${group.sheets.length} ${pmStatusLabel("soumise")}`:pmStatusLabel(first.status)}</span></td><td><button className="btn secondary tiny" onClick={()=>setSelected(first)}>{en?"Open register":"Ouvrir le registre"}</button></td></tr>;})}</tbody></table>{!registerGroups.length&&<div style={{padding:20,color:COLORS.muted}}>{en?"No source registers for this month. Generate the monthly plan.":"Aucun registre source pour ce mois. Générez le planning mensuel."}</div>}</div>
+    <div className="module-header"><div className="module-title-block"><div className="title">{en?"Monthly preventive maintenance":"Maintenance préventive mensuelle"}</div><div className="sub">{en?"Equipment plan, source-specific PM forms, signatures and export":"Planning par équipement, fiches PM des registres sources, signatures et export"}</div></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input aria-label={en?"Planning month":"Mois du planning"} type="month" value={month} onChange={event=>setMonth(event.target.value)}/><button className="btn secondary" onClick={exportCsv}>{en?"Export Excel workbook":"Exporter le classeur Excel"}</button><button className="btn secondary" disabled={!selected} onClick={()=>printOnly("pm-form")}>{en?"Print selected form / PDF":"Imprimer la fiche ouverte / PDF"}</button>{isManager&&<button className="btn primary" onClick={generate} disabled={busy}>{busy?(en?"Loading…":"Chargement…"):(en?"Generate month":"Générer le mois")}</button>}</div></div>
+    <div className="toolbar"><div className="search"><Icon name="search" size={14}/><input placeholder={en?"Equipment, tag or area":"Équipement, tag ou zone"} value={equipmentFilter} onChange={event=>setEquipmentFilter(event.target.value)}/></div><select value={areaFilter} onChange={event=>setAreaFilter(event.target.value)}><option value="">{en?"All parent areas":"Toutes les zones mères"}</option>{areas.map(area=><option key={area} value={area}>{area}</option>)}</select><select value={disciplineFilter} onChange={event=>setDisciplineFilter(event.target.value)}><option value="">{en?"All disciplines":"Toutes les disciplines"}</option>{disciplines.map(discipline=><option key={discipline} value={discipline}>{discipline}</option>)}</select><span className="badge info">{filtered.length} {en?"equipment lines":"lignes équipement"}</span></div>
+    <div className="pm-view-switch"><button className={`btn tiny ${viewMode==="planning"?"selected":"secondary"}`} onClick={()=>setViewMode("planning")}>{en?"Monthly plan":"Planning mensuel"}</button><button className={`btn tiny ${viewMode==="registers"?"selected":"secondary"}`} onClick={()=>setViewMode("registers")}>{en?"Source registers":"Registres sources"} · {registerGroups.length}</button><span style={{fontSize:11,color:COLORS.muted,alignSelf:"center"}}>{en?"Select an equipment line to open its source form.":"Choisis une ligne équipement pour ouvrir sa fiche source."}</span></div>
+    {viewMode==="planning"&&<div className="pm-planning-scroll"><table className="pm-planning-table"><thead><tr><th className="pm-planning-asset" rowSpan={2}>{en?"Equipment / task":"Équipement / tâche"}</th><th className="pm-planning-area" rowSpan={2}>{en?"Area":"Zone"}</th><th rowSpan={2}>{en?"Discipline":"Discipline"}</th><th rowSpan={2}>{en?"Technician":"Technicien"}</th>{[1,2,3,4].map(week=><th className="pm-planning-week" key={week} colSpan={6}>{en?`Week ${week}`:`${week}${week===1?"re":"e"} semaine`}</th>)}<th rowSpan={2}>{en?"Planned date":"Date prévue"}</th><th rowSpan={2}>{en?"State":"État"}</th><th className="pm-planning-actions" rowSpan={2}/></tr><tr>{planningSlots.map(slot=><th className="pm-planning-slot" key={slot.index}>{slot.day}</th>)}</tr></thead><tbody>{planningRows.map((sheet,index)=>{const equipment=equipmentByTag.get(sheet.equipmentTag);const slots=planningSlotsFor(sheet);const activeSlots=new Set(slots);const technician=safeUsers.find(person=>person.id===sheet.technicianId);return <tr key={sheet.id}><td className="pm-planning-asset"><b>{equipment?.sourceTag||sheet.equipmentTag}</b><span style={{marginLeft:6,color:COLORS.muted}}>{equipment?.name||""}</span><small style={{display:"block",color:COLORS.subtle}}>{sheet.sourceSheet}{sheet.sourcePage?` · p.${sheet.sourcePage}`:""} · {sheet.frequency}</small></td><td>{sheet.areaCode}</td><td>{equipment?.discipline||equipment?.subdept||sheet.dept}</td><td>{technician?.nom||"—"}</td>{planningSlots.map(daySlot=><td className={`pm-planning-slot ${activeSlots.has(daySlot.index)?"active":""}`} key={daySlot.index} title={activeSlots.has(daySlot.index)?`${sheet.equipmentTag} · ${sheet.plannedDate||sheet.dueDate}`:""}>{activeSlots.has(daySlot.index)?"✓":""}</td>)}<td className="pm-planning-date">{isManager&&sheet.status==="brouillon"?<input aria-label={`${en?"Planned date":"Date prévue"} ${sheet.equipmentTag}`} type="date" min={`${month}-01`} max={`${month}-${String(new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()).padStart(2,"0")}`} value={sheet.plannedDate||""} onChange={event=>updateScheduleDate(sheet,event.target.value)}/>:sheet.plannedDate||sheet.dueDate}</td><td><span className={`badge ${sheet.status==="terminee"?"ok":sheet.status==="soumise"?"warn":"info"}`}>{pmStatusLabel(sheet.status)}</span></td><td><button className="btn secondary tiny" onClick={()=>setSelected(sheet)}>{en?"Open register":"Ouvrir le registre"}</button></td></tr>;})}</tbody></table>{!planningRows.length&&<div className="pm-planning-empty">{en?"No PM sheets for this month. Generate the monthly plan.":"Aucune fiche PM pour ce mois. Génère le planning mensuel."}</div>}</div>}
+    {viewMode==="registers"&&<div className="table-wrap"><table><thead><tr><th>{en?"Source document / form":"Document source / formulaire"}</th><th>{en?"Parent area":"Zone mère"}</th><th>{en?"Due date":"Échéance"}</th><th>{en?"Equipment lines":"Lignes équipement"}</th><th>{en?"Progress":"Avancement"}</th><th/></tr></thead><tbody>{registerGroups.map(group=>{const first=group.sheets[0];const complete=group.sheets.filter(row=>row.status==="terminee").length;const submitted=group.sheets.filter(row=>row.status==="soumise").length;const title=pmRegisterTitle(first,pageTitles,equipmentByTag.get(first.equipmentTag));return <tr key={group.key}><td><b>{title}</b><small className="mono" style={{display:"block",color:COLORS.subtle}}>{first.sourceSheet}{first.sourcePage?` · p.${first.sourcePage}`:""}</small></td><td>{first.areaCode}</td><td>{first.dueDate}</td><td>{group.sheets.length}</td><td><span className={`badge ${complete===group.sheets.length?"ok":submitted?"warn":"info"}`}>{complete===group.sheets.length?pmStatusLabel("terminee"):submitted?`${submitted}/${group.sheets.length} ${pmStatusLabel("soumise")}`:pmStatusLabel(first.status)}</span></td><td><button className="btn secondary tiny" onClick={()=>setSelected(first)}>{en?"Open register":"Ouvrir le registre"}</button></td></tr>;})}</tbody></table>{!registerGroups.length&&<div style={{padding:20,color:COLORS.muted}}>{en?"No source registers for this month. Generate the monthly plan.":"Aucun registre source pour ce mois. Générez le planning mensuel."}</div>}</div>}
     {selected&&selectedGroup.length>0&&<PMRegisterDrawer key={`${selected.sourceSheet}:${selected.sourcePage}:${selected.dueDate}`} rows={selectedGroup} equipments={equipments} users={safeUsers} lang={lang} user={user} pageTitles={pageTitles} pageRows={pageRows} onClose={()=>setSelected(null)} onRowsUpdated={updateRegisterRows} showToast={showToast}/>}
   </div>;
 }
