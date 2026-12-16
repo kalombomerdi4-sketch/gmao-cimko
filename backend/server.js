@@ -9,7 +9,7 @@ import rateLimit from "express-rate-limit";
 import path from "node:path";
 import fs from "node:fs";
 import { config } from "./config.js";
-import { db, seedIfEmpty } from "./db.js";
+import { db, seedIfEmpty, syncMasterCatalogInBackground } from "./db.js";
 
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/users.routes.js";
@@ -154,13 +154,16 @@ app.use((err, req, res, next) => {
 /* ------------------------------- Démarrage ---------------------------- */
 if (config.seedDemo && fs.existsSync(path.join(config.dataDir, "gmao.db"))) {
   const n = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
-  if (n === 0) seedIfEmpty();
+  if (n === 0) void seedIfEmpty().catch((error) => console.error("[seed] échec:", error.message));
 }
 
 const server = app.listen(config.port, config.host, () => {
   console.log(`GMAO CIMKO opérationnelle sur http://localhost:${config.port}`);
   sendDailyPmReminders();
   sendDailyOverdueReminders();
+  if (config.syncMasterCatalog) {
+    setTimeout(() => { void syncMasterCatalogInBackground(); }, 1000);
+  }
 });
 const reminderInterval = setInterval(() => {
   sendDailyPmReminders();

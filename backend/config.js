@@ -64,9 +64,8 @@ export const config = {
 
   allowSelfRegister: bool(env.ALLOW_SELF_REGISTER, false),
   seedDemo: bool(env.SEED_DEMO, false),
-  // Le catalogue Master contient 1 421 équipements / plusieurs milliers de tâches.
-  // Ne pas le resynchroniser de manière bloquante à chaque démarrage de l'API.
-  syncMasterCatalog: bool(env.SYNC_MASTER_CATALOG, false),
+  // Synchronisation du catalogue Master en arrière-plan après ouverture HTTP.
+  syncMasterCatalog: bool(env.SYNC_MASTER_CATALOG, true),
   seedPassword: env.SEED_PASSWORD || "Cimko@2026",
   exposeResetToken: bool(env.EXPOSE_RESET_TOKEN, !isProd),
 
