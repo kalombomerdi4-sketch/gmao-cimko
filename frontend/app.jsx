@@ -2143,6 +2143,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
 
       {detail && (
         <OTDrawer 
+          getNextStage={getNextStage}
           ot={detail}
           equipment={toArr(equipments).find(e => e.tag === detail.equipmentTag)}
           users={toArr(users)} 
@@ -2288,7 +2289,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
 // =====================================================================
 // TIROIR OT ENRICHI : 7 ÉTAPES, TIMER, CALCUL COÛTS, 5 POURQUOI & DOUBLE SIGNATURE
 // =====================================================================
-function OTDrawer({ ot, equipment, users, parts, user, onReportSaved, onSaveWorkOrder, onSaveTechSignature, onAssignTech, onApprove, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onTimerAction, onToggleTask }) {
+function OTDrawer({ getNextStage, ot, equipment, users, parts, user, onReportSaved, onSaveWorkOrder, onSaveTechSignature, onAssignTech, onApprove, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onTimerAction, onToggleTask }) {
   const t = I18N[lang] || I18N.fr;
   
   // États 5 Pourquoi (RCA)
