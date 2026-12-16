@@ -19,6 +19,15 @@ const toArr = (v, key) => {
   return [];
 };
 
+function printOnly(target) {
+  document.body.dataset.printTarget = target;
+  const clearTarget = () => {
+    if (document.body.dataset.printTarget === target) delete document.body.dataset.printTarget;
+  };
+  window.addEventListener("afterprint", clearTarget, { once: true });
+  window.print();
+}
+
 class ErrorBoundary extends React.Component {
   constructor(props) { super(props); this.state = { hasError: false, error: null }; }
   static getDerivedStateFromError(error) { return { hasError: true, error }; }
@@ -641,8 +650,13 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 /* Impression A4 du Rapport CIMKO */
 @media print {
   body * { visibility: hidden; }
-  #cimko-pdf-print-area, #cimko-pdf-print-area *, #work-order-print-area, #work-order-print-area *, #pm-print-area, #pm-print-area * { visibility: visible; }
-  #cimko-pdf-print-area {
+  body[data-print-target="cimko-report"] #cimko-pdf-print-area, body[data-print-target="cimko-report"] #cimko-pdf-print-area *,
+  body[data-print-target="work-order"] #work-order-print-area, body[data-print-target="work-order"] #work-order-print-area *,
+  body[data-print-target="pm-form"] #pm-print-area, body[data-print-target="pm-form"] #pm-print-area *,
+  body[data-print-target="equipment-label"] .equipment-label, body[data-print-target="equipment-label"] .equipment-label *,
+  body[data-print-target="org-chart"] .org-tree, body[data-print-target="org-chart"] .org-tree * { visibility: visible; }
+  body[data-print-target="org-chart"] .org-tree, body[data-print-target="equipment-label"] .equipment-label { position:absolute; left:0; top:0; margin:0; }
+  body[data-print-target="cimko-report"] #cimko-pdf-print-area {
     position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 20px;
     background: white !important; color: black !important;
   }
@@ -933,7 +947,7 @@ function QrCodeDisplay({ tag, equipmentId, size = 120 }) {
       containerRef.current.textContent = "QR invalide";
     }
   }, [tag, equipmentId, size]);
-  return <div style={{ display:"inline-flex", flexDirection:"column", alignItems:"center", background:"white", padding:8, borderRadius:8, border:"1px solid #D3DBE1" }}>
+  return <div className="equipment-label" style={{ display:"inline-flex", flexDirection:"column", alignItems:"center", background:"white", padding:8, borderRadius:8, border:"1px solid #D3DBE1" }}>
     <div ref={containerRef} style={{ width:size, height:size, display:"flex", alignItems:"center", justifyContent:"center" }} />
     <span className="mono" style={{ fontSize:10, fontWeight:700, marginTop:4, color:COLORS.primaire }}>{tag}</span>
   </div>;
@@ -1053,7 +1067,7 @@ function PrintableWorkOrder({ report, equipment, users, onClose, lang = "fr" }) 
   const totalCost = laborCost + partsCost;
   return (
     <Modal title={`${L("Ordre de travail","Work Order")} · NYA-ELC-WO-101.00`} onClose={onClose} maxWidth={900}
-      footer={<><button className="btn secondary" onClick={onClose}>{L("Fermer","Close")}</button><button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> {L("Imprimer / Enregistrer en PDF","Print / Save as PDF")}</button></>}>
+      footer={<><button className="btn secondary" onClick={onClose}>{L("Fermer","Close")}</button><button className="btn primary" onClick={() => printOnly("work-order")}><Icon name="printer" size={14} /> {L("Imprimer / Enregistrer en PDF","Print / Save as PDF")}</button></>}>
       <div className="no-print" style={{ marginBottom: 10, color: COLORS.muted, fontSize: 12 }}>
         {L("Le formulaire suit le modèle Work Order fourni; les champs se mettent à jour avec les données enregistrées de l'OT.","This form follows the supplied Work Order template and is populated from the saved OT data.")}
         <a href="/assets/source-registers/Work%20Order%20Format.pdf" target="_blank" rel="noreferrer" style={{ marginLeft:8 }}>{L("Ouvrir le modèle source","Open source template")}</a>
@@ -1237,7 +1251,7 @@ function PrintableCimkoReport({ report, users, onClose, onSaved, canEditImages =
     <Modal title={isFr ? "Rapport d'Intervention Officiel CIMKO" : "Official CIMKO Intervention Report"} maxWidth={880} onClose={onClose}
       footer={<>
         <button className="btn secondary" onClick={onClose}>{isFr ? "Fermer" : "Close"}</button>
-        <button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> {isFr ? "Imprimer le rapport / PDF" : "Print intervention report / PDF"}</button>
+        <button className="btn primary" onClick={() => printOnly("cimko-report")}><Icon name="printer" size={14} /> {isFr ? "Imprimer le rapport / PDF" : "Print intervention report / PDF"}</button>
       </>}>
 
       {canEditImages && images.length < 2 && <div className="no-print" style={{ display:"flex",justifyContent:"flex-end",marginBottom:12 }}>
@@ -1549,7 +1563,7 @@ function OrgChartModal({ users, onClose }) {
     <Modal title="Organigramme Hiérarchique de l'Usine" maxWidth={950} onClose={onClose}
       footer={<>
         <button className="btn secondary" onClick={onClose}>Fermer</button>
-        <button className="btn primary" onClick={() => window.print()}><Icon name="printer" size={14} /> Imprimer l'organigramme</button>
+        <button className="btn primary" onClick={() => printOnly("org-chart")}><Icon name="printer" size={14} /> Imprimer l'organigramme</button>
       </>}>
       
       <div className="no-print" style={{ display: "flex", gap: 10, marginBottom: 16 }}>
@@ -2830,10 +2844,19 @@ function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate
   const [pmChoice, setPmChoice] = useState("");
   const safeEquips = toArr(equipments);
   const selectedEquipment = safeEquips.find(e => e.tag === selectedTag);
-  const pmChoices = selectedEquipment ? [
-    ...(selectedEquipment.pmChecklist || []).map((task, index) => ({ key:`check-${index}`, frequency:"M", task, sourceSheet:(selectedEquipment.sourceSheets||[])[0]?.file, sourcePage:(selectedEquipment.sourceSheets||[])[0]?.page })),
-    ...(selectedEquipment.pmSchedule || []).map((task, index) => ({ key:`pm-${index}`, ...task })),
-  ] : [];
+  const pmChoices = selectedEquipment && (f.type || "preventif") === "preventif" ? [
+    ...(selectedEquipment.pmChecklist || []).map((task, index) => ({ key:`check-${index}`, frequency:"M", task:typeof task === "string" ? task : String(task?.task || task?.label || ""), sourceSheet:(selectedEquipment.sourceSheets||[])[0]?.file, sourcePage:(selectedEquipment.sourceSheets||[])[0]?.page })),
+    ...(selectedEquipment.pmSchedule || []).map((task, index) => ({ key:`pm-${index}`, ...task, task:String(task?.task || task?.label || "") })),
+  ].filter(item => String(item.task || "").trim()).filter((item,index,all)=>all.findIndex(other=>String(other.task).trim()===String(item.task).trim())===index) : [];
+
+  function tasksFor(equipment, type) {
+    if (!equipment || type !== "preventif") return [];
+    const choices = [
+      ...(equipment.pmChecklist || []).map((task, index) => ({ key:`check-${index}`, task:typeof task === "string" ? task : String(task?.task || task?.label || "") })),
+      ...(equipment.pmSchedule || []).map((task, index) => ({ key:`pm-${index}`, task:String(task?.task || task?.label || "") })),
+    ].filter(item => String(item.task || "").trim()).filter((item,index,all)=>all.findIndex(other=>String(other.task).trim()===String(item.task).trim())===index);
+    return choices.slice(0,40).map(item=>({phase:"pendant",label:String(item.task).slice(0,200),checked:false}));
+  }
 
   function onSelectEquipment(tag) {
     setSelectedTag(tag);
@@ -2843,6 +2866,8 @@ function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate
         ...prev, tag: eq.tag, equipment: eq.tag, equipmentName: eq.name,
         zoneCode: String(eq.zoneId || "").replace("z", ""), dept: eq.subdept || "",
         title: prev.title || `PM ${eq.tag} · ${eq.name}`,
+        tasks: tasksFor(eq, prev.type || "preventif"),
+        notes: (prev.type || "preventif") === "preventif" ? "Contrôles préventifs chargés depuis la fiche de l'équipement." : ((prev.notes||"").startsWith("Source ")||prev.notes==="Contrôles préventifs chargés depuis la fiche de l'équipement.") ? "" : (prev.notes || ""),
       }));
       setPmChoice("");
     }
@@ -2871,15 +2896,19 @@ function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate
         <select value={pmChoice} onChange={e=>{
           const key=e.target.value; setPmChoice(key);
           const choice=pmChoices.find(item=>item.key===key);
-          if (choice) setF(prev=>({...prev,title:`PM ${selectedEquipment.tag} · ${choice.task.slice(0,100)}`,tasks:[{phase:"pendant",label:choice.task,checked:false}],notes:`Source ${choice.sourceSheet||"Master PM"} p.${choice.sourcePage||"—"} · fréquence ${choice.frequency}`}));
+          if (choice) setF(prev=>{
+            const tasks=toArr(prev.tasks);
+            const exists=tasks.some(task=>String(task?.label||task).trim()===String(choice.task).trim());
+            return {...prev,title:`PM ${selectedEquipment.tag} · ${choice.task.slice(0,100)}`,tasks:exists?tasks:[...tasks,{phase:"pendant",label:choice.task,checked:false}].slice(0,40),notes:`Source ${choice.sourceSheet||"Master PM"} p.${choice.sourcePage||"—"} · fréquence ${choice.frequency}`};
+          });
         }}>
           <option value="">Choisir un contrôle source (facultatif)</option>{pmChoices.map(item=><option key={item.key} value={item.key}>{item.frequency} · {item.task}</option>)}
         </select>
-        <small style={{color:COLORS.muted}}>Les contrôles sélectionnés seront copiés dans la checklist OT, puis restent modifiables par les personnes autorisées.</small>
+        <small style={{color:COLORS.muted}}>La checklist préventive de l'équipement est chargée automatiquement dans l'OT. Un contrôle source sélectionné est ajouté à la liste; les lignes restent modifiables par les personnes autorisées.</small>
       </div>}
       <div className="field"><span>Intitulé de la tâche</span><input value={f.title || ""} onChange={e=>setF({...f,title:e.target.value})} required /></div>
       <div className="field"><span>Type</span>
-        <select value={f.type || "preventif"} onChange={e=>setF({...f, type:e.target.value})}>
+        <select value={f.type || "preventif"} onChange={e=>{const type=e.target.value;setPmChoice("");setF(prev=>({...prev,type,tasks:tasksFor(selectedEquipment,type),notes:type==="preventif"&&selectedEquipment?"Contrôles préventifs chargés depuis la fiche de l'équipement.":((prev.notes||"").startsWith("Source ")||prev.notes==="Contrôles préventifs chargés depuis la fiche de l'équipement.")?"":prev.notes}));}}>
           <option value="preventif">Préventif</option><option value="inspection">Inspection</option>
           <option value="predictif">Prédictif / vibration</option><option value="calibration">Calibration</option><option value="correctif">Correctif</option>
         </select>
@@ -3759,7 +3788,7 @@ function PMRegisterDrawer({ rows, equipments, users, lang, user, pageTitles, pag
       {user?.role==="technicien"&&drafts.some(editable)&&<><button className="btn secondary" disabled={busy||!dirty} onClick={()=>saveRows().then(()=>showToast(en?"Register saved.":"Registre enregistré.")).catch(error=>showToast(error.message,"error"))}>{en?"Save now":"Enregistrer maintenant"}</button><SignatureCanvasPad title={en?"Technician signature":"Signature du technicien"} lang={lang} onSave={setSignature}/><button className="btn primary" disabled={busy||!signature} onClick={submit}>{en?"Sign and submit all lines":"Signer et transmettre toutes les lignes"}</button></>}
       {drafts.some(row=>row.status==="soumise"&&(user?.role==="superviseur"?row.supervisorId===user.id:isManager))&&<><SignatureCanvasPad title={en?"Supervisor signature":"Signature du superviseur"} lang={lang} onSave={setSignature}/><button className="btn primary" disabled={busy||!signature} onClick={approveReport}>{en?"Approve completed register":"Approuver le registre complété"}</button></>}
       {allStatus&&<span className="badge ok">{en?"All register lines approved":"Toutes les lignes du registre sont approuvées"}</span>}
-      <button className="btn secondary" onClick={()=>window.print()}><Icon name="printer" size={13}/>{en?" Print / Save as PDF":" Imprimer / Enregistrer en PDF"}</button>
+      <button className="btn secondary" onClick={()=>printOnly("pm-form")}><Icon name="printer" size={13}/>{en?" Print / Save as PDF":" Imprimer / Enregistrer en PDF"}</button>
       {dirty&&<span className="badge warn">{en?"Saving automatically…":"Enregistrement automatique…"}</span>}
     </div>
     <div className="pm-register-scroll"><table className={`pm-register-table pm-register-${template.kind}`}>
@@ -3826,7 +3855,7 @@ function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }
   const areas=[...new Set([...sheets.map(sheet=>normalizeArea(sheet.areaCode)),...toArr(equipments).map(item=>normalizeArea(item.zoneId))].filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   const pmStatusLabel = status => ({brouillon:en?"Draft":"Brouillon",approuvee:en?"Schedule approved":"Planning approuvé",attribuee:en?"Assigned":"Attribuée",en_cours:en?"In progress":"En cours",soumise:en?"Submitted":"Soumise",terminee:en?"Approved / closed":"Approuvée / terminée",annulee:en?"Cancelled":"Annulée"}[status] || status);
   return <div className="module">
-    <div className="module-header"><div className="module-title-block"><div className="title">{en?"Monthly preventive maintenance":"Maintenance préventive mensuelle"}</div><div className="sub">{en?"Equipment-specific checklists, approvals and signed reports":"Checklists propres aux équipements, approbations et rapports signés"}</div></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input type="month" value={month} onChange={event=>setMonth(event.target.value)}/><button className="btn secondary" onClick={exportCsv}>{en?"Export Excel workbook":"Exporter le classeur Excel"}</button><button className="btn secondary" disabled={!selected} onClick={()=>window.print()}>{en?"Print selected form / PDF":"Imprimer la fiche ouverte / PDF"}</button>{isManager&&<button className="btn primary" onClick={generate} disabled={busy}>{en?"Generate month":"Générer le mois"}</button>}</div></div>
+    <div className="module-header"><div className="module-title-block"><div className="title">{en?"Monthly preventive maintenance":"Maintenance préventive mensuelle"}</div><div className="sub">{en?"Equipment-specific checklists, approvals and signed reports":"Checklists propres aux équipements, approbations et rapports signés"}</div></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input type="month" value={month} onChange={event=>setMonth(event.target.value)}/><button className="btn secondary" onClick={exportCsv}>{en?"Export Excel workbook":"Exporter le classeur Excel"}</button><button className="btn secondary" disabled={!selected} onClick={()=>printOnly("pm-form")}>{en?"Print selected form / PDF":"Imprimer la fiche ouverte / PDF"}</button>{isManager&&<button className="btn primary" onClick={generate} disabled={busy}>{en?"Generate month":"Générer le mois"}</button>}</div></div>
     <div className="toolbar"><div className="search"><Icon name="search" size={14}/><input placeholder={en?"Equipment or area":"Équipement ou zone"} value={equipmentFilter} onChange={event=>setEquipmentFilter(event.target.value)}/></div><select value={areaFilter} onChange={event=>setAreaFilter(event.target.value)}><option value="">{en?"All parent areas":"Toutes les zones mères"}</option>{areas.map(area=><option key={area} value={area}>{area}</option>)}</select><span className="badge info">{registerGroups.length} {en?"source registers":"registres sources"}</span></div>
     <div className="table-wrap"><table><thead><tr><th>{en?"Source document / form":"Document source / formulaire"}</th><th>{en?"Parent area":"Zone mère"}</th><th>{en?"Due date":"Échéance"}</th><th>{en?"Equipment lines":"Lignes équipement"}</th><th>{en?"Progress":"Avancement"}</th><th/></tr></thead><tbody>{registerGroups.map(group=>{const first=group.sheets[0];const complete=group.sheets.filter(row=>row.status==="terminee").length;const submitted=group.sheets.filter(row=>row.status==="soumise").length;const title=pmRegisterTitle(first,pageTitles,toArr(equipments).find(item=>item.tag===first.equipmentTag));return <tr key={group.key}><td><b>{title}</b><small className="mono" style={{display:"block",color:COLORS.subtle}}>{first.sourceSheet}{first.sourcePage?` · p.${first.sourcePage}`:""}</small></td><td>{first.areaCode}{[...new Set(group.sheets.map(row=>row.equipmentTag.slice(0,3)))].length>1?` · ${[...new Set(group.sheets.map(row=>row.equipmentTag.slice(0,3)))].join(", ")}`:""}</td><td>{first.dueDate}</td><td>{group.sheets.length}</td><td><span className={`badge ${complete===group.sheets.length?"ok":submitted?"warn":"info"}`}>{complete===group.sheets.length?pmStatusLabel("terminee"):submitted?`${submitted}/${group.sheets.length} ${pmStatusLabel("soumise")}`:pmStatusLabel(first.status)}</span></td><td><button className="btn secondary tiny" onClick={()=>setSelected(first)}>{en?"Open register":"Ouvrir le registre"}</button></td></tr>;})}</tbody></table>{!registerGroups.length&&<div style={{padding:20,color:COLORS.muted}}>{en?"No source registers for this month. Generate the monthly plan.":"Aucun registre source pour ce mois. Générez le planning mensuel."}</div>}</div>
     {selected&&selectedGroup.length>0&&<PMRegisterDrawer key={`${selected.sourceSheet}:${selected.sourcePage}:${selected.dueDate}`} rows={selectedGroup} equipments={equipments} users={safeUsers} lang={lang} user={user} pageTitles={pageTitles} pageRows={pageRows} onClose={()=>setSelected(null)} onRowsUpdated={updateRegisterRows} showToast={showToast}/>}
@@ -4533,7 +4562,7 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
               <button 
                 className="btn tiny secondary" 
                 style={{ marginTop: 8 }}
-                onClick={() => window.print()}
+                onClick={() => printOnly("equipment-label")}
               >
                 <Icon name="printer" size={12} /> Imprimer étiquette
               </button>
