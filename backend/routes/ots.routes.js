@@ -403,7 +403,10 @@ router.post("/", (req, res, next) => {
     const createdOn = isManager && isDate(body.createdOn) ? clean(body.createdOn) : new Date().toISOString().slice(0, 10);
 
     const technicianId = null;
-    const supervisor = db.prepare("SELECT * FROM users WHERE role='superviseur' AND dept=? AND actif=1").get(dept);
+    const requestedSupervisor = clean(body.superviseur).slice(0, 80);
+    const supervisor = (requestedSupervisor
+      ? db.prepare("SELECT * FROM users WHERE role='superviseur' AND dept=? AND nom=? AND actif=1").get(dept, requestedSupervisor)
+      : null) || db.prepare("SELECT * FROM users WHERE role='superviseur' AND dept=? AND actif=1").get(dept);
 
     const id = "ot_" + crypto.randomBytes(8).toString("hex");
     const number = nextNumber(dept);

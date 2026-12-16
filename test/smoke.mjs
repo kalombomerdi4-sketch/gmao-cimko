@@ -54,6 +54,18 @@ function check(name, fn) {
 
 console.log(`\nTest de fumée GMAO CIMKO — ${BASE}\n`);
 
+await check("le shell et ses dépendances navigateur locales sont servis", async () => {
+  const page = await fetch(BASE + "/");
+  assert.equal(page.status,200);
+  const html=await page.text();
+  assert.doesNotMatch(html,/https:\/\/unpkg\.com\/(?:react|react-dom|prop-types|@babel|lucide|recharts)/i,"les bibliothèques critiques ne doivent pas dépendre d'un CDN");
+  for(const asset of ["react.production.min.js","react-dom.production.min.js","prop-types.min.js","babel.min.js","lucide.min.js","Recharts.js"]){
+    assert.ok(html.includes(`/assets/vendor/${asset}`),`le shell doit charger ${asset}`);
+    const response=await fetch(`${BASE}/assets/vendor/${asset}`);
+    assert.equal(response.status,200,`${asset} doit être disponible sans CDN`);
+  }
+});
+
 await check("GET /api/health répond 200", async () => {
   const r = await call("/api/health");
   assert.equal(r.status, 200);
