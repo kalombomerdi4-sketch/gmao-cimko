@@ -27,6 +27,8 @@ services:
         value: "300"
       - key: SEED_DEMO
         value: "false"
+      - key: SYNC_MASTER_CATALOG
+        value: "true"
       - key: ALLOW_SELF_REGISTER
         value: "false"
       - key: JWT_SECRET

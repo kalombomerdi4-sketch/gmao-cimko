@@ -176,6 +176,11 @@ CREATE TABLE IF NOT EXISTS audit_log (
   ip TEXT,
   ua TEXT
 );
+CREATE TABLE IF NOT EXISTS app_metadata (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updatedAt TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS refresh_tokens (
   id TEXT PRIMARY KEY,
   userId TEXT NOT NULL,
@@ -603,7 +608,14 @@ export function notifyRole(roles, payload) {
 /* ------------------------------------------------------------------ */
 /* Seed initial                                                        */
 /* ------------------------------------------------------------------ */
-function importMasterEquipmentCatalog() {
+async function importMasterEquipmentCatalog({ force = false } = {}) {
+  const catalogVersion = crypto.createHash("sha256").update(JSON.stringify(SEED_EQUIPMENTS)).digest("hex");
+  const versionRow = db.prepare("SELECT value FROM app_metadata WHERE key=?").get("master_equipment_catalog_version");
+  if (!force && versionRow?.value === catalogVersion) {
+    console.log("[catalogue] Master déjà à jour.");
+    return { skipped: true, count: SEED_EQUIPMENTS.length };
+  }
+
   const ts = nowIso();
   const insert = db.prepare(`
     INSERT INTO equipments(
@@ -624,6 +636,7 @@ function importMasterEquipmentCatalog() {
   const transactional = db.kind !== "turso";
   const selectCatalogRows=db.prepare("SELECT id,sourceSheets,pmChecklist,pmSchedule FROM equipments WHERE tag=?");
   const mergeCatalogRows=db.prepare("UPDATE equipments SET sourceSheets=?,pmChecklist=?,pmSchedule=?,updated_at=? WHERE tag=?");
+  const saveVersion=db.prepare("INSERT INTO app_metadata(key,value,updatedAt) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updatedAt=excluded.updatedAt");
   const parseList=value=>{try{const parsed=JSON.parse(value||"[]");return Array.isArray(parsed)?parsed:null;}catch{return null;}};
   const mergeList=(current,incoming,keyOf)=>{
     if(!current||!Array.isArray(incoming))return current;
@@ -636,7 +649,8 @@ function importMasterEquipmentCatalog() {
   const scheduleKey=item=>`${item?.sourceSheet||""}:${item?.sourcePage||""}:${item?.frequency||""}:${item?.checkType||""}:${item?.task||item?.label||""}:${item?.unit||""}`;
   if (transactional) db.exec("BEGIN IMMEDIATE");
   try {
-    for (const e of SEED_EQUIPMENTS) {
+    for (let index=0;index<SEED_EQUIPMENTS.length;index++) {
+      const e=SEED_EQUIPMENTS[index];
       const id = `master_${crypto.createHash("sha1").update(e.tag).digest("hex").slice(0, 16)}`;
       insert.run(
         id, e.tag, e.name, e.subdept || "electrique", String(e.zoneId || "000"), e.criticality || "moyen",
@@ -646,18 +660,32 @@ function importMasterEquipmentCatalog() {
         JSON.stringify(e.pmSchedule || []), ts, ts
       );
       const current=selectCatalogRows.get(e.tag);
-      if(!current)continue;
-      const sourceSheets=mergeList(e.sourceSheets||[],parseList(current.sourceSheets),sourceKey);
-      const pmChecklist=mergeList(e.pmChecklist||[],parseList(current.pmChecklist),checklistKey);
-      const pmSchedule=mergeList(e.pmSchedule||[],parseList(current.pmSchedule),scheduleKey);
-      if(sourceSheets&&pmChecklist&&pmSchedule&&(
-        JSON.stringify(sourceSheets)!==JSON.stringify(parseList(current.sourceSheets))||
-        JSON.stringify(pmChecklist)!==JSON.stringify(parseList(current.pmChecklist))||
-        JSON.stringify(pmSchedule)!==JSON.stringify(parseList(current.pmSchedule))
-      ))mergeCatalogRows.run(JSON.stringify(sourceSheets),JSON.stringify(pmChecklist),JSON.stringify(pmSchedule),ts,e.tag);
+      if(current){
+        const sourceSheets=mergeList(e.sourceSheets||[],parseList(current.sourceSheets),sourceKey);
+        const pmChecklist=mergeList(e.pmChecklist||[],parseList(current.pmChecklist),checklistKey);
+        const pmSchedule=mergeList(e.pmSchedule||[],parseList(current.pmSchedule),scheduleKey);
+        if(sourceSheets&&pmChecklist&&pmSchedule&&(
+          JSON.stringify(sourceSheets)!==JSON.stringify(parseList(current.sourceSheets))||
+          JSON.stringify(pmChecklist)!==JSON.stringify(parseList(current.pmChecklist))||
+          JSON.stringify(pmSchedule)!==JSON.stringify(parseList(current.pmSchedule))
+        ))mergeCatalogRows.run(JSON.stringify(sourceSheets),JSON.stringify(pmChecklist),JSON.stringify(pmSchedule),ts,e.tag);
+      }
+      if(!transactional&&(index+1)%100===0){
+        if(typeof db.sync==="function")db.sync();
+        console.log(`[catalogue] ${index+1}/${SEED_EQUIPMENTS.length} équipements synchronisés.`);
+        await new Promise(resolve=>setImmediate(resolve));
+      }
     }
-    if (transactional) db.exec("COMMIT");
-    else if (typeof db.sync === "function") db.sync();
+    if (transactional) {
+      saveVersion.run("master_equipment_catalog_version",catalogVersion,nowIso());
+      db.exec("COMMIT");
+    } else {
+      if (typeof db.sync === "function") db.sync();
+      saveVersion.run("master_equipment_catalog_version",catalogVersion,nowIso());
+      if (typeof db.sync === "function") db.sync();
+    }
+    console.log(`[catalogue] Master mis à jour : ${SEED_EQUIPMENTS.length} équipements.`);
+    return { skipped: false, count: SEED_EQUIPMENTS.length };
   } catch (error) {
     if (transactional) {
       try { db.exec("ROLLBACK"); } catch (_) {}
@@ -666,7 +694,21 @@ function importMasterEquipmentCatalog() {
   }
 }
 
-function seedIfEmpty() {
+export async function syncMasterCatalogInBackground(attempt = 1) {
+  try {
+    return await importMasterEquipmentCatalog();
+  } catch (error) {
+    console.error(`[catalogue] échec de synchronisation (tentative ${attempt}) :`, error.message);
+    if (attempt < 6) {
+      const delay = Math.min(30_000 * (2 ** (attempt - 1)), 300_000);
+      const retry = setTimeout(() => { void syncMasterCatalogInBackground(attempt + 1); }, delay);
+      retry.unref?.();
+    }
+    return { skipped: false, error: error.message, retrying: attempt < 6 };
+  }
+}
+
+async function seedIfEmpty() {
   const count = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
   const force = process.argv.includes("--force");
   if (count > 0 && !force) return false;
@@ -675,7 +717,7 @@ function seedIfEmpty() {
     for (const t of ["part_movements", "plan_tasks", "notifications", "audit_log", "refresh_tokens", "ots", "parts", "providers", "equipments", "users"]) {
       db.prepare(`DELETE FROM ${t}`).run();
     }
-    importMasterEquipmentCatalog();
+    await importMasterEquipmentCatalog({ force: true });
   }
 
   const insUser = db.prepare(
@@ -743,11 +785,8 @@ function seedIfEmpty() {
   return true;
 }
 
-// L'import du catalogue Master est explicite : 1 421 équipements et plusieurs
-// milliers de contrôles rendent une synchronisation synchrone au démarrage
-// trop longue pour le contrôle de port du fournisseur d'hébergement.
-if (config.syncMasterCatalog) importMasterEquipmentCatalog();
-if (config.seedDemo) seedIfEmpty();
+// Le catalogue est synchronisé par le serveur après l'ouverture du port HTTP.
+if (config.seedDemo) await seedIfEmpty();
 normalizeLegacyOtStatuses();
 
 export { seedIfEmpty };
