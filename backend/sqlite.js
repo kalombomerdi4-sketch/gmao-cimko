@@ -87,6 +87,11 @@ class TursoAdapter {
         "TURSO_DATABASE_URL est défini mais le module « libsql » n'est pas installé (npm install)."
       );
     }
+    this.file = file;
+    this.syncUrl = url;
+    this.authToken = authToken;
+    this.asyncDb = null;
+    this.syncPromise = null;
     try {
       this.db = new Database(file, { syncUrl: url, authToken });
       this.db.sync();
@@ -102,11 +107,9 @@ class TursoAdapter {
     const every = Number(process.env.TURSO_SYNC_SECONDS || 300);
     if (every > 0) {
       const timer = setInterval(() => {
-        try {
-          this.db.sync();
-        } catch (e) {
+        this.syncAsync().catch((e) => {
           console.warn("[turso] synchronisation périodique échouée :", e.message);
-        }
+        });
       }, every * 1000);
       if (timer.unref) timer.unref();
     }
@@ -118,6 +121,23 @@ class TursoAdapter {
   sync() {
     this.db.sync();
     return this;
+  }
+  async syncAsync() {
+    if (!this.asyncDb) {
+      const AsyncDatabase = require("libsql/promise");
+      this.asyncDb = new AsyncDatabase(this.file, { syncUrl: this.syncUrl, authToken: this.authToken });
+    }
+    if (!this.syncPromise) {
+      const current = this.asyncDb.sync();
+      this.syncPromise = current;
+      try {
+        await current;
+      } finally {
+        if (this.syncPromise === current) this.syncPromise = null;
+      }
+    } else {
+      await this.syncPromise;
+    }
   }
   pragma(stmt) {
     try {
@@ -137,6 +157,7 @@ class TursoAdapter {
     };
   }
   close() {
+    this.asyncDb?.close();
     this.db.close();
   }
 }

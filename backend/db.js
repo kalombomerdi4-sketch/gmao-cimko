@@ -671,8 +671,7 @@ async function importMasterEquipmentCatalog({ force = false } = {}) {
         ))mergeCatalogRows.run(JSON.stringify(sourceSheets),JSON.stringify(pmChecklist),JSON.stringify(pmSchedule),ts,e.tag);
       }
       if(!transactional&&(index+1)%100===0){
-        if(typeof db.sync==="function")db.sync();
-        console.log(`[catalogue] ${index+1}/${SEED_EQUIPMENTS.length} équipements synchronisés.`);
+        console.log(`[catalogue] ${index+1}/${SEED_EQUIPMENTS.length} équipements chargés dans la réplique.`);
         await new Promise(resolve=>setImmediate(resolve));
       }
     }
@@ -680,11 +679,12 @@ async function importMasterEquipmentCatalog({ force = false } = {}) {
       saveVersion.run("master_equipment_catalog_version",catalogVersion,nowIso());
       db.exec("COMMIT");
     } else {
-      if (typeof db.sync === "function") db.sync();
+      // La réplique asynchrone persiste le lot sans bloquer les routes API.
+      if (typeof db.syncAsync === "function") await db.syncAsync();
       saveVersion.run("master_equipment_catalog_version",catalogVersion,nowIso());
-      if (typeof db.sync === "function") db.sync();
+      if (typeof db.syncAsync === "function") await db.syncAsync();
     }
-    console.log(`[catalogue] Master mis à jour : ${SEED_EQUIPMENTS.length} équipements.`);
+    console.log(`[catalogue] Master chargé et synchronisé : ${SEED_EQUIPMENTS.length} équipements.`);
     return { skipped: false, count: SEED_EQUIPMENTS.length };
   } catch (error) {
     if (transactional) {
