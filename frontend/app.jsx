@@ -4800,7 +4800,11 @@ function App() {
     const failures=[];
     results.forEach((result,index)=>{
       if(result.status==="fulfilled")resources[index].apply(result.value);
-      else{failures.push(resources[index].name);console.error(`Chargement ${resources[index].name}:`,result.reason);}
+      else{
+        const status=result.reason?.status?`HTTP ${result.reason.status}`:"réseau";
+        failures.push(`${resources[index].name} (${status})`);
+        console.error(`Chargement ${resources[index].name}:`,result.reason);
+      }
     });
     setDataLoadFailures(failures);
     return failures.length===0;
