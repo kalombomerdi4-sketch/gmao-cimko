@@ -1,6 +1,7 @@
 // Fiches PM mensuelles et rappels quotidiens par équipement.
 import express from "express";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import { db, shape, audit, notify, nowIso } from "../db.js";
 import { authenticate, requireModule, hasPerm } from "../auth.js";
 import { clean, bad, forbidden, notFound, oneOf, date } from "../validate.js";
@@ -10,10 +11,40 @@ router.use(authenticate, requireModule("ot"));
 const MANAGERS = ["gestionnaire", "manager", "deputy", "assistant"];
 const isManager = user => MANAGERS.includes(user.role);
 const today = () => new Date().toISOString().slice(0, 10);
+const PM_PLAN_SLOTS = JSON.parse(fs.readFileSync(new URL("../data/pm-plan-slots.json", import.meta.url), "utf8"));
+const normalizeTag = value => String(value || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+function plannedSlotsFor(asset) {
+  const slots = new Set(PM_PLAN_SLOTS.monthlyTags?.[asset.tag] || PM_PLAN_SLOTS.monthlyTags?.[asset.sourceTag] || []);
+  const sourceTag = normalizeTag(asset.sourceTag || asset.tag);
+  for (const entry of PM_PLAN_SLOTS.monthlyPrefixes || []) {
+    if (entry.discipline && entry.discipline !== asset.discipline) continue;
+    if (sourceTag.startsWith(normalizeTag(entry.prefix))) entry.slots?.forEach(slot => slots.add(Number(slot)));
+  }
+  return [...slots].filter(slot => Number.isInteger(slot) && slot >= 0 && slot < 24).sort((a,b)=>a-b);
+}
+function dateForPlanSlot(month, slot) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const maxDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const week = Math.floor(slot / 6), weekday = slot % 6;
+  const firstDay = week * 7 + 1;
+  const lastDay = Math.min(maxDay, week === 3 ? maxDay : firstDay + 6);
+  for (let day = firstDay; day <= lastDay; day++) {
+    const calendarDay = new Date(Date.UTC(year, monthNumber - 1, day)).getUTCDay();
+    if (calendarDay === weekday + 1) return `${month}-${String(day).padStart(2,"0")}`;
+  }
+  return null;
+}
+function planSlotForDate(value) {
+  const day = Number(String(value).slice(8,10));
+  const weekday = new Date(`${value}T00:00:00Z`).getUTCDay();
+  if (!Number.isInteger(day) || day < 1 || weekday === 0) return null;
+  return Math.min(3, Math.floor((day - 1) / 7)) * 6 + weekday - 1;
+}
 const shapeSheet = row => ({
   ...row,
   checklist: (() => { try { return JSON.parse(row.checklistJson || "[]"); } catch { return []; } })(),
   readings: (() => { try { return JSON.parse(row.readingsJson || "{}"); } catch { return {}; } })(),
+  plannedSlots: (() => { try { const value=JSON.parse(row.plannedSlotsJson || "[]"); return Array.isArray(value)?value.filter(slot=>Number.isInteger(slot)&&slot>=0&&slot<24):[]; } catch { return []; } })(),
 });
 function visibleTo(user, row) {
   if (user.role === "gestionnaire" || user.role === "ingenieur") return true;
@@ -33,10 +64,11 @@ function frequencyDueInMonth(frequency, month) {
 // Idempotent: each sheet produces one notification per assigned person per day.
 export function sendDailyPmReminders() {
   const current = today();
-  const rows = db.prepare(`SELECT * FROM pm_sheets WHERE dueDate<=? AND status NOT IN ('terminee','annulee') AND COALESCE(reminderDate,'')<>?`).all(current, current);
+  const rows = db.prepare(`SELECT * FROM pm_sheets WHERE COALESCE(plannedDate,dueDate)<=? AND status NOT IN ('terminee','annulee') AND COALESCE(reminderDate,'')<>?`).all(current, current);
   for (const row of rows) {
+    const plannedDate=row.plannedDate||row.dueDate;
     const title = `PM en retard · ${row.equipmentTag}`;
-    const body = `Fiche prévue le ${row.dueDate} — ${row.status === "soumise" ? "validation hiérarchique requise" : "action requise"}.`;
+    const body = `Fiche prévue le ${plannedDate} — ${row.status === "soumise" ? "validation hiérarchique requise" : "action requise"}.`;
     if (row.technicianId) notify({ userId: row.technicianId, title, body, level: "danger", link: `/pm/${row.id}` });
     if (row.supervisorId && row.supervisorId !== row.technicianId) notify({ userId: row.supervisorId, title, body, level: "warning", link: `/pm/${row.id}` });
     db.prepare("UPDATE pm_sheets SET reminderDate=?,updatedAt=? WHERE id=?").run(current, nowIso(), row.id);
@@ -63,11 +95,11 @@ router.post("/generate", (req, res, next) => {
     const month = String(req.body?.month || "");
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw bad("Mois attendu au format AAAA-MM.");
     const assets = db.prepare("SELECT * FROM equipments ORDER BY tag").all().map(shape.equipment);
-    const insert = db.prepare(`INSERT OR IGNORE INTO pm_sheets(id,equipmentTag,areaCode,dept,dueDate,frequency,sourceSheet,sourcePage,checklistJson,readingsJson,remarks,technicianId,supervisorId,status,createdBy,createdAt,updatedAt)
-      VALUES(?,?,?,?,?,?,?,?,?,'{}','',NULL,NULL,'brouillon',?,?,?)`);
+    const insert = db.prepare(`INSERT OR IGNORE INTO pm_sheets(id,equipmentTag,areaCode,dept,dueDate,plannedDate,plannedSlotsJson,frequency,sourceSheet,sourcePage,checklistJson,readingsJson,remarks,technicianId,supervisorId,status,createdBy,createdAt,updatedAt)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,'{}','',NULL,NULL,'brouillon',?,?,?)`);
     let created = 0, refreshed = 0;
-    const selectDraft=db.prepare("SELECT areaCode,dept,frequency,sourceSheet,sourcePage,checklistJson FROM pm_sheets WHERE equipmentTag=? AND dueDate=? AND status='brouillon'");
-    const refreshDraft=db.prepare("UPDATE pm_sheets SET areaCode=?,dept=?,frequency=?,sourceSheet=?,sourcePage=?,checklistJson=?,updatedAt=? WHERE equipmentTag=? AND dueDate=? AND status='brouillon'");
+    const selectDraft=db.prepare("SELECT areaCode,dept,frequency,sourceSheet,sourcePage,checklistJson,plannedDate,plannedSlotsJson FROM pm_sheets WHERE equipmentTag=? AND dueDate=? AND status='brouillon'");
+    const refreshDraft=db.prepare("UPDATE pm_sheets SET areaCode=?,dept=?,frequency=?,sourceSheet=?,sourcePage=?,checklistJson=?,plannedDate=COALESCE(plannedDate,?),plannedSlotsJson=CASE WHEN COALESCE(plannedSlotsJson,'[]')='[]' THEN ? ELSE plannedSlotsJson END,updatedAt=? WHERE equipmentTag=? AND dueDate=? AND status='brouillon'");
     for (const asset of assets) {
         if (req.user.role !== "gestionnaire" && asset.subdept && asset.subdept !== req.user.dept) continue;
         const schedule = (asset.pmSchedule || []).filter(task => frequencyDueInMonth(task.frequency,month));
@@ -93,6 +125,8 @@ router.post("/generate", (req, res, next) => {
         });
         const day = Number(asset.pmDay || 1);
         const dueDate = `${month}-${String(Math.min(28,Math.max(1,day))).padStart(2,"0")}`;
+        const plannedSlots=plannedSlotsFor(asset);
+        const plannedDate=plannedSlots.length?dateForPlanSlot(month,plannedSlots[0]):null;
         const checklist = source.map((item,index) => ({
           id:`${asset.tag}-${index+1}`,
           label:String(item.task || item.label || `Inspection ${index+1}`).slice(0,500),
@@ -110,7 +144,7 @@ router.post("/generate", (req, res, next) => {
         const numericZone = Number.parseInt(exactZone,10);
         const parentZone = Number.isFinite(numericZone) ? String(Math.floor(numericZone/100)*100).padStart(3,"0") : exactZone;
         const frequency=String(source[0]?.frequency||"M").toUpperCase(),sourceSheet=source[0]?.sourceSheet||sourceDoc.file||"",sourcePage=source[0]?.sourcePage||sourceDoc.page||null,checklistJson=JSON.stringify(checklist);
-        const result = insert.run(`pm_${crypto.randomBytes(9).toString("hex")}`,asset.tag,parentZone,asset.subdept || "",dueDate,frequency,sourceSheet,sourcePage,checklistJson,req.user.id,nowIso(),nowIso());
+        const result = insert.run(`pm_${crypto.randomBytes(9).toString("hex")}`,asset.tag,parentZone,asset.subdept || "",dueDate,plannedDate,JSON.stringify(plannedSlots),frequency,sourceSheet,sourcePage,checklistJson,req.user.id,nowIso(),nowIso());
         created += result.changes;
         if(!result.changes){
           const draft=selectDraft.get(asset.tag,dueDate);
@@ -129,9 +163,9 @@ router.post("/generate", (req, res, next) => {
             });
             for(const old of previous)if(!used.has(old)&&(old.checked||String(old.value||"").trim()||String(old.remark||"").trim()))preserved.push(old);
             const nextChecklist=JSON.stringify(preserved);
-            const changed=String(draft.areaCode)!==parentZone||String(draft.dept)!==(asset.subdept||"")||String(draft.frequency)!==frequency||String(draft.sourceSheet||"")!==String(sourceSheet||"")||Number(draft.sourcePage||0)!==Number(sourcePage||0)||nextChecklist!==String(draft.checklistJson||"[]");
+            const changed=String(draft.areaCode)!==parentZone||String(draft.dept)!==(asset.subdept||"")||String(draft.frequency)!==frequency||String(draft.sourceSheet||"")!==String(sourceSheet||"")||Number(draft.sourcePage||0)!==Number(sourcePage||0)||nextChecklist!==String(draft.checklistJson||"[]")||(!draft.plannedDate&&plannedDate)||String(draft.plannedSlotsJson||"[]")==="[]"&&plannedSlots.length>0;
             if(changed){
-              const updated=refreshDraft.run(parentZone,asset.subdept||"",frequency,sourceSheet,sourcePage,nextChecklist,nowIso(),asset.tag,dueDate);
+              const updated=refreshDraft.run(parentZone,asset.subdept||"",frequency,sourceSheet,sourcePage,nextChecklist,plannedDate,JSON.stringify(plannedSlots),nowIso(),asset.tag,dueDate);
               refreshed+=updated.changes;
             }
           }
@@ -140,6 +174,23 @@ router.post("/generate", (req, res, next) => {
     audit({ actor:req.user, action:"pm_month_generated", entity:"pm_sheets", entityId:month, detail:`${created} fiches`, req });
     const visibleSheets = db.prepare("SELECT * FROM pm_sheets WHERE dueDate LIKE ? ORDER BY equipmentTag").all(`${month}-%`).filter(row=>visibleTo(req.user,row)).map(shapeSheet);
     res.status(201).json({ month, created, refreshed, sheets:visibleSheets });
+  } catch (error) { next(error); }
+});
+
+router.put("/:id/schedule", (req, res, next) => {
+  try {
+    requireManager(req.user);
+    const row = db.prepare("SELECT * FROM pm_sheets WHERE id=?").get(req.params.id);
+    if (!row) throw notFound("Fiche PM introuvable.");
+    if (!visibleTo(req.user,row)) throw forbidden("Fiche hors de votre périmètre.");
+    if (row.status !== "brouillon") throw bad("La date ne peut être modifiée qu'avant l'approbation du planning.");
+    const plannedDate = date(req.body?.plannedDate, { name:"date prévue" });
+    if (!plannedDate.startsWith(row.dueDate.slice(0,7))) throw bad("La date prévue doit rester dans le mois sélectionné.");
+    const plannedSlot=planSlotForDate(plannedDate);
+    if (plannedSlot === null) throw bad("La date prévue doit être un jour du lundi au samedi.");
+    db.prepare("UPDATE pm_sheets SET plannedDate=?,plannedSlotsJson=?,updatedAt=? WHERE id=?").run(plannedDate,JSON.stringify([plannedSlot]),nowIso(),row.id);
+    audit({ actor:req.user, action:"pm_schedule_date_updated", entity:"pm_sheet", entityId:row.id, detail:plannedDate, req });
+    res.json(shapeSheet(db.prepare("SELECT * FROM pm_sheets WHERE id=?").get(row.id)));
   } catch (error) { next(error); }
 });
 

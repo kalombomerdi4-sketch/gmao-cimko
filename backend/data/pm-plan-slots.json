@@ -1,0 +1,236 @@
+{
+  "source": "2026 monthly planning PDFs supplied by user; exact equipment tags only; PDF tick columns converted to 24 Monday-Saturday slots",
+  "monthlyTags": {
+    "111.BC210": [
+      0
+    ],
+    "112.BC210": [
+      1
+    ],
+    "113.BC210": [
+      2
+    ],
+    "131.BC100": [
+      4
+    ],
+    "212.BC210": [
+      6
+    ],
+    "241.WF150": [
+      7
+    ],
+    "311.WF250": [
+      9
+    ],
+    "465.RL570": [
+      13
+    ],
+    "465.RL620": [
+      14
+    ],
+    "851.AM810": [
+      15
+    ],
+    "851.AM820": [
+      15
+    ],
+    "851.AM840": [
+      16
+    ],
+    "851.AM850": [
+      16
+    ],
+    "841.ES460": [
+      19
+    ],
+    "841.ES430": [
+      19
+    ],
+    "101CS100A01": [
+      0
+    ],
+    "101CS100A02": [
+      0
+    ],
+    "101CS100A03": [
+      1
+    ],
+    "131ST200A01": [
+      2
+    ],
+    "131ST200A09": [
+      3
+    ],
+    "133ST200A01": [
+      3
+    ],
+    "133ST200A09": [
+      4
+    ],
+    "133RE300A01": [
+      4
+    ],
+    "133RE300A09": [
+      5
+    ],
+    "301CS100A01": [
+      6
+    ],
+    "301CS100A02": [
+      6
+    ],
+    "301CS100A03": [
+      7
+    ],
+    "301CS110A01": [
+      7
+    ],
+    "301CS120A01": [
+      8
+    ],
+    "301CS120A02": [
+      8
+    ],
+    "301CS120A03": [
+      9
+    ],
+    "321RM100A01": [
+      9
+    ],
+    "331WI210A01": [
+      10
+    ],
+    "401CS110A01": [
+      12
+    ],
+    "421DG180A01": [
+      12
+    ],
+    "421DG182A01": [
+      12
+    ],
+    "431BU550A01": [
+      12
+    ],
+    "401CS100A01": [
+      13
+    ],
+    "401CS100A02": [
+      13
+    ],
+    "401CS100A03": [
+      13
+    ],
+    "431BU515A01": [
+      13
+    ],
+    "401CS111A01": [
+      14
+    ],
+    "401CS120A01": [
+      14
+    ],
+    "401CS120A02": [
+      14
+    ],
+    "401CS120A03": [
+      14
+    ],
+    "401CS120A04": [
+      15
+    ],
+    "401CS120A05": [
+      15
+    ],
+    "401CS120A06": [
+      15
+    ],
+    "441MD140A01": [
+      15
+    ],
+    "401CS200A01": [
+      15
+    ],
+    "401CS200A02": [
+      16
+    ],
+    "401CS300A01": [
+      16
+    ],
+    "401CS300A02": [
+      16
+    ],
+    "401CS300A03": [
+      16
+    ],
+    "401CS300A04": [
+      16
+    ],
+    "401CS320A01": [
+      16
+    ],
+    "401CS320A02": [
+      17
+    ],
+    "401CS320A03": [
+      17
+    ],
+    "461RM100A01": [
+      17
+    ],
+    "501CS100A01": [
+      18
+    ],
+    "501CS100A02": [
+      18
+    ],
+    "501CS100A03": [
+      18
+    ],
+    "501CS100A04": [
+      19
+    ],
+    "501CS120A01": [
+      19
+    ],
+    "501CS120A02": [
+      19
+    ],
+    "531RM100A01": [
+      20
+    ],
+    "531HG725A01": [
+      20
+    ],
+    "611SI100A01": [
+      20
+    ],
+    "612SI100A01": [
+      21
+    ],
+    "641EI102A01": [
+      21
+    ],
+    "601CS100A01": [
+      21
+    ],
+    "601CS100A02": [
+      22
+    ],
+    "642EI102A01": [
+      22
+    ],
+    "701CS100A01": [
+      23
+    ],
+    "701CS100A02": [
+      23
+    ]
+  },
+  "monthlyPrefixes": [],
+  "auditNotes": [
+    "DCS and instrumentation rows are included only where the source equipment tag has one exact normalized match in the master catalogue.",
+    "The repeated DCS source tag 341SI100A01 has conflicting tick columns and is omitted pending verification.",
+    "Unmatched planning rows (including 101CS120A01/A02 and tags whose catalogue entries are component variants) are omitted; HVAC planning has no equipment tags and needs register/name verification."
+  ]
+}

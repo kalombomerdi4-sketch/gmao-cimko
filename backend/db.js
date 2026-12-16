@@ -215,6 +215,8 @@ CREATE TABLE IF NOT EXISTS pm_sheets (
   areaCode TEXT NOT NULL,
   dept TEXT NOT NULL,
   dueDate TEXT NOT NULL,
+  plannedDate TEXT,
+  plannedSlotsJson TEXT NOT NULL DEFAULT '[]',
   frequency TEXT NOT NULL DEFAULT 'M',
   sourceSheet TEXT DEFAULT '',
   sourcePage INTEGER,
@@ -288,6 +290,10 @@ ensureColumns("equipments", {
   pmSchedule: "TEXT DEFAULT '[]'",
   created_at: "TEXT",
   updated_at: "TEXT",
+});
+ensureColumns("pm_sheets", {
+  plannedDate: "TEXT",
+  plannedSlotsJson: "TEXT NOT NULL DEFAULT '[]'",
 });
 ensureColumns("ots", {
   comments: "TEXT",
