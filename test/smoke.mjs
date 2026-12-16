@@ -202,6 +202,9 @@ await check("les fiches PM mensuelles suivent approbation, attribution, exécuti
   if ([3,6,9,12].includes(Number(month.slice(5,7)))) assert.equal(generated.body.sheets.filter(item=>item.sourceSheet==="OFFICE AND ACCOMODATION.pdf").length, 85, "les fiches trimestrielles Office doivent être générées sur les mois du trimestre");
   assert.equal(sheet.areaCode, "100", "la PM doit être regroupée sous la zone mère");
   assert.equal(sheet.status, "brouillon");
+  const listed = await call(`/api/pm?month=${encodeURIComponent(month)}`,{token:T});
+  assert.equal(listed.status,200,listed.raw);
+  assert.ok(listed.body.some(item=>item.id===sheet.id),"l'ouverture du module doit retrouver les fiches déjà enregistrées");
   const repeated = await call("/api/pm/generate", { method:"POST", token:T, body:{month} });
   assert.equal(repeated.status, 201, repeated.raw);
   assert.equal(repeated.body.created,0,"une deuxième génération ne doit pas créer de doublons");

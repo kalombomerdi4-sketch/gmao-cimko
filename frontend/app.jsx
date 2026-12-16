@@ -3786,10 +3786,10 @@ function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }
   const fetchSheets = async () => {
     setBusy(true);
     try {
-      const result=isManager
-        ? await Api.post("/api/pm/generate",{month})
-        : await Api.get(`/api/pm?month=${encodeURIComponent(month)}`);
-      setSheets(toArr(result.sheets||result));
+      // Opening the PM tab must only read saved sheets. Generation stays an explicit action
+      // so a large monthly import or a slow database cannot make the whole page fail to load.
+      const result=await Api.get(`/api/pm?month=${encodeURIComponent(month)}`);
+      setSheets(toArr(result));
     } catch(error) { showToast(error.message,"error"); }
     finally { setBusy(false); }
   };
