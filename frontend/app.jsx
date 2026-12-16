@@ -3784,22 +3784,29 @@ function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }
   const isManager = ["gestionnaire","manager","deputy"].includes(user?.role);
   const safeUsers = toArr(users);
   const fetchSheets = async () => {
-    try { setSheets(toArr(await Api.get(`/api/pm?month=${encodeURIComponent(month)}`))); }
-    catch(error) { showToast(error.message,"error"); }
+    setBusy(true);
+    try {
+      const result=isManager
+        ? await Api.post("/api/pm/generate",{month})
+        : await Api.get(`/api/pm?month=${encodeURIComponent(month)}`);
+      setSheets(toArr(result.sheets||result));
+    } catch(error) { showToast(error.message,"error"); }
+    finally { setBusy(false); }
   };
   useEffect(()=>{fetchSheets();setSelected(null);},[month]);
   useEffect(()=>{
     fetch("/assets/source-registers/pm-page-titles.json").then(response=>response.ok?response.json():{}).then(setPageTitles).catch(()=>{});
     fetch("/assets/source-registers/pm-page-rows.json").then(response=>response.ok?response.json():{}).then(setPageRows).catch(()=>{});
   },[]);
-  const filtered = sheets.filter(sheet => (!areaFilter || sheet.areaCode === areaFilter) && (!equipmentFilter || `${sheet.equipmentTag} ${sheet.areaCode}`.toLowerCase().includes(equipmentFilter.toLowerCase())));
+  const normalizeArea=value=>{const numeric=Number.parseInt(String(value||""),10);return Number.isFinite(numeric)?String(Math.floor(numeric/100)*100).padStart(3,"0"):String(value||"");};
+  const filtered = sheets.filter(sheet => (!areaFilter || normalizeArea(sheet.areaCode) === areaFilter) && (!equipmentFilter || `${sheet.equipmentTag} ${sheet.areaCode}`.toLowerCase().includes(equipmentFilter.toLowerCase())));
   const registerGroups = (()=>{
     const map=new Map();
     for(const sheet of sheets){
       const key=sheet.sourceSheet&&sheet.sourcePage?`${sheet.sourceSheet}:${sheet.sourcePage}`:`equipment:${sheet.equipmentTag}`;
       if(!map.has(key))map.set(key,{key,sheets:[]});map.get(key).sheets.push(sheet);
     }
-    return [...map.values()].filter(group=>group.sheets.some(sheet=>(!areaFilter||sheet.areaCode===areaFilter)&&(!equipmentFilter||`${sheet.equipmentTag} ${sheet.areaCode}`.toLowerCase().includes(equipmentFilter.toLowerCase()))));
+    return [...map.values()].filter(group=>group.sheets.some(sheet=>(!areaFilter||normalizeArea(sheet.areaCode)===areaFilter)&&(!equipmentFilter||`${sheet.equipmentTag} ${sheet.areaCode}`.toLowerCase().includes(equipmentFilter.toLowerCase()))));
   })();
   const selectedGroup = selected ? sheets.filter(sheet=>sheet.sourceSheet===selected.sourceSheet&&sheet.sourcePage===selected.sourcePage&&sheet.dueDate===selected.dueDate&&(selected.sourceSheet&&selected.sourcePage?true:sheet.equipmentTag===selected.equipmentTag)) : [];
   const updateRegisterRows = updated => {
@@ -3816,7 +3823,7 @@ function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }
     try { exportPmWorkbook(filtered,equipments,month,lang,pageTitles,pageRows); }
     catch(error) { showToast(error.message,"error"); }
   };
-  const areas=[...new Set(sheets.map(sheet=>sheet.areaCode).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const areas=[...new Set([...sheets.map(sheet=>normalizeArea(sheet.areaCode)),...toArr(equipments).map(item=>normalizeArea(item.zoneId))].filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   const pmStatusLabel = status => ({brouillon:en?"Draft":"Brouillon",approuvee:en?"Schedule approved":"Planning approuvé",attribuee:en?"Assigned":"Attribuée",en_cours:en?"In progress":"En cours",soumise:en?"Submitted":"Soumise",terminee:en?"Approved / closed":"Approuvée / terminée",annulee:en?"Cancelled":"Annulée"}[status] || status);
   return <div className="module">
     <div className="module-header"><div className="module-title-block"><div className="title">{en?"Monthly preventive maintenance":"Maintenance préventive mensuelle"}</div><div className="sub">{en?"Equipment-specific checklists, approvals and signed reports":"Checklists propres aux équipements, approbations et rapports signés"}</div></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input type="month" value={month} onChange={event=>setMonth(event.target.value)}/><button className="btn secondary" onClick={exportCsv}>{en?"Export Excel workbook":"Exporter le classeur Excel"}</button><button className="btn secondary" disabled={!selected} onClick={()=>window.print()}>{en?"Print selected form / PDF":"Imprimer la fiche ouverte / PDF"}</button>{isManager&&<button className="btn primary" onClick={generate} disabled={busy}>{en?"Generate month":"Générer le mois"}</button>}</div></div>

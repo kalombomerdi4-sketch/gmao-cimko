@@ -172,6 +172,8 @@ await check("les fiches PM mensuelles suivent approbation, attribution, exécuti
   assert.equal(register131.length, 21, "le registre source 300 page 1 doit reprendre les 21 équipements du 131");
   assert.equal(generated.body.sheets.filter(item=>item.sourceSheet==="DCS.pdf").length, 61, "les équipements DCS doivent être importés du registre source");
   assert.equal(generated.body.sheets.filter(item=>item.sourceSheet==="HVAC.pdf").length, 55, "les unités HVAC doivent être importées du registre source");
+  const parentAreas=new Set(generated.body.sheets.map(item=>item.areaCode));
+  for(const area of ["400","500","600","700","800"])assert.ok(parentAreas.has(area),`la zone mère ${area} doit figurer dans le planning PM`);
   assert.equal(generated.body.sheets.filter(item=>item.sourceSheet==="OTHER ELECTRICAL.pdf"&&item.sourcePage===5).length, 6, "les six pompes du registre Dewatering doivent être planifiées");
   const generatorSheet=generated.body.sheets.find(item=>item.sourceSheet==="OTHER ELECTRICAL.pdf"&&item.sourcePage===6);
   assert.ok(generatorSheet, "le générateur doit être planifié selon sa cadence source");
@@ -190,7 +192,8 @@ await check("les fiches PM mensuelles suivent approbation, attribution, exécuti
   assert.equal(sheet.status, "brouillon");
   const repeated = await call("/api/pm/generate", { method:"POST", token:T, body:{month} });
   assert.equal(repeated.status, 201, repeated.raw);
-  assert.ok(repeated.body.refreshed > 0, "les brouillons existants doivent reprendre les données source actualisées");
+  assert.equal(repeated.body.created,0,"une deuxième génération ne doit pas créer de doublons");
+  assert.equal(repeated.body.refreshed,0,"une deuxième génération sans changement source doit rester stable");
   assert.ok(repeated.body.sheets.some(item=>item.id===sheet.id), "la nouvelle génération doit conserver les fiches déjà créées");
   const premature = await call(`/api/pm/${sheet.id}/assign`, { method:"POST", token:T, body:{technicianId,supervisorId:supervisorUserId} });
   assert.equal(premature.status, 400);

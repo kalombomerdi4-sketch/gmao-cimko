@@ -66,6 +66,7 @@ router.post("/generate", (req, res, next) => {
     const insert = db.prepare(`INSERT OR IGNORE INTO pm_sheets(id,equipmentTag,areaCode,dept,dueDate,frequency,sourceSheet,sourcePage,checklistJson,readingsJson,remarks,technicianId,supervisorId,status,createdBy,createdAt,updatedAt)
       VALUES(?,?,?,?,?,?,?,?,?,'{}','',NULL,NULL,'brouillon',?,?,?)`);
     let created = 0, refreshed = 0;
+    const selectDraft=db.prepare("SELECT areaCode,dept,frequency,sourceSheet,sourcePage,checklistJson FROM pm_sheets WHERE equipmentTag=? AND dueDate=? AND status='brouillon'");
     const refreshDraft=db.prepare("UPDATE pm_sheets SET areaCode=?,dept=?,frequency=?,sourceSheet=?,sourcePage=?,checklistJson=?,updatedAt=? WHERE equipmentTag=? AND dueDate=? AND status='brouillon'");
     for (const asset of assets) {
         if (req.user.role !== "gestionnaire" && asset.subdept && asset.subdept !== req.user.dept) continue;
@@ -81,11 +82,15 @@ router.post("/generate", (req, res, next) => {
         // The electrical source registers have four distinct vibration columns.
         // Split the generic vibration point so each bearing reading is recorded separately.
         const sourceName=source.map(item=>item.sourceSheet||"").join(" ")+" "+String(sourceDoc.file||"");
-        if (/ELECTRICAL/i.test(sourceName)) source=source.flatMap(item=>
-          /vibration/i.test(String(item.task||item.label||""))
-            ? [item, ...["DE (V)","DE (H)","NDE (V)","NDE (H)"].map(position=>({...item,task:`Check vibration ${position}`,unit:"mm/s"}))]
-            : [item]
-        );
+        if (/ELECTRICAL/i.test(sourceName)) source=source.flatMap(item=>{
+          const task=String(item.task||item.label||"");
+          const vibration=/vibration/i.test(task);
+          const combined=/\bDE\s*\/\s*NDE\b|horizontal\s*\/\s*vertical/i.test(task);
+          const alreadyPositioned=/\b(?:DE|NDE)\s*(?:\([VH]\)|vibration\b)/i.test(task);
+          return vibration&&(!alreadyPositioned||combined)
+            ? [item,...["DE (V)","DE (H)","NDE (V)","NDE (H)"].map(position=>({...item,task:`Check vibration ${position}`,unit:"mm/s"}))]
+            : [item];
+        });
         const day = Number(asset.pmDay || 1);
         const dueDate = `${month}-${String(Math.min(28,Math.max(1,day))).padStart(2,"0")}`;
         const checklist = source.map((item,index) => ({
@@ -103,13 +108,33 @@ router.post("/generate", (req, res, next) => {
         }));
         const exactZone = String(asset.zoneId || "").replace(/^z/i,"");
         const numericZone = Number.parseInt(exactZone,10);
-        const parentZone = Number.isFinite(numericZone) ? String(Math.floor(numericZone/100)*100) : exactZone;
+        const parentZone = Number.isFinite(numericZone) ? String(Math.floor(numericZone/100)*100).padStart(3,"0") : exactZone;
         const frequency=String(source[0]?.frequency||"M").toUpperCase(),sourceSheet=source[0]?.sourceSheet||sourceDoc.file||"",sourcePage=source[0]?.sourcePage||sourceDoc.page||null,checklistJson=JSON.stringify(checklist);
         const result = insert.run(`pm_${crypto.randomBytes(9).toString("hex")}`,asset.tag,parentZone,asset.subdept || "",dueDate,frequency,sourceSheet,sourcePage,checklistJson,req.user.id,nowIso(),nowIso());
         created += result.changes;
         if(!result.changes){
-          const updated=refreshDraft.run(parentZone,asset.subdept||"",frequency,sourceSheet,sourcePage,checklistJson,nowIso(),asset.tag,dueDate);
-          refreshed+=updated.changes;
+          const draft=selectDraft.get(asset.tag,dueDate);
+          if(draft){
+            let previous=[];try{previous=JSON.parse(draft.checklistJson||"[]");if(!Array.isArray(previous))previous=[];}catch{previous=[];}
+            const stableKey=item=>`${item?.sourceSheet||""}:${item?.sourcePage||""}:${item?.label||""}:${item?.checkType||""}:${item?.frequency||""}`;
+            const byStableKey=new Map(previous.map(item=>[stableKey(item),item]));
+            const byId=new Map(previous.map(item=>[String(item.id),item]));
+            const used=new Set();
+            const preserved=checklist.map(item=>{
+              const byIdItem=byId.get(String(item.id));
+              const old=byStableKey.get(stableKey(item))||(byIdItem?.label===item.label?byIdItem:null);
+              if(!old)return item;
+              used.add(old);
+              return {...item,checked:!!old.checked,value:String(old.value||""),...(String(old.remark||"").trim()?{remark:String(old.remark)}:{})};
+            });
+            for(const old of previous)if(!used.has(old)&&(old.checked||String(old.value||"").trim()||String(old.remark||"").trim()))preserved.push(old);
+            const nextChecklist=JSON.stringify(preserved);
+            const changed=String(draft.areaCode)!==parentZone||String(draft.dept)!==(asset.subdept||"")||String(draft.frequency)!==frequency||String(draft.sourceSheet||"")!==String(sourceSheet||"")||Number(draft.sourcePage||0)!==Number(sourcePage||0)||nextChecklist!==String(draft.checklistJson||"[]");
+            if(changed){
+              const updated=refreshDraft.run(parentZone,asset.subdept||"",frequency,sourceSheet,sourcePage,nextChecklist,nowIso(),asset.tag,dueDate);
+              refreshed+=updated.changes;
+            }
+          }
         }
     }
     audit({ actor:req.user, action:"pm_month_generated", entity:"pm_sheets", entityId:month, detail:`${created} fiches`, req });
