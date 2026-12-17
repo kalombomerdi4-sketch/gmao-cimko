@@ -3,11 +3,14 @@ import express from "express";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { db, shape, audit, notify, nowIso } from "../db.js";
-import { authenticate, requireModule, hasPerm } from "../auth.js";
+import { authenticate, requireModule, hasModule, hasPerm } from "../auth.js";
 import { clean, bad, forbidden, notFound, oneOf, date } from "../validate.js";
 
 const router = express.Router();
-router.use(authenticate, requireModule("ot"));
+router.use(authenticate, (req,res,next)=>{
+  if(req.path.startsWith("/annual")&&hasModule(req.user,"plan"))return next();
+  return requireModule("ot")(req,res,next);
+});
 const MANAGERS = ["gestionnaire", "manager", "deputy", "assistant"];
 const isManager = user => MANAGERS.includes(user.role);
 const today = () => new Date().toISOString().slice(0, 10);
@@ -76,6 +79,46 @@ export function sendDailyPmReminders() {
   return rows.length;
 }
 
+router.get("/annual", (req, res, next) => {
+  try {
+    const yearText=String(req.query.year||new Date().getUTCFullYear());
+    if(!/^\d{4}$/.test(yearText))throw bad("Année attendue au format AAAA.");
+    const year=Number(yearText);
+    const plans=new Map(db.prepare("SELECT equipmentTag,plannedDate FROM pm_annual_plans WHERE year=?").all(year).map(row=>[row.equipmentTag,row.plannedDate]));
+    const rows=db.prepare("SELECT * FROM equipments ORDER BY zoneId,tag").all().map(shape.equipment)
+      .filter(asset=>req.user.role==="gestionnaire"||req.user.role==="ingenieur"||asset.subdept===(req.user.dept||""))
+      .flatMap(asset=>{
+        const tasks=(asset.pmSchedule||[]).filter(item=>String(item.frequency||"").toUpperCase()==="Y");
+        if(!tasks.length)return [];
+        const exactZone=String(asset.zoneId||"").replace(/^z/i,"");
+        const numericZone=Number.parseInt(exactZone,10);
+        const areaCode=Number.isFinite(numericZone)?String(Math.floor(numericZone/100)*100).padStart(3,"0"):exactZone;
+        const source=tasks[0]||{};
+        return [{equipmentTag:asset.tag,sourceTag:asset.sourceTag||asset.tag,equipmentName:asset.name,areaCode,dept:asset.subdept||"",discipline:asset.discipline||asset.subdept||"",sourceSheet:source.sourceSheet||(asset.sourceSheets||[])[0]?.file||"",sourcePage:source.sourcePage||(asset.sourceSheets||[])[0]?.page||null,tasks,plannedDate:plans.get(asset.tag)||""}];
+      });
+    res.json({year,items:rows});
+  } catch(error) { next(error); }
+});
+
+router.put("/annual/:equipmentTag/schedule", (req, res, next) => {
+  try {
+    requireManager(req.user);
+    const equipmentTag=clean(req.params.equipmentTag).slice(0,40);
+    const year=Number(req.body?.year);
+    if(!Number.isInteger(year)||year<2000||year>2200)throw bad("Année de planification invalide.");
+    const plannedDate=date(req.body?.plannedDate,{name:"date prévue"});
+    if(!plannedDate.startsWith(`${year}-`))throw bad("La date doit rester dans l'année sélectionnée.");
+    const asset=db.prepare("SELECT * FROM equipments WHERE tag=?").get(equipmentTag);
+    if(!asset)throw notFound("Équipement introuvable.");
+    const shaped=shape.equipment(asset);
+    if(!(shaped.pmSchedule||[]).some(item=>String(item.frequency||"").toUpperCase()==="Y"))throw bad("Cet équipement ne possède pas de gamme annuelle dans le catalogue.");
+    db.prepare(`INSERT INTO pm_annual_plans(equipmentTag,year,plannedDate,updatedBy,updatedAt) VALUES(?,?,?,?,?)
+      ON CONFLICT(equipmentTag,year) DO UPDATE SET plannedDate=excluded.plannedDate,updatedBy=excluded.updatedBy,updatedAt=excluded.updatedAt`).run(equipmentTag,year,plannedDate,req.user.id,nowIso());
+    audit({actor:req.user,action:"pm_annual_schedule_updated",entity:"pm_annual_plan",entityId:`${equipmentTag}:${year}`,detail:plannedDate,req});
+    res.json({equipmentTag,year,plannedDate});
+  } catch(error) { next(error); }
+});
+
 router.get("/", (req, res) => {
   sendDailyPmReminders();
   const { month, equipmentTag, areaCode, status } = req.query;
@@ -94,6 +137,7 @@ router.post("/generate", (req, res, next) => {
     requireManager(req.user);
     const month = String(req.body?.month || "");
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw bad("Mois attendu au format AAAA-MM.");
+    const annualPlans=new Map(db.prepare("SELECT equipmentTag,plannedDate FROM pm_annual_plans WHERE year=?").all(Number(month.slice(0,4))).map(row=>[row.equipmentTag,row.plannedDate]));
     const assets = db.prepare("SELECT * FROM equipments ORDER BY tag").all().map(shape.equipment);
     const insert = db.prepare(`INSERT OR IGNORE INTO pm_sheets(id,equipmentTag,areaCode,dept,dueDate,plannedDate,plannedSlotsJson,frequency,sourceSheet,sourcePage,checklistJson,readingsJson,remarks,technicianId,supervisorId,status,createdBy,createdAt,updatedAt)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,'{}','',NULL,NULL,'brouillon',?,?,?)`);
@@ -102,7 +146,13 @@ router.post("/generate", (req, res, next) => {
     const refreshDraft=db.prepare("UPDATE pm_sheets SET areaCode=?,dept=?,frequency=?,sourceSheet=?,sourcePage=?,checklistJson=?,plannedDate=COALESCE(plannedDate,?),plannedSlotsJson=CASE WHEN COALESCE(plannedSlotsJson,'[]')='[]' THEN ? ELSE plannedSlotsJson END,updatedAt=? WHERE equipmentTag=? AND dueDate=? AND status='brouillon'");
     for (const asset of assets) {
         if (req.user.role !== "gestionnaire" && asset.subdept && asset.subdept !== req.user.dept) continue;
-        const schedule = (asset.pmSchedule || []).filter(task => frequencyDueInMonth(task.frequency,month));
+        const annualPlannedDate=annualPlans.get(asset.tag)||"";
+        const annualPlannedThisMonth=annualPlannedDate.startsWith(`${month}-`);
+        const schedule = (asset.pmSchedule || []).filter(task => {
+          const frequency=String(task.frequency||"M").toUpperCase();
+          if(frequency==="Y"&&annualPlannedDate)return annualPlannedThisMonth;
+          return frequencyDueInMonth(frequency,month);
+        });
         const sourceDoc = (asset.sourceSheets || [])[0] || {};
         const fallback = (asset.pmChecklist || []).map(item => ({
           ...(typeof item === "string" ? { task:item, checkType:"R", frequency:"M" } : item),
@@ -125,8 +175,10 @@ router.post("/generate", (req, res, next) => {
         });
         const day = Number(asset.pmDay || 1);
         const dueDate = `${month}-${String(Math.min(28,Math.max(1,day))).padStart(2,"0")}`;
-        const plannedSlots=plannedSlotsFor(asset);
-        const plannedDate=plannedSlots.length?dateForPlanSlot(month,plannedSlots[0]):null;
+        let plannedSlots=plannedSlotsFor(asset);
+        const annualTaskScheduled=annualPlannedThisMonth&&schedule.some(item=>String(item.frequency||"").toUpperCase()==="Y");
+        const plannedDate=annualTaskScheduled?annualPlannedDate:(plannedSlots.length?dateForPlanSlot(month,plannedSlots[0]):null);
+        if(annualTaskScheduled){const slot=planSlotForDate(annualPlannedDate);plannedSlots=slot===null?[]:[slot];}
         const checklist = source.map((item,index) => ({
           id:`${asset.tag}-${index+1}`,
           label:String(item.task || item.label || `Inspection ${index+1}`).slice(0,500),

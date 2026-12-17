@@ -28,6 +28,28 @@ function printOnly(target) {
   window.print();
 }
 
+function useSourceEquipmentOrder() {
+  const [rows,setRows]=useState({});
+  useEffect(()=>{let active=true;fetch("/assets/source-registers/pm-page-rows.json").then(response=>response.ok?response.json():{}).then(value=>{if(active)setRows(value||{});}).catch(()=>{});return()=>{active=false;};},[]);
+  return useMemo(()=>{
+    const positions=new Map();let index=0;
+    for(const tags of Object.values(rows||{}))for(const tag of toArr(tags))if(!positions.has(String(tag)))positions.set(String(tag),index++);
+    return positions;
+  },[rows]);
+}
+function equipmentRowsInSourceOrder(equipments, sourceOrder=new Map()) {
+  const parentZone=value=>{const n=Number.parseInt(String(value||""),10);return Number.isFinite(n)?Math.floor(n/100)*100:Number.MAX_SAFE_INTEGER;};
+  const collator=new Intl.Collator("en",{numeric:true,sensitivity:"base"});
+  return toArr(equipments).filter(Boolean).slice().sort((a,b)=>{
+    const area=parentZone(a.zoneId)-parentZone(b.zoneId);if(area)return area;
+    const aOrder=sourceOrder.get(String(a.tag)),bOrder=sourceOrder.get(String(b.tag));
+    if(aOrder!==undefined&&bOrder!==undefined&&aOrder!==bOrder)return aOrder-bOrder;
+    if(aOrder!==undefined&&bOrder===undefined)return -1;
+    if(bOrder!==undefined&&aOrder===undefined)return 1;
+    return collator.compare(a.sourceTag||a.tag||"",b.sourceTag||b.tag||"")||collator.compare(a.tag||"",b.tag||"")||collator.compare(a.name||"",b.name||"");
+  });
+}
+
 class ErrorBoundary extends React.Component {
   constructor(props) { super(props); this.state = { hasError: false, error: null }; }
   static getDerivedStateFromError(error) { return { hasError: true, error }; }
@@ -551,7 +573,7 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .gantt-bar { position: absolute; height: 20px; border-radius: 4px; display: flex; align-items: center; padding: 0 6px; color: white; font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 
 
-.work-order-paper { background:#fff; color:#111; border:1px solid #222; padding:20px 24px; font-family:Arial, sans-serif; font-size:10px; line-height:1.25; max-width:840px; margin:0 auto; }
+.work-order-paper { page:work-order-page; background:#fff; color:#111; border:1px solid #222; padding:16px 18px; font-family:Arial, sans-serif; font-size:9px; line-height:1.18; max-width:840px; margin:0 auto; }
 .wo-header { display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #111; padding:0 0 7px; min-height:66px; }
 .wo-brand { display:flex; align-items:center; gap:14px; }
 .wo-brand img { width:78px; height:56px; object-fit:contain; }
@@ -561,8 +583,8 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .wo-priority { padding:5px 0; border-bottom:1px solid #aaa; }
 .wo-priority-value { font-weight:700; margin-left:8px; }
 .work-order-paper h2 { font-size:11px; margin:9px 0 4px; padding:3px 5px; background:#e9eef1; border-left:3px solid #175582; text-transform:none; }
-.wo-grid { width:100%; border-collapse:collapse; margin:3px 0 6px; }
-.wo-grid th,.wo-grid td { border:1px solid #555; padding:4px 5px; text-align:left; vertical-align:top; }
+.wo-grid { width:100%; border-collapse:collapse; table-layout:fixed; margin:3px 0 6px; }
+.wo-grid th,.wo-grid td { border:1px solid #555; padding:4px 5px; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
 .wo-grid th { background:#edf1f3; font-weight:700; }
 .wo-label { font-weight:700; margin:4px 0 2px; }
 .wo-box { border:1px solid #777; padding:5px; min-height:27px; white-space:pre-wrap; }
@@ -573,7 +595,7 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .wo-line-grid { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px 12px; margin:5px 0; }
 .wo-signatures td { height:40px; }
 .wo-signatures img { max-height:34px; max-width:140px; object-fit:contain; }
-.pm-print-area { display:none; background:#fff; color:#111; font:9px Arial,sans-serif; }
+.pm-print-area { page:pm-sheet-page; display:none; width:100%; box-sizing:border-box; background:#fff; color:#111; font:9px Arial,sans-serif; }
 .pm-paper-header { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #111; padding:0 0 8px; }
 .pm-paper-header b { font-size:12px; }
 .pm-paper-date { font-size:10px; text-align:right; }
@@ -581,13 +603,24 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .pm-paper-meta { display:flex; flex-wrap:wrap; gap:4px 15px; border:1px solid #333; padding:6px; margin-bottom:6px; }
 .pm-paper-legend { font-size:7px; margin:5px 0; }
 .pm-paper-table-wrap { width:100%; overflow:visible; }
-.pm-paper-table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:6.5px; }
-.pm-paper-table th,.pm-paper-table td { border:1px solid #333; padding:3px; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+.pm-paper-table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:7px; line-height:1.12; }
+.pm-paper-table th,.pm-paper-table td { border:1px solid #333; padding:3px 4px; text-align:left; vertical-align:top; overflow-wrap:anywhere; word-break:normal; }
 .pm-paper-table th { background:#eceff1; text-align:center; }
-.pm-paper-table.pm-electrical { font-size:5.8px; }
-.pm-paper-table.pm-electrical th:nth-child(1) { width:9%; }
-.pm-paper-table.pm-electrical th:nth-child(7) { width:11%; }
-.pm-paper-table.pm-electrical th:nth-child(15) { width:10%; }
+.pm-paper-table.pm-electrical { font-size:6.4px; }
+.pm-paper-table.pm-electrical th:nth-child(1),.pm-paper-table.pm-electrical td:nth-child(1) { width:10%; }
+.pm-paper-table.pm-electrical th:nth-child(2),.pm-paper-table.pm-electrical td:nth-child(2) { width:4%; }
+.pm-paper-table.pm-electrical th:nth-child(3),.pm-paper-table.pm-electrical td:nth-child(3) { width:5%; }
+.pm-paper-table.pm-electrical th:nth-child(4),.pm-paper-table.pm-electrical td:nth-child(4) { width:5%; }
+.pm-paper-table.pm-electrical th:nth-child(5),.pm-paper-table.pm-electrical td:nth-child(5) { width:3%; }
+.pm-paper-table.pm-electrical th:nth-child(6),.pm-paper-table.pm-electrical td:nth-child(6) { width:4%; }
+.pm-paper-table.pm-electrical th:nth-child(7),.pm-paper-table.pm-electrical td:nth-child(7) { width:14%; }
+.pm-paper-table.pm-electrical th:nth-child(8),.pm-paper-table.pm-electrical td:nth-child(8) { width:4%; }
+.pm-paper-table.pm-electrical th:nth-child(n+9):nth-child(-n+12),.pm-paper-table.pm-electrical td:nth-child(n+9):nth-child(-n+12) { width:4%; }
+.pm-paper-table.pm-electrical th:nth-child(13),.pm-paper-table.pm-electrical td:nth-child(13) { width:4%; }
+.pm-paper-table.pm-electrical th:nth-child(14),.pm-paper-table.pm-electrical td:nth-child(14) { width:5%; }
+.pm-paper-table.pm-electrical th:nth-child(15),.pm-paper-table.pm-electrical td:nth-child(15) { width:14%; }
+.pm-paper-table.pm-electrical th:nth-child(16),.pm-paper-table.pm-electrical td:nth-child(16) { width:8%; }
+.pm-paper-table.pm-electrical th:nth-child(17),.pm-paper-table.pm-electrical td:nth-child(17) { width:2%; }
 .pm-signoff-table { width:100%; border-collapse:collapse; margin-top:12px; table-layout:fixed; }
 .pm-signoff-table th,.pm-signoff-table td { border:1px solid #333; padding:4px; font-size:8px; vertical-align:top; }
 .pm-signoff-table th { background:#eceff1; }
@@ -634,28 +667,61 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .pm-planning-table .pm-planning-actions { min-width:180px; }
 .pm-planning-empty { padding:18px; color:#667784; }
 .pm-planning-date { width:132px; min-width:132px; }
+.annual-pm-wrap { display:flex; flex-direction:column; gap:10px; }
+.annual-pm-note { padding:10px 12px; border:1px solid #D8E2E8; border-left:3px solid #175582; border-radius:8px; background:#F8FBFC; color:#526675; font-size:12px; line-height:1.45; }
+.annual-pm-scroll { overflow:auto; max-height:70vh; border:1px solid #D3DBE1; background:#fff; }
+.annual-pm-table { border-collapse:collapse; width:100%; min-width:1180px; table-layout:fixed; font-size:10px; }
+.annual-pm-table th,.annual-pm-table td { border:1px solid #c3cbd1; padding:5px 4px; text-align:center; vertical-align:middle; }
+.annual-pm-table thead th { position:sticky; top:0; z-index:2; background:#eef1f3; }
+.annual-pm-table th:nth-child(1) { width:280px; text-align:left; }
+.annual-pm-table th:nth-child(2) { width:48px; }
+.annual-pm-table th:nth-child(3) { width:82px; }
+.annual-pm-table th:nth-child(n+4):nth-child(-n+15) { width:34px; }
+.annual-pm-table th:last-child { width:142px; }
+.annual-pm-asset { text-align:left!important; }
+.annual-pm-asset > * { display:block; }
+.annual-pm-asset span { margin-top:2px; color:#526675; }
+.annual-pm-asset small { margin-top:2px; color:#7A8993; font-size:8px; line-height:1.25; }
+.annual-pm-month.selected { background:#EAF4FA; color:#175582; font-weight:900; font-size:14px; }
+.annual-pm-date input { width:100%; min-width:0; padding:4px 2px; font-size:10px; }
 @media (max-width:760px) { .pm-planning-table { min-width:1500px; } .pm-planning-table .pm-planning-asset { min-width:190px; } }
 .pm-cell-input { width:100%; min-width:40px; box-sizing:border-box; border:0; border-bottom:1px solid #aab2b8; border-radius:0; padding:4px 2px; font:inherit; color:#111; background:transparent; text-align:center; }
 .pm-cell-input:focus { outline:2px solid #175582; background:#f3faff; }
 .pm-register-actions .signature-pad { max-width:380px; }
 @media print {
-  #pm-print-area { font-size:6.5px; }
-  .pm-source-head { grid-template-columns:90px 1.05fr 2.05fr 1.15fr; min-height:46px; }
-  .pm-source-head img { width:70px; height:38px; }
-  .pm-source-title { font-size:11px; }
-  .pm-source-legend { min-height:20px; font-size:5.7px; }
-  .pm-paper-table { font-size:5.7px; }
-  .pm-paper-table.pm-electrical { font-size:5.4px; }
-  .pm-paper-table th,.pm-paper-table td { padding:2px 3px; height:17px; }
-  .pm-signoff-table { margin-top:8px; }
-  .pm-signoff-table th,.pm-signoff-table td { padding:2px 4px; height:19px; }
-  .pm-signature-cell { height:28px; }
-  .pm-signature-cell span { height:17px; }
-  .pm-paper-remarks { min-height:22px; }
-  .pm-register-actions { display:none !important; }
-  .pm-register-scroll { display:none !important; }
+  @page { size:A4 portrait; margin:8mm; }
+  @page pm-sheet-page { size:A4 landscape; margin:5mm; }
+  @page work-order-page { size:A4 portrait; margin:8mm; }
+  .pm-print-area { page:pm-sheet-page; font-size:7pt; }
+  .pm-source-head { grid-template-columns:72px 1.05fr 2.05fr 1.15fr; min-height:39px; break-inside:avoid; }
+  .pm-source-head > * { padding:3px; }
+  .pm-source-head img { width:58px; height:32px; }
+  .pm-source-title { font-size:9pt; line-height:1.05; }
+  .pm-source-location { font-size:8pt; }
+  .pm-source-department { font-size:6.5pt; gap:2px; }
+  .pm-source-legend { min-height:17px; font-size:5.8pt; line-height:1.05; }
+  .pm-source-legend b { padding:2px; }
+  .pm-paper-table { font-size:6.8pt; line-height:1.04; }
+  .pm-paper-table.pm-electrical { font-size:6.1pt; }
+  .pm-paper-table th,.pm-paper-table td { padding:1.2px 2px; height:auto; }
+  .pm-paper-table thead { display:table-header-group; }
+  .pm-paper-table tr { break-inside:avoid; page-break-inside:avoid; }
+  .pm-signoff-table { margin-top:5px; break-inside:avoid; page-break-inside:avoid; }
+  .pm-signoff-table th,.pm-signoff-table td { padding:2px 3px; height:15px; font-size:6.7pt; }
+  .pm-signature-cell { height:21px; }
+  .pm-signature-cell span { height:12px; }
+  .pm-signature-cell img { max-height:18px; }
+  .pm-paper-footer { margin-top:4px; padding-top:2px; font-size:6pt; }
+  .pm-paper-remarks { min-height:16px; padding:3px; break-inside:avoid; }
+  .work-order-paper { page:work-order-page; max-width:none; width:100%; padding:0; border:0; font-size:8.5pt; line-height:1.12; }
+  .work-order-paper h2 { margin:5px 0 3px; font-size:9pt; break-after:avoid; }
+  .work-order-paper .wo-grid th,.work-order-paper .wo-grid td { padding:2px 3px; }
+  .work-order-paper .wo-box { padding:3px; min-height:18px; }
+  .work-order-paper .wo-description { min-height:26px; }
+  .work-order-paper .wo-execution { min-height:42px; }
+  .work-order-paper .wo-signatures td { height:30px; }
+  .pm-register-actions,.pm-register-scroll { display:none !important; }
 }
-@media print { @page { size:A4 landscape; margin:8mm; } .work-order-paper { max-width:none; padding:0; border:0; font-size:9px; } .work-order-paper h2 { margin-top:6px; } .wo-execution { min-height:54px; } }
 
 /* Organigramme Tree Styles */
 .org-tree { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 20px; }
@@ -665,21 +731,25 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 
 /* Impression A4 du Rapport CIMKO */
 @media print {
-  body * { visibility: hidden; }
+  html,body,#root,.app { min-height:0!important; height:auto!important; overflow:visible!important; }
+  body * { visibility:hidden; }
   body[data-print-target="cimko-report"] #cimko-pdf-print-area, body[data-print-target="cimko-report"] #cimko-pdf-print-area *,
   body[data-print-target="work-order"] #work-order-print-area, body[data-print-target="work-order"] #work-order-print-area *,
   body[data-print-target="pm-form"] #pm-print-area, body[data-print-target="pm-form"] #pm-print-area *,
   body[data-print-target="equipment-label"] .equipment-label, body[data-print-target="equipment-label"] .equipment-label *,
-  body[data-print-target="org-chart"] .org-tree, body[data-print-target="org-chart"] .org-tree * { visibility: visible; }
+  body[data-print-target="org-chart"] .org-tree, body[data-print-target="org-chart"] .org-tree * { visibility:visible; }
+  body[data-print-target="cimko-report"] .overlay, body[data-print-target="work-order"] .overlay, body[data-print-target="pm-form"] .overlay { position:static!important; inset:auto!important; display:block!important; overflow:visible!important; padding:0!important; background:transparent!important; }
+  body[data-print-target="cimko-report"] .modal, body[data-print-target="work-order"] .modal, body[data-print-target="pm-form"] .drawer { position:static!important; display:block!important; width:auto!important; max-width:none!important; max-height:none!important; overflow:visible!important; padding:0!important; border:0!important; border-radius:0!important; box-shadow:none!important; background:transparent!important; }
+  body[data-print-target="work-order"] .modal-head, body[data-print-target="pm-form"] .drawer-head, body[data-print-target="cimko-report"] .modal-head,
+  body[data-print-target="work-order"] .modal > div:last-child { display:none!important; }
+  body[data-print-target="work-order"] .modal > div:not(#work-order-print-area), body[data-print-target="pm-form"] .drawer-body { overflow:visible!important; max-height:none!important; padding:0!important; }
   body[data-print-target="org-chart"] .org-tree, body[data-print-target="equipment-label"] .equipment-label { position:absolute; left:0; top:0; margin:0; }
-  body[data-print-target="cimko-report"] #cimko-pdf-print-area {
-    position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 20px;
-    background: white !important; color: black !important;
-  }
-  #work-order-print-area { position:absolute; left:0; top:0; width:100%; margin:0; padding:0; background:#fff !important; color:#000 !important; }
-  #pm-print-area { display:block !important; position:absolute; left:0; top:0; width:100%; margin:0; padding:0; background:#fff !important; color:#000 !important; }
-  .no-print { display: none !important; }
-  .pdf-page-break { page-break-after: always; }
+  body[data-print-target="cimko-report"] #cimko-pdf-print-area { position:static!important; width:100%; margin:0; padding:8mm; background:#fff!important; color:#000!important; }
+  body[data-print-target="work-order"] #work-order-print-area { position:static!important; width:100%; margin:0; padding:0; background:#fff!important; color:#000!important; }
+  body[data-print-target="pm-form"] #pm-print-area { display:block!important; position:static!important; width:100%; margin:0; padding:0; background:#fff!important; color:#000!important; }
+  .no-print { display:none!important; }
+  .pdf-page-break { break-after:page; page-break-after:always; }
+  #cimko-pdf-print-area,#work-order-print-area,#pm-print-area { box-sizing:border-box; }
 }
 
 .credit-line { text-align: center; font-size: 11px; color: #93A2AF; margin-top: 12px; letter-spacing: 0.03em; }
@@ -2231,7 +2301,8 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
   const [supF, setSupF] = useState("");
   const [dueDateF, setDueDateF] = useState(form?.dueDate || new Date().toISOString().slice(0, 10));
 
-  const safeEquips = toArr(equipments);
+  const sourceOrder=useSourceEquipmentOrder();
+  const safeEquips = equipmentRowsInSourceOrder(equipments,sourceOrder);
   const safeUsers = toArr(users);
 
   function onSelectEquipment(tag) {
@@ -2621,6 +2692,10 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
   const t = I18N[lang] || I18N.fr;
   const today = new Date();
   const [viewMode, setViewMode] = useState("calendar");
+  const [annualPmRows, setAnnualPmRows] = useState([]);
+  const [annualPmBusy, setAnnualPmBusy] = useState(false);
+  const [annualPmFilter, setAnnualPmFilter] = useState("");
+  const sourceOrder=useSourceEquipmentOrder();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
   const [form, setForm] = useState(null);
@@ -2654,6 +2729,24 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
     };
   }, [user?.id]);
   
+  useEffect(()=>{
+    if(viewMode!=="annual-pm")return undefined;
+    let active=true;setAnnualPmBusy(true);
+    Api.get(`/api/pm/annual?year=${year}`).then(result=>{if(active)setAnnualPmRows(toArr(result?.items));}).catch(error=>{if(active)showToast(error.message,"error");}).finally(()=>{if(active)setAnnualPmBusy(false);});
+    return()=>{active=false;};
+  },[viewMode,year]);
+
+  async function updateAnnualPmDate(row,plannedDate){
+    if(!plannedDate||plannedDate===row.plannedDate)return;
+    try{
+      const saved=await Api.put(`/api/pm/annual/${encodeURIComponent(row.equipmentTag)}/schedule`,{year,plannedDate});
+      setAnnualPmRows(current=>current.map(item=>item.equipmentTag===saved.equipmentTag?{...item,plannedDate:saved.plannedDate}:item));
+      showToast(lang==="en"?"Annual PM date saved.":"Date annuelle PM enregistrée.");
+    }catch(error){showToast(error.message,"error");}
+  }
+  const annualMonths=lang==="en"?["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]:["Jan","Fév","Mar","Avr","Mai","Jun","Jul","Aoû","Sep","Oct","Nov","Déc"];
+  const orderedAnnualPmRows=equipmentRowsInSourceOrder(annualPmRows.map(row=>({...row,zoneId:row.areaCode})),sourceOrder);
+  const filteredAnnualPmRows=orderedAnnualPmRows.filter(row=>`${row.sourceTag} ${row.equipmentTag} ${row.equipmentName} ${row.areaCode} ${row.discipline} ${row.tasks.map(task=>task.task).join(" ")}`.toLowerCase().includes(annualPmFilter.toLowerCase()));
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
 
@@ -2724,7 +2817,7 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
       <div className="module-header">
         <div className="module-title-block">
           <div className="title">{t.planTitle}</div>
-          <div className="sub">{t.planSub} · {currentMonths[month]} {year}</div>
+          <div className="sub">{viewMode==="annual-pm"?(lang==="en"?"Annual maintenance plan, aligned with the equipment source register":"Calendrier annuel des PM issu du registre équipement"): `${t.planSub} · ${currentMonths[month]} ${year}`}</div>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <div className="nav-lang" style={{ background: "rgba(255,255,255,0.2)", padding: 2 }}>
@@ -2733,6 +2826,9 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
             </button>
             <button className={viewMode === "gantt" ? "active" : ""} onClick={() => setViewMode("gantt")}>
               <Icon name="bar-chart-horizontal" size={12} /> Diagramme de Gantt
+            </button>
+            <button className={viewMode === "annual-pm" ? "active" : ""} onClick={() => setViewMode("annual-pm")}>
+              <Icon name="calendar" size={12} /> {lang==="en"?"Annual preventive maintenance":"Maintenance préventive annuelle"}
             </button>
           </div>
           {canEditPlan && (
@@ -2743,16 +2839,18 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
         </div>
       </div>
 
-      <div className="toolbar">
+      {viewMode==="annual-pm"?<div className="toolbar">
+        <label style={{display:"flex",alignItems:"center",gap:8,background:"#fff",padding:"6px 10px",border:"1px solid #E3E8EC",borderRadius:8}}>{lang==="en"?"Plan year":"Année du plan"}<input aria-label={lang==="en"?"Annual PM year":"Année PM annuelle"} type="number" min="2000" max="2200" value={year} onChange={event=>setYear(Number(event.target.value)||today.getFullYear())} style={{width:100}}/></label>
+        <div className="search"><Icon name="search" size={14}/><input placeholder={lang==="en"?"Equipment, source tag or area":"Équipement, tag source ou zone"} value={annualPmFilter} onChange={event=>setAnnualPmFilter(event.target.value)}/></div>
+        <span className="badge info">{filteredAnnualPmRows.filter(row=>row.plannedDate).length}/{filteredAnnualPmRows.length} {lang==="en"?"annual PM scheduled":"PM annuelles planifiées"}</span>
+      </div>:<div className="toolbar">
         <div style={{ display: "flex", gap: 8, alignItems: "center", background: "white", padding: 4, borderRadius: 8, border: "1px solid #E3E8EC" }}>
           <button className="icon-btn" onClick={()=>setMonth(m => m === 0 ? 11 : m - 1)}><Icon name="chevron-left" /></button>
           <b>{currentMonths[month]} {year}</b>
           <button className="icon-btn" onClick={()=>setMonth(m => m === 11 ? 0 : m + 1)}><Icon name="chevron-right" /></button>
         </div>
-        <div style={{ fontSize: 12, color: COLORS.muted }}>
-          <b>{monthTasks.length}</b> intervention(s) sur ce mois
-        </div>
-      </div>
+        <div style={{ fontSize: 12, color: COLORS.muted }}><b>{monthTasks.length}</b> intervention(s) sur ce mois</div>
+      </div>}
 
       {viewMode === "calendar" && (
         <div className="calendar">
@@ -2821,6 +2919,7 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
         </div>
       )}
 
+      {viewMode==="annual-pm"&&<div className="annual-pm-wrap"><div className="annual-pm-note">{lang==="en"?"Only equipment with annual PM tasks (frequency Y) from the master register is listed. Select a date to place it in the yearly plan; the monthly PM form is generated when that month is opened and generated.":"Seuls les équipements dont la gamme maître contient une tâche annuelle (fréquence Y) sont affichés. Choisis une date pour l’inscrire au plan; la fiche PM d’exécution sera générée depuis le mois correspondant."}</div>{annualPmBusy?<div className="pm-planning-empty">{lang==="en"?"Loading annual PM schedule…":"Chargement du planning annuel PM…"}</div>:<div className="annual-pm-scroll"><table className="annual-pm-table"><thead><tr><th>{lang==="en"?"Equipment / source tag":"Équipement / tag source"}</th><th>{lang==="en"?"Area":"Zone"}</th><th>{lang==="en"?"Discipline":"Discipline"}</th>{annualMonths.map((label,index)=><th key={index}>{label}</th>)}<th>{lang==="en"?"Planned date":"Date prévue"}</th></tr></thead><tbody>{filteredAnnualPmRows.map(row=>{const plannedMonth=row.plannedDate?Number(row.plannedDate.slice(5,7))-1:-1;return <tr key={row.equipmentTag}><td className="annual-pm-asset"><b>{row.sourceTag}</b><span>{row.equipmentName}</span><small>{row.equipmentTag} · {row.tasks.map(task=>task.task).filter(Boolean).join(" · ")}</small></td><td>{row.areaCode}</td><td>{row.discipline}</td>{annualMonths.map((label,index)=><td key={index} className={`annual-pm-month ${plannedMonth===index?"selected":""}`} aria-label={`${label} ${row.sourceTag}`}>{plannedMonth===index?"✓":""}</td>)}<td className="annual-pm-date">{canEditPlan?<input aria-label={`${lang==="en"?"Annual PM date":"Date PM annuelle"} ${row.sourceTag}`} type="date" min={`${year}-01-01`} max={`${year}-12-31`} value={row.plannedDate||""} onChange={event=>updateAnnualPmDate(row,event.target.value)}/>:row.plannedDate||"—"}</td></tr>;})}</tbody></table>{!filteredAnnualPmRows.length&&<div className="pm-planning-empty">{lang==="en"?"No annual PM tasks in the catalogue match this filter.":"Aucune tâche annuelle du catalogue ne correspond à ce filtre."}</div>}</div>}</div>}
       {form && <PlanTaskModal form={form} equipments={toArr(equipments)} users={toArr(users)} lang={lang} onClose={()=>setForm(null)} onCreate={createTask} />}
       {detail && (
         <Drawer eyebrow="Planning" title={detail.equipmentName} subtitle={detail.equipmentTag} onClose={()=>setDetail(null)}>
@@ -2860,7 +2959,8 @@ function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate
   const [f, setF] = useState(form);
   const [selectedTag, setSelectedTag] = useState("");
   const [pmChoice, setPmChoice] = useState("");
-  const safeEquips = toArr(equipments);
+  const sourceOrder=useSourceEquipmentOrder();
+  const safeEquips = equipmentRowsInSourceOrder(equipments,sourceOrder);
   const selectedEquipment = safeEquips.find(e => e.tag === selectedTag);
   const pmChoices = selectedEquipment && (f.type || "preventif") === "preventif" ? [
     ...(selectedEquipment.pmChecklist || []).map((task, index) => ({ key:`check-${index}`, frequency:"M", task:typeof task === "string" ? task : String(task?.task || task?.label || ""), sourceSheet:(selectedEquipment.sourceSheets||[])[0]?.file, sourcePage:(selectedEquipment.sourceSheets||[])[0]?.page })),
@@ -3829,7 +3929,7 @@ function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }
   const [equipmentFilter, setEquipmentFilter] = useState("");
   const [areaFilter, setAreaFilter] = useState("");
   const [disciplineFilter, setDisciplineFilter] = useState("");
-  const [viewMode, setViewMode] = useState("planning");
+  const [viewMode] = useState("registers");
   const isManager = ["gestionnaire","manager","deputy","assistant"].includes(user?.role) && (user?.role === "gestionnaire" || user?.permissions?.includes("plan_edit"));
   const safeUsers = toArr(users);
   const safeEquipments = toArr(equipments);
@@ -3894,8 +3994,6 @@ function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }
   return <div className="module">
     <div className="module-header"><div className="module-title-block"><div className="title">{en?"Monthly preventive maintenance":"Maintenance préventive mensuelle"}</div><div className="sub">{en?"Equipment plan, source-specific PM forms, signatures and export":"Planning par équipement, fiches PM des registres sources, signatures et export"}</div></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input aria-label={en?"Planning month":"Mois du planning"} type="month" value={month} onChange={event=>setMonth(event.target.value)}/><button className="btn secondary" onClick={exportCsv}>{en?"Export Excel workbook":"Exporter le classeur Excel"}</button><button className="btn secondary" disabled={!selected} onClick={()=>printOnly("pm-form")}>{en?"Print selected form / PDF":"Imprimer la fiche ouverte / PDF"}</button>{isManager&&<button className="btn primary" onClick={generate} disabled={busy}>{busy?(en?"Loading…":"Chargement…"):(en?"Generate month":"Générer le mois")}</button>}</div></div>
     <div className="toolbar"><div className="search"><Icon name="search" size={14}/><input placeholder={en?"Equipment, tag or area":"Équipement, tag ou zone"} value={equipmentFilter} onChange={event=>setEquipmentFilter(event.target.value)}/></div><select value={areaFilter} onChange={event=>setAreaFilter(event.target.value)}><option value="">{en?"All parent areas":"Toutes les zones mères"}</option>{areas.map(area=><option key={area} value={area}>{area}</option>)}</select><select value={disciplineFilter} onChange={event=>setDisciplineFilter(event.target.value)}><option value="">{en?"All disciplines":"Toutes les disciplines"}</option>{disciplines.map(discipline=><option key={discipline} value={discipline}>{discipline}</option>)}</select><span className="badge info">{filtered.length} {en?"equipment lines":"lignes équipement"}</span></div>
-    <div className="pm-view-switch"><button className={`btn tiny ${viewMode==="planning"?"selected":"secondary"}`} onClick={()=>setViewMode("planning")}>{en?"Monthly plan":"Planning mensuel"}</button><button className={`btn tiny ${viewMode==="registers"?"selected":"secondary"}`} onClick={()=>setViewMode("registers")}>{en?"Source registers":"Registres sources"} · {registerGroups.length}</button><span style={{fontSize:11,color:COLORS.muted,alignSelf:"center"}}>{en?"Select an equipment line to open its source form.":"Choisis une ligne équipement pour ouvrir sa fiche source."}</span></div>
-    {viewMode==="planning"&&<div className="pm-planning-scroll"><table className="pm-planning-table"><thead><tr><th className="pm-planning-asset" rowSpan={2}>{en?"Equipment / task":"Équipement / tâche"}</th><th className="pm-planning-area" rowSpan={2}>{en?"Area":"Zone"}</th><th rowSpan={2}>{en?"Discipline":"Discipline"}</th><th rowSpan={2}>{en?"Technician":"Technicien"}</th>{[1,2,3,4].map(week=><th className="pm-planning-week" key={week} colSpan={6}>{en?`Week ${week}`:`${week}${week===1?"re":"e"} semaine`}</th>)}<th rowSpan={2}>{en?"Planned date":"Date prévue"}</th><th rowSpan={2}>{en?"State":"État"}</th><th className="pm-planning-actions" rowSpan={2}/></tr><tr>{planningSlots.map(slot=><th className="pm-planning-slot" key={slot.index}>{slot.day}</th>)}</tr></thead><tbody>{planningRows.map((sheet,index)=>{const equipment=equipmentByTag.get(sheet.equipmentTag);const slots=planningSlotsFor(sheet);const activeSlots=new Set(slots);const technician=safeUsers.find(person=>person.id===sheet.technicianId);return <tr key={sheet.id}><td className="pm-planning-asset"><b>{equipment?.sourceTag||sheet.equipmentTag}</b><span style={{marginLeft:6,color:COLORS.muted}}>{equipment?.name||""}</span><small style={{display:"block",color:COLORS.subtle}}>{sheet.sourceSheet}{sheet.sourcePage?` · p.${sheet.sourcePage}`:""} · {sheet.frequency}</small></td><td>{sheet.areaCode}</td><td>{equipment?.discipline||equipment?.subdept||sheet.dept}</td><td>{technician?.nom||"—"}</td>{planningSlots.map(daySlot=><td className={`pm-planning-slot ${activeSlots.has(daySlot.index)?"active":""}`} key={daySlot.index} title={activeSlots.has(daySlot.index)?`${sheet.equipmentTag} · ${sheet.plannedDate||sheet.dueDate}`:""}>{activeSlots.has(daySlot.index)?"✓":""}</td>)}<td className="pm-planning-date">{isManager&&sheet.status==="brouillon"?<input aria-label={`${en?"Planned date":"Date prévue"} ${sheet.equipmentTag}`} type="date" min={`${month}-01`} max={`${month}-${String(new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()).padStart(2,"0")}`} value={sheet.plannedDate||""} onChange={event=>updateScheduleDate(sheet,event.target.value)}/>:sheet.plannedDate||sheet.dueDate}</td><td><span className={`badge ${sheet.status==="terminee"?"ok":sheet.status==="soumise"?"warn":"info"}`}>{pmStatusLabel(sheet.status)}</span></td><td><button className="btn secondary tiny" onClick={()=>setSelected(sheet)}>{en?"Open register":"Ouvrir le registre"}</button></td></tr>;})}</tbody></table>{!planningRows.length&&<div className="pm-planning-empty">{en?"No PM sheets for this month. Generate the monthly plan.":"Aucune fiche PM pour ce mois. Génère le planning mensuel."}</div>}</div>}
     {viewMode==="registers"&&<div className="table-wrap"><table><thead><tr><th>{en?"Source document / form":"Document source / formulaire"}</th><th>{en?"Parent area":"Zone mère"}</th><th>{en?"Due date":"Échéance"}</th><th>{en?"Equipment lines":"Lignes équipement"}</th><th>{en?"Progress":"Avancement"}</th><th/></tr></thead><tbody>{registerGroups.map(group=>{const first=group.sheets[0];const complete=group.sheets.filter(row=>row.status==="terminee").length;const submitted=group.sheets.filter(row=>row.status==="soumise").length;const title=pmRegisterTitle(first,pageTitles,equipmentByTag.get(first.equipmentTag));return <tr key={group.key}><td><b>{title}</b><small className="mono" style={{display:"block",color:COLORS.subtle}}>{first.sourceSheet}{first.sourcePage?` · p.${first.sourcePage}`:""}</small></td><td>{first.areaCode}</td><td>{first.dueDate}</td><td>{group.sheets.length}</td><td><span className={`badge ${complete===group.sheets.length?"ok":submitted?"warn":"info"}`}>{complete===group.sheets.length?pmStatusLabel("terminee"):submitted?`${submitted}/${group.sheets.length} ${pmStatusLabel("soumise")}`:pmStatusLabel(first.status)}</span></td><td><button className="btn secondary tiny" onClick={()=>setSelected(first)}>{en?"Open register":"Ouvrir le registre"}</button></td></tr>;})}</tbody></table>{!registerGroups.length&&<div style={{padding:20,color:COLORS.muted}}>{en?"No source registers for this month. Generate the monthly plan.":"Aucun registre source pour ce mois. Générez le planning mensuel."}</div>}</div>}
     {selected&&selectedGroup.length>0&&<PMRegisterDrawer key={`${selected.sourceSheet}:${selected.sourcePage}:${selected.dueDate}`} rows={selectedGroup} equipments={equipments} users={safeUsers} lang={lang} user={user} pageTitles={pageTitles} pageRows={pageRows} onClose={()=>setSelected(null)} onRowsUpdated={updateRegisterRows} showToast={showToast}/>}
   </div>;
