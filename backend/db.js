@@ -238,6 +238,14 @@ CREATE TABLE IF NOT EXISTS pm_sheets (
   UNIQUE(equipmentTag,dueDate)
 );
 CREATE INDEX IF NOT EXISTS idx_pm_due ON pm_sheets(dueDate,status);
+CREATE TABLE IF NOT EXISTS pm_annual_plans (
+  equipmentTag TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  plannedDate TEXT NOT NULL,
+  updatedBy TEXT,
+  updatedAt TEXT NOT NULL,
+  PRIMARY KEY(equipmentTag,year)
+);
 CREATE INDEX IF NOT EXISTS idx_pm_technician ON pm_sheets(technicianId,dueDate);
 CREATE INDEX IF NOT EXISTS idx_ots_status ON ots(status);
 CREATE INDEX IF NOT EXISTS idx_ots_equipment ON ots(equipmentTag);
