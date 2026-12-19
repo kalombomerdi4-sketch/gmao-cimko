@@ -5,7 +5,7 @@
 //  - L'interface et les bibliothèques sont mises en cache pour un
 //    démarrage plus rapide et un écran de secours hors connexion.
 // =====================================================================
-const VERSION = "gmao-v4";
+const VERSION = "gmao-v5";
 const SHELL = ["/", "/app.jsx", "/manifest.webmanifest", "/assets/logo.png", "/assets/icon-192.png", "/assets/vendor/react.production.min.js", "/assets/vendor/react-dom.production.min.js", "/assets/vendor/prop-types.min.js", "/assets/vendor/babel.min.js", "/assets/vendor/lucide.min.js", "/assets/vendor/Recharts.js", "/assets/vendor/qrcode-generator.js", "/assets/vendor/html5-qrcode.min.js", "/assets/vendor/jszip.min.js"];
 const CDN_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 

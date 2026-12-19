@@ -41,7 +41,7 @@ export const ROLE_MODULES = {
   manager:      ["admin","equip","ot","plan","pm","load","stock","prov","report","hist","dash","reco","map"],
   deputy:       ["admin","equip","ot","plan","pm","load","stock","prov","report","hist","dash","reco","map"],
   assistant:    ["equip","ot","plan","pm","load","report","hist","dash","reco","map"],
-  superviseur:  ["equip","ot","plan","stock","hist","map"],
+  superviseur:  ["equip","ot","plan","stock","hist","map","dash"],
   technicien:   ["ot","pm","hist","map"],
   ingenieur:    ["equip","ot","pm","reco","hist","report","dash"],
 };
