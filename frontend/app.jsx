@@ -703,6 +703,36 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .pm-cell-input { width:100%; min-width:40px; box-sizing:border-box; border:0; border-bottom:1px solid #aab2b8; border-radius:0; padding:4px 2px; font:inherit; color:#111; background:transparent; text-align:center; }
 .pm-cell-input:focus { outline:2px solid #175582; background:#f3faff; }
 .pm-register-actions .signature-pad { max-width:380px; }
+.pm-plan-scroll { overflow-x:auto; background:#fff; border:1px solid #E3E8EC; border-radius:8px; }
+.pm-plan-banner { display:flex; align-items:stretch; gap:8px; background:#fff; border:1px solid #444; border-bottom:0; padding:4px 6px; }
+.pm-plan-banner img { width:64px; height:38px; object-fit:contain; }
+.pm-plan-banner .pm-plan-title { flex:1; text-align:center; display:flex; flex-direction:column; justify-content:center; }
+.pm-plan-banner .pm-plan-title span { font-size:13px; font-weight:800; }
+.pm-plan-banner .pm-plan-title b { font-size:14px; }
+.pm-plan-banner .pm-plan-code { border-left:1px solid #444; padding-left:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; min-width:110px; }
+.pm-plan-table { width:100%; border-collapse:collapse; background:#fff; font-size:10px; }
+.pm-plan-table th, .pm-plan-table td { border:1px solid #555; padding:1px 2px; text-align:center; white-space:nowrap; }
+.pm-plan-table th { background:#f1f4f7; font-weight:700; font-size:9.5px; }
+.pm-plan-table td:nth-child(2), .pm-plan-table td:nth-child(3) { text-align:left; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+.pm-plan-table .pm-plan-group-row td { background:#d7e8f7; font-weight:700; }
+.pm-plan-table .pm-plan-tick { background:#d9f2d0; font-weight:700; }
+.pm-plan-footer { text-align:right; font-size:10px; color:COLORS.muted; padding:4px; }
+@media print {
+  @page pm-plan-page { size:A4 landscape; margin:5mm; }
+  .pm-plan-print-area { page:pm-plan-page; font:5.5pt Arial,sans-serif; color:#111; width:100%; }
+  .pm-plan-print-area .pm-plan-banner { border:1px solid #333; padding:2px 4px; margin-bottom:2px; }
+  .pm-plan-print-area .pm-plan-banner img { width:48px; height:28px; }
+  .pm-plan-print-area .pm-plan-title span { font-size:7pt; }
+  .pm-plan-print-area .pm-plan-title b { font-size:8pt; }
+  .pm-plan-print-area .pm-plan-scroll { overflow:visible; border:0; }
+  .pm-plan-print-area table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  .pm-plan-print-area th, .pm-plan-print-area td { border:0.4pt solid #333; padding:0.4pt 1pt; font-size:4.4pt; line-height:1.05; overflow:hidden; }
+  .pm-plan-print-area thead { display:table-header-group; }
+  .pm-plan-print-area tr { break-inside:avoid; page-break-inside:avoid; }
+  .pm-plan-print-area .pm-plan-group-row td { background:#d7e8f7!important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .pm-plan-print-area .pm-plan-tick { background:#d9f2d0!important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .pm-plan-print-area .pm-plan-footer { display:none; }
+}
 @media print {
   @page { size:A4 portrait; margin:8mm; }
   @page pm-sheet-page { size:A4 landscape; margin:5mm; }
@@ -772,6 +802,7 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
   body[data-print-target="work-order"] #work-order-print-area, body[data-print-target="work-order"] #work-order-print-area *,
   body[data-print-target="pm-form"] #pm-print-area, body[data-print-target="pm-form"] #pm-print-area *,
   body[data-print-target="annual-pm"] #annual-pm-print-area, body[data-print-target="annual-pm"] #annual-pm-print-area *,
+  body[data-print-target="pm-plan-source"] #pm-plan-print-area, body[data-print-target="pm-plan-source"] #pm-plan-print-area *,
   body[data-print-target="equipment-label"] .equipment-label, body[data-print-target="equipment-label"] .equipment-label *,
   body[data-print-target="org-chart"] .org-tree, body[data-print-target="org-chart"] .org-tree * { visibility:visible; }
   body[data-print-target="cimko-report"] .overlay, body[data-print-target="work-order"] .overlay, body[data-print-target="pm-form"] .overlay { position:static!important; inset:auto!important; display:block!important; overflow:visible!important; padding:0!important; background:transparent!important; }
@@ -784,6 +815,7 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
   body[data-print-target="work-order"] #work-order-print-area { position:static!important; width:100%; margin:0; padding:0; background:#fff!important; color:#000!important; }
   body[data-print-target="pm-form"] #pm-print-area { display:block!important; position:static!important; width:100%; margin:0; padding:0; background:#fff!important; color:#000!important; }
   body[data-print-target="annual-pm"] #annual-pm-print-area { display:block!important; position:static!important; width:100%; margin:0; padding:0; background:#fff!important; color:#000!important; }
+  body[data-print-target="pm-plan-source"] #pm-plan-print-area { display:block!important; position:static!important; width:100%; margin:0; padding:0; background:#fff!important; color:#000!important; }
   .no-print { display:none!important; }
   .pdf-page-break { break-after:page; page-break-after:always; }
   #cimko-pdf-print-area,#work-order-print-area,#pm-print-area { box-sizing:border-box; }
@@ -2759,6 +2791,8 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
   const en = lang === "en";
   const today = new Date();
   const [viewMode, setViewMode] = useState("calendar");
+  const [sourcePlans, setSourcePlans] = useState(null);
+  const [sourcePlanId, setSourcePlanId] = useState("instrument");
   const [annualPmRows, setAnnualPmRows] = useState([]);
   const [annualPmBusy, setAnnualPmBusy] = useState(false);
   const [annualPmFilter, setAnnualPmFilter] = useState("");
@@ -2804,6 +2838,12 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
     Api.get(`/api/pm/annual?year=${year}`).then(result=>{if(active)setAnnualPmRows(toArr(result?.items));}).catch(error=>{if(active)showToast(error.message,"error");}).finally(()=>{if(active)setAnnualPmBusy(false);});
     return()=>{active=false;};
   },[year]);
+
+  useEffect(()=>{
+    let active=true;
+    Api.get("/api/pm/planning").then(result=>{if(active)setSourcePlans(result||null);}).catch(()=>{});
+    return()=>{active=false;};
+  },[]);
 
   async function updateAnnualPmDate(row,plannedDate){
     if(!plannedDate||plannedDate===row.plannedDate)return;
@@ -2905,6 +2945,9 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
             <button className={viewMode === "annual-pm" ? "active" : ""} onClick={() => setViewMode("annual-pm")}>
               <Icon name="calendar" size={12} /> {lang==="en"?"Annual preventive maintenance":"Maintenance préventive annuelle"}
             </button>
+            <button className={viewMode === "source-plan" ? "active" : ""} onClick={() => setViewMode("source-plan")}>
+              <Icon name="clipboard-list" size={12} /> {lang==="en"?"2026 source plans":"Plannings sources 2026"}
+            </button>
           </div>
           {canEditPlan && (
             <button className="btn primary" onClick={()=>setForm({ date: new Date().toISOString().slice(0,10), type: "preventif" })}>
@@ -3004,6 +3047,53 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
         {annualPmBusy?<div className="pm-planning-empty">{lang==="en"?"Loading annual PM schedule…":"Chargement du planning PM…"}</div>:<div className="annual-pm-scroll"><table className="annual-pm-table"><thead><tr><th className="annual-pm-select"><input type="checkbox" aria-label={lang==="en"?"Select filtered equipment":"Sélectionner les équipements filtrés"} checked={filteredAnnualPmRows.length>0&&filteredAnnualPmRows.every(row=>annualPmSelectedTags.includes(row.equipmentTag))} onChange={event=>setAnnualPmSelectedTags(event.target.checked?[...new Set([...annualPmSelectedTags,...filteredAnnualPmRows.map(row=>row.equipmentTag)])]:annualPmSelectedTags.filter(tag=>!filteredAnnualPmRows.some(row=>row.equipmentTag===tag)))}/></th><th>{lang==="en"?"Equipment / source tag":"Équipement / tag source"}</th><th>{lang==="en"?"Zone":"Zone"}</th><th>{lang==="en"?"Discipline":"Discipline"}</th>{annualMonths.map((label,index)=><th key={index}>{label}</th>)}<th>{lang==="en"?"Planned date":"Date prévue"}</th></tr></thead><tbody>{filteredAnnualPmRows.map(row=>{const plannedMonth=row.plannedDate?Number(row.plannedDate.slice(5,7))-1:-1;const checked=annualPmSelectedTags.includes(row.equipmentTag);return <tr key={row.equipmentTag}><td className="annual-pm-select"><input type="checkbox" aria-label={`${lang==="en"?"Select":"Sélectionner"} ${row.sourceTag}`} checked={checked} onChange={event=>setAnnualPmSelectedTags(current=>event.target.checked?[...new Set([...current,row.equipmentTag])]:current.filter(tag=>tag!==row.equipmentTag))}/></td><td className="annual-pm-asset"><b>{row.sourceTag}</b><span>{row.equipmentName}</span><small>{row.equipmentTag}{row.tasks.length?` · ${row.tasks.map(task=>`${task.frequency||""} ${task.task}`).filter(Boolean).join(" · ")}`:lang==="en"?" · No PM task in master register":" · Aucune tâche PM dans le registre maître"}</small></td><td>{row.zoneId||row.areaCode}</td><td>{row.discipline||"—"}</td>{annualMonths.map((label,index)=><td key={index} className={`annual-pm-month ${plannedMonth===index?"selected":""}`} aria-label={`${label} ${row.sourceTag}`}>{plannedMonth===index?"✓":""}</td>)}<td className="annual-pm-date">{canEditPlan?<input aria-label={`${lang==="en"?"Annual PM date":"Date PM annuelle"} ${row.sourceTag}`} type="date" min={`${year}-01-01`} max={`${year}-12-31`} value={row.plannedDate||""} onChange={event=>updateAnnualPmDate(row,event.target.value)}/>:row.plannedDate||"—"}</td></tr>;})}</tbody></table>{!filteredAnnualPmRows.length&&<div className="pm-planning-empty">{lang==="en"?"No equipment matches these filters.":"Aucun équipement ne correspond à ces filtres."}</div>}</div>}
         <div id="annual-pm-print-area" className="annual-pm-print-area"><header><div><b>CIMKO · {lang==="en"?"ANNUAL PREVENTIVE MAINTENANCE PLAN":"PLAN ANNUEL DE MAINTENANCE PRÉVENTIVE"}</b><span>{lang==="en"?"Year":"Année"} {year}</span></div><small>{selectedAnnualPmRows.length} {lang==="en"?"equipment selected":"équipements sélectionnés"} · {selectedAnnualPmZones.length?`${lang==="en"?"Zones":"Zones"} ${selectedAnnualPmZones.join(", ")}`:(lang==="en"?"All zones":"Toutes zones")}</small></header><table><thead><tr><th>{lang==="en"?"Source tag":"Tag source"}</th><th>{lang==="en"?"Equipment / PM tasks":"Équipement / tâches PM"}</th><th>{lang==="en"?"Zone":"Zone"}</th><th>{lang==="en"?"Discipline":"Discipline"}</th>{annualMonths.map((label,index)=><th key={index}>{label}</th>)}<th>{lang==="en"?"Planned date":"Date prévue"}</th></tr></thead><tbody>{selectedAnnualPmRows.map(row=>{const plannedMonth=row.plannedDate?Number(row.plannedDate.slice(5,7))-1:-1;return <tr key={row.equipmentTag}><td>{row.sourceTag}<small>{row.equipmentTag}</small></td><td>{row.equipmentName}<small>{row.tasks.map(task=>`${task.frequency||""} ${task.task}`).filter(Boolean).join(" · ")|| (lang==="en"?"No task configured":"Aucune tâche configurée")}</small></td><td>{row.zoneId||row.areaCode}</td><td>{row.discipline||"—"}</td>{annualMonths.map((label,index)=><td key={index} className={plannedMonth===index?"planned":""}>{plannedMonth===index?"✓":""}</td>)}<td>{row.plannedDate||"—"}</td></tr>;})}</tbody></table><footer>{lang==="en"?"Generated from the CIMKO equipment master register":"Généré depuis le catalogue maître des équipements CIMKO"} · {new Date().toISOString().slice(0,10)}</footer></div>
       </div>}
+      {viewMode === "source-plan" && (() => {
+        const sheets = toArr(sourcePlans?.sheets);
+        const activeSheet = sheets.find(sheet => sheet.id === sourcePlanId) || sheets[0];
+        const labels = { calibration: en ? "Calibration" : "Calibration", camps: en ? "Camps" : "Camps", dcs: "DCS", grid: en ? "Grid" : "Grille HT", instrument: en ? "Instrumentation" : "Instrumentation" };
+        const renderHeaderRow = (row, rowIndex) => {
+          const cells = [];
+          let i = 0;
+          while (i < row.length) {
+            if (row[i]) {
+              let j = i + 1;
+              while (j < row.length && !row[j]) j++;
+              cells.push(<th key={`${rowIndex}-${i}`} colSpan={j - i}>{row[i]}</th>);
+              i = j;
+            } else {
+              cells.push(<th key={`${rowIndex}-${i}`}></th>);
+              i++;
+            }
+          }
+          return <tr key={rowIndex}>{cells}</tr>;
+        };
+        return <div className="pm-plan-wrap">
+          <div className="toolbar no-print">
+            <div className="filter-pills">
+              {sheets.map(sheet => <button key={sheet.id} className={`filter-pill ${activeSheet?.id === sheet.id ? "is-active" : ""}`} onClick={() => setSourcePlanId(sheet.id)}>{labels[sheet.id] || sheet.id}</button>)}
+            </div>
+            <button className="btn primary" disabled={!activeSheet} onClick={() => printOnly("pm-plan-source")}><Icon name="printer" size={14} /> {en ? "Print / Save as PDF" : "Imprimer / Enregistrer en PDF"}</button>
+          </div>
+          {!activeSheet ? <div className="pm-planning-empty">{en ? "Loading 2026 source plans…" : "Chargement des plannings sources 2026…"}</div> : (
+            <div id="pm-plan-print-area" className="pm-plan-print-area">
+              <header className="pm-plan-banner">
+                <img src="/assets/logo.png" alt="CIMKO" />
+                <div className="pm-plan-title"><span>{activeSheet.plant}</span><b>{activeSheet.title}</b></div>
+                <div className="pm-plan-code"><b>{activeSheet.code}</b><span>{activeSheet.subtitle}</span></div>
+              </header>
+              <div className="pm-plan-scroll">
+                <table className="pm-plan-table">
+                  <thead>{toArr(activeSheet.headerRows).map(renderHeaderRow)}</thead>
+                  <tbody>{toArr(activeSheet.rows).map((row, rowIndex) => <tr key={rowIndex} className={row.group ? "pm-plan-group-row" : ""}>
+                    {toArr(row.cells).map((cell, cellIndex) => <td key={cellIndex} className={(!row.group && cellIndex >= activeSheet.tickStart && cell) ? "pm-plan-tick" : ""}>{cell}</td>)}
+                  </tr>)}</tbody>
+                </table>
+              </div>
+              <footer className="pm-plan-footer">{activeSheet.code} · {activeSheet.file} · {en ? "Page 1 of 1" : "Page 1 sur 1"}</footer>
+            </div>
+          )}
+        </div>;
+      })()}
       {form && <PlanTaskModal form={form} equipments={toArr(equipments)} users={toArr(users)} lang={lang} onClose={()=>setForm(null)} onCreate={createTask} />}
       {detail && (
         <Drawer eyebrow="Planning" title={detail.equipmentName} subtitle={detail.equipmentTag} onClose={()=>setDetail(null)}>

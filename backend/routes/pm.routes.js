@@ -15,6 +15,7 @@ const MANAGERS = ["gestionnaire", "manager", "deputy", "assistant"];
 const isManager = user => MANAGERS.includes(user.role);
 const today = () => new Date().toISOString().slice(0, 10);
 const PM_PLAN_SLOTS = JSON.parse(fs.readFileSync(new URL("../data/pm-plan-slots.json", import.meta.url), "utf8"));
+const PM_PLANNING_2026 = JSON.parse(fs.readFileSync(new URL("../data/pm-planning-2026.json", import.meta.url), "utf8"));
 const normalizeTag = value => String(value || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
 function plannedSlotsFor(asset) {
   const slots = new Set(PM_PLAN_SLOTS.monthlyTags?.[asset.tag] || PM_PLAN_SLOTS.monthlyTags?.[asset.sourceTag] || []);
@@ -78,6 +79,10 @@ export function sendDailyPmReminders() {
   }
   return rows.length;
 }
+
+router.get("/planning", (req, res) => {
+  res.json(PM_PLANNING_2026);
+});
 
 router.get("/annual", (req, res, next) => {
   try {

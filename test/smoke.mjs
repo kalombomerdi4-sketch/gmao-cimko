@@ -281,6 +281,16 @@ await check("les fiches PM mensuelles suivent approbation, attribution, exécuti
   assert.equal(final.body.supervisorSignature, "signature-superviseur");
 });
 
+await check("plannings sources 2026 : 5 feuilles complètes et identifiables", async () => {
+  const r = await call("/api/pm/planning", { token: T });
+  assert.equal(r.status, 200, r.raw);
+  assert.equal(r.body.sheets.length, 5);
+  const dcs = r.body.sheets.find(s => s.id === "dcs");
+  assert.ok(dcs && dcs.headerRows.length >= 3 && dcs.rows.length > 10, "le planning DCS doit contenir ses en-têtes et lignes");
+  assert.ok(r.body.sheets.some(s => s.id === "instrument" && s.rows.some(row => row.cells.some(c => /111BC210/.test(c)))), "le planning instrumentation doit contenir les équipements source");
+  assert.ok(r.body.sheets.some(s => s.id === "calibration" && s.subtitle.toLowerCase().includes("quart")), "le planning calibration est trimestriel");
+});
+
 await check("le rapport OT est partagé avec le registre et clôture le planning", async () => {
   const created = await call("/api/ots", {
     method: "POST", token: T,
