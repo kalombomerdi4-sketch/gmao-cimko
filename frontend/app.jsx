@@ -218,6 +218,7 @@ const I18N = {
     reco: "Recommandations",
     map: "Carte",
     admin: "Administration",
+    load: "Charge",
     dashTitle: "Supervision Industrielle de Maintenance",
     dashSub: "Usine de Songololo · Production continue de clinker et ciment",
     availability: "Disponibilité usine",
@@ -335,6 +336,7 @@ const I18N = {
     reco: "Recommendations",
     map: "Plant Map",
     admin: "Administration",
+    load: "Workload",
     dashTitle: "Industrial Maintenance Supervision",
     dashSub: "Songololo Plant · Continuous clinker and cement operations",
     availability: "Plant Availability",
@@ -1749,7 +1751,7 @@ function OrgChartModal({ users, onClose }) {
 // =====================================================================
 // 1) Authentification
 // =====================================================================
-function AuthScreen({ onLogin, lang = "fr", notice = "" }) {
+function AuthScreen({ onLogin, lang = "fr", setLang, notice = "" }) {
   const t = I18N[lang] || I18N.fr;
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -1770,6 +1772,12 @@ function AuthScreen({ onLogin, lang = "fr", notice = "" }) {
     <div className="auth-bg">
       <style>{globalCSS}</style>
       <div className="auth-card">
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 6 }}>
+          <div className="nav-lang">
+            <button type="button" className={lang === "fr" ? "active" : ""} onClick={() => setLang && setLang("fr")}>FR</button>
+            <button type="button" className={lang === "en" ? "active" : ""} onClick={() => setLang && setLang("en")}>EN</button>
+          </div>
+        </div>
         <div className="auth-head">
           <img
             src="/assets/logo.png"
@@ -1851,7 +1859,7 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
       } else {
         const u = await Api.put("/api/users/" + form.id, { ...form, dept: form.role === "gestionnaire" ? null : form.dept });
         setUsers(safeUsers.map(x => x.id === u.id ? u : x));
-        showToast("Compte mis à jour !");
+        showToast(en ? "Account updated!" : "Compte mis à jour !");
         setForm(null);
       }
       triggerRefresh();
@@ -1863,7 +1871,7 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
     try {
       await Api.del("/api/users/" + u.id);
       setUsers(safeUsers.filter(x => x.id !== u.id));
-      showToast("Compte supprimé !");
+      showToast(en ? "Account deleted!" : "Compte supprimé !");
       triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
   }
@@ -1888,14 +1896,14 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
       <div className="module-header">
         <div className="module-title-block">
           <div className="title">{t.admin}</div>
-          <div className="sub">Gestion des profils et organigramme de maintenance</div>
+          <div className="sub">{en ? "Profile management and maintenance org chart" : "Gestion des profils et organigramme de maintenance"}</div>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button className="btn secondary" onClick={() => setShowOrgChart(true)} style={{ background: "white", color: COLORS.primaire }}>
-            <Icon name="git-pull-request" size={14} /> Organigramme Départemental
+            <Icon name="git-pull-request" size={14} /> {en ? "Department org chart" : "Organigramme Départemental"}
           </button>
           <button className="btn primary" onClick={()=>setForm({ _new:true, nom:"", matricule:"", email:"", role:"technicien", dept:"electrique", actif:true, password:"" })}>
-            <Icon name="user-plus" size={14} /> Nouveau compte
+            <Icon name="user-plus" size={14} /> {en ? "New account" : "Nouveau compte"}
           </button>
         </div>
       </div>
@@ -1903,9 +1911,9 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder={t.search} value={q} onChange={e=>setQ(e.target.value)} /></div>
         <div className="filter-pills">
-          <button className={`filter-pill ${deptF==="all"?"is-active":""}`} onClick={()=>setDeptF("all")}>Tous</button>
-          <button className={`filter-pill ${deptF==="electrique"?"is-active":""}`} onClick={()=>setDeptF("electrique")}>Électrique</button>
-          <button className={`filter-pill ${deptF==="mecanique"?"is-active":""}`} onClick={()=>setDeptF("mecanique")}>Mécanique</button>
+          <button className={`filter-pill ${deptF==="all"?"is-active":""}`} onClick={()=>setDeptF("all")}>{en ? "All" : "Tous"}</button>
+          <button className={`filter-pill ${deptF==="electrique"?"is-active":""}`} onClick={()=>setDeptF("electrique")}>{en ? "Electrical" : "Électrique"}</button>
+          <button className={`filter-pill ${deptF==="mecanique"?"is-active":""}`} onClick={()=>setDeptF("mecanique")}>{en ? "Mechanical" : "Mécanique"}</button>
         </div>
       </div>
 
@@ -1913,12 +1921,12 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
         <table>
           <thead>
             <tr>
-              <th>Agent</th>
-              <th>Matricule</th>
-              <th>Rôle</th>
-              <th>Département</th>
-              <th>Statut</th>
-              <th style={{ textAlign:"right" }}>Actions</th>
+              <th>{en ? "Employee" : "Agent"}</th>
+              <th>{en ? "Employee ID" : "Matricule"}</th>
+              <th>{en ? "Role" : "Rôle"}</th>
+              <th>{en ? "Department" : "Département"}</th>
+              <th>{en ? "Status" : "Statut"}</th>
+              <th style={{ textAlign:"right" }}>{en ? "Actions" : "Actions"}</th>
             </tr>
           </thead>
           <tbody>
@@ -1938,7 +1946,7 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
                   <td className="mono" style={{ fontWeight:600 }}>{u.matricule}</td>
                   <td><span className="badge info">{ROLE_META[u.role]?.[lang] || u.role}</span></td>
                   <td><DeptBadge dept={u.dept} lang={lang} /></td>
-                  <td>{u.actif ? <span className="badge ok">Actif</span> : <span className="badge danger">Suspendu</span>}</td>
+                  <td>{u.actif ? <span className="badge ok">{en ? "Active" : "Actif"}</span> : <span className="badge danger">{en ? "Suspended" : "Suspendu"}</span>}</td>
                   <td style={{ textAlign:"right" }}>
                     <div style={{ display:"inline-flex", gap:6 }}>
                       <button className="btn secondary tiny" onClick={()=>setForm(u)}>{en?"Edit":"Modifier"}</button>
@@ -1955,33 +1963,33 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
       </div>
 
       {form && (
-        <Modal title={form._new ? "Nouveau compte agent" : "Modifier " + form.nom} onClose={()=>setForm(null)} footer={<>
+        <Modal title={form._new ? (en ? "New staff account" : "Nouveau compte agent") : (en ? "Edit " : "Modifier ") + form.nom} onClose={()=>setForm(null)} footer={<>
           <button className="btn secondary" onClick={()=>setForm(null)}>{t.cancel}</button>
           <button className="btn primary" onClick={save}>{t.save}</button>
         </>}>
-          <div className="field"><span>Nom complet</span><input value={form.nom} onChange={e=>setForm({...form, nom:e.target.value})} placeholder="Jean Kalonji" required /></div>
+          <div className="field"><span>{en ? "Full name" : "Nom complet"}</span><input value={form.nom} onChange={e=>setForm({...form, nom:e.target.value})} placeholder="Jean Kalonji" required /></div>
           <div className="field-row">
             <div className="field"><span>Matricule</span><input value={form.matricule} onChange={e=>setForm({...form, matricule:e.target.value})} placeholder="EL-0410" required /></div>
             <div className="field"><span>Email</span><input value={form.email} onChange={e=>setForm({...form, email:e.target.value})} placeholder="j.kalonji@cimko.cd" required /></div>
           </div>
           {form._new && (
             <div className="field">
-              <span style={{ color: COLORS.primaire, fontWeight: 700 }}>Mot de passe provisoire (facultatif) :</span>
-              <input value={form.password || ""} onChange={e=>setForm({...form, password: e.target.value})} placeholder="Laisser vide : un mot de passe sécurisé sera généré" />
-              <span style={{ fontSize: 11, fontWeight: 400, color: COLORS.subtle }}>L'agent devra le remplacer à sa première connexion (10 caractères minimum si vous en saisissez un).</span>
+              <span style={{ color: COLORS.primaire, fontWeight: 700 }}>{en ? "Temporary password (optional):" : "Mot de passe provisoire (facultatif) :"}</span>
+              <input value={form.password || ""} onChange={e=>setForm({...form, password: e.target.value})} placeholder={en ? "Leave empty: a secure password will be generated" : "Laisser vide : un mot de passe sécurisé sera généré"} />
+              <span style={{ fontSize: 11, fontWeight: 400, color: COLORS.subtle }}>{en ? "The user must replace it at first sign-in (10 characters minimum if you enter one)." : "L'agent devra le remplacer à sa première connexion (10 caractères minimum si vous en saisissez un)."}</span>
             </div>
           )}
           <div className="field-row">
-            <div className="field"><span>Rôle</span>
+            <div className="field"><span>{en ? "Role" : "Rôle"}</span>
               <select value={form.role} onChange={e=>setForm({...form, role:e.target.value})}>
                 {Object.entries(ROLE_META).map(([k,v]) => <option key={k} value={k}>{v[lang] || v.fr}</option>)}
               </select>
             </div>
             {form.role !== "gestionnaire" && (
-              <div className="field"><span>Département</span>
+              <div className="field"><span>{en ? "Department" : "Département"}</span>
                 <select value={form.dept || "electrique"} onChange={e=>setForm({...form, dept:e.target.value})}>
-                  <option value="electrique">Électrique</option>
-                  <option value="mecanique">Mécanique</option>
+                  <option value="electrique">{en ? "Electrical" : "Électrique"}</option>
+                  <option value="mecanique">{en ? "Mechanical" : "Mécanique"}</option>
                 </select>
               </div>
             )}
@@ -1990,16 +1998,16 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
       )}
 
       {createdSummary && (
-        <Modal title="Compte créé avec succès !" onClose={()=>setCreatedSummary(null)} footer={
-          <button className="btn primary" onClick={()=>setCreatedSummary(null)}>J'ai bien noté les accès</button>
+        <Modal title={en ? "Account created successfully!" : "Compte créé avec succès !"} onClose={()=>setCreatedSummary(null)} footer={
+          <button className="btn primary" onClick={()=>setCreatedSummary(null)}>{en ? "I have saved these credentials" : "J'ai bien noté les accès"}</button>
         }>
           <div style={{ background: "#E4F5EC", border: "1px solid #1E8E5A", borderRadius: 8, padding: 14 }}>
-            <div style={{ fontSize: 13, marginBottom: 8 }}>Accès à transmettre à l'employé :</div>
+            <div style={{ fontSize: 13, marginBottom: 8 }}>{en ? "Credentials to hand over to the employee:" : "Accès à transmettre à l'employé :"}</div>
             <div style={{ display: "grid", gridTemplateColumns: "90px 1fr", gap: 6, fontSize: 13 }}>
-              <b>Nom :</b> <div>{createdSummary.nom}</div>
-              <b>Matricule :</b> <div className="mono">{createdSummary.matricule}</div>
+              <b>{en ? "Name:" : "Nom :"}</b> <div>{createdSummary.nom}</div>
+              <b>{en ? "Employee ID:" : "Matricule :"}</b> <div className="mono">{createdSummary.matricule}</div>
               <b>Email :</b> <div>{createdSummary.email}</div>
-              <b>Mot de passe :</b> <div className="mono" style={{ fontSize: 17, fontWeight: 800, color: "#175582" }}>{createdSummary.password}</div>
+              <b>{en ? "Password:" : "Mot de passe :"}</b> <div className="mono" style={{ fontSize: 17, fontWeight: 800, color: "#175582" }}>{createdSummary.password}</div>
             </div>
           </div>
         </Modal>
@@ -2024,6 +2032,7 @@ function AdminModule({ user, lang = "fr", showToast, triggerRefresh }) {
 // =====================================================================
 function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang = "fr", prefillForm = null, showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const [q, setQ] = useState("");
   const [statusF, setStatusF] = useState("all");
   const [typeF, setTypeF] = useState("all");
@@ -2068,7 +2077,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
       const updated = await Api.put("/api/ots/" + ot.id, { ...extraPayload, status: targetStatus });
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
-      showToast("Statut mis à jour : " + (t["st_" + targetStatus] || targetStatus));
+      showToast((en ? "Status updated: " : "Statut mis à jour : ") + (t["st_" + targetStatus] || targetStatus));
       triggerRefresh();
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
@@ -2078,9 +2087,9 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
       const updated = await Api.put("/api/ots/" + ot.id, { status: "assignation", technicianId });
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
-      showToast(`OT attribué à ${toArr(users).find(u=>u.id===technicianId)?.nom || "un technicien"}.`);
+      showToast(en ? `WO assigned to ${toArr(users).find(u=>u.id===technicianId)?.nom || "a technician"}.` : `OT attribué à ${toArr(users).find(u=>u.id===technicianId)?.nom || "un technicien"}.`);
       triggerRefresh();
-    } catch (e) { showToast("Attribution refusée : " + e.message, "error"); }
+    } catch (e) { showToast((en ? "Assignment refused: " : "Attribution refusée : ") + e.message, "error"); }
   }
 
   async function reopenWorkOrder(ot) {
@@ -2088,7 +2097,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
       const updated = await Api.put("/api/ots/" + ot.id, { status: "execution" });
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
-      showToast("OT rouvert avec succès pour intervention !");
+      showToast(en ? "Work order reopened for intervention!" : "OT rouvert avec succès pour intervention !");
       triggerRefresh();
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
@@ -2109,7 +2118,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
       const updated = await Api.put("/api/ots/" + ot.id, payload);
       setOts(safeOts.map(o => o.id === ot.id ? updated : o));
       setDetail(updated);
-      showToast("Analyse 5 Pourquoi & Rapport enregistrés !");
+      showToast(en ? "5-Whys analysis & report saved!" : "Analyse 5 Pourquoi & Rapport enregistrés !");
       triggerRefresh();
     } catch (e) { showToast("Erreur : " + e.message, "error"); }
   }
@@ -2118,8 +2127,8 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
     try {
       const amount = Number(qty || 1);
       const targetPart = safeParts.find(p => p.id === partId);
-      if (!targetPart) return alert("Pièce introuvable.");
-      if (targetPart.qty < amount) return alert(`Stock insuffisant (${targetPart.qty} disponibles en magasin).`);
+      if (!targetPart) return alert(en ? "Part not found." : "Pièce introuvable.");
+      if (targetPart.qty < amount) return alert(en ? `Insufficient stock (${targetPart.qty} available in store).` : `Stock insuffisant (${targetPart.qty} disponibles en magasin).`);
 
       // 1. Mouvement magasin en base
       await Api.post(`/api/parts/${partId}/movement`, {
@@ -2146,7 +2155,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
       setParts(safeParts.map(p => p.id === partId ? { ...p, qty: Math.max(0, p.qty - amount) } : p));
       setOts(safeOts.map(o => o.id === ot.id ? updatedOt : o));
       setDetail(updatedOt);
-      showToast(`Pièce déduite (-${amount}) et coût ajouté à l'OT !`);
+      showToast(en ? `Part deducted (-${amount}) and cost added to the WO!` : `Pièce déduite (-${amount}) et coût ajouté à l'OT !`);
       triggerRefresh();
     } catch (e) {
       alert("Erreur lors de la consommation : " + e.message);
@@ -2163,12 +2172,12 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
         status: "demande",
         createdOn: new Date().toISOString().slice(0, 10),
         tasks: [
-          { phase: "avant", label: "Consignation électrique & cadenas LOTO vérifié", checked: false },
-          { phase: "avant", label: "Contrôle des EPI requis et permis de travail", checked: false },
-          { phase: "pendant", label: "Inspection préliminaire et démontage sécurisé", checked: false },
-          { phase: "pendant", label: "Remplacement / Graissage / Réparation", checked: false },
-          { phase: "apres", label: "Contrôle d'alignement laser & vibrations", checked: false },
-          { phase: "apres", label: "Nettoyage du poste et déconsignation", checked: false },
+          { phase: "avant", label: en ? 'Electrical isolation & LOTO lock verified' : "Consignation électrique & cadenas LOTO vérifié", checked: false },
+          { phase: "avant", label: en ? 'Required PPE & work permit checked' : "Contrôle des EPI requis et permis de travail", checked: false },
+          { phase: "pendant", label: en ? 'Preliminary inspection & safe dismantling' : "Inspection préliminaire et démontage sécurisé", checked: false },
+          { phase: "pendant", label: en ? 'Replacement / Greasing / Repair' : "Remplacement / Graissage / Réparation", checked: false },
+          { phase: "apres", label: en ? 'Laser alignment & vibration check' : "Contrôle d'alignement laser & vibrations", checked: false },
+          { phase: "apres", label: en ? 'Work area cleaning & de-isolation' : "Nettoyage du poste et déconsignation", checked: false },
         ],
         partsUsed: [],
         rca: null,
@@ -2176,10 +2185,10 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
       };
       const o = await Api.post("/api/ots", payload);
       setOts([o, ...safeOts]);
-      showToast("OT enregistré sous le numéro " + o.number);
+      showToast((en ? "Work order saved under number " : "OT enregistré sous le numéro ") + o.number);
       setForm(null);
       triggerRefresh();
-    } catch (e) { alert("Erreur création OT : " + e.message); }
+    } catch (e) { alert((en ? "WO creation error: " : "Erreur création OT : ") + e.message); }
   }
 
   const overdueCount = safeOts.filter(o => o.dueDate && o.dueDate < todayStr && o.status !== "cloture").length;
@@ -2189,7 +2198,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
       <div className="module-header">
         <div className="module-title-block">
           <div className="title">{t.ot}</div>
-          <div className="sub">{safeOts.length} ordres de travail gérés · Usine de Songololo</div>
+          <div className="sub">{safeOts.length} {en ? "work orders managed · Songololo Plant" : "ordres de travail gérés · Usine de Songololo"}</div>
         </div>
         <div className="module-stats">
           <div className="stat"><div className="stat-num">{safeOts.length}</div><div className="stat-label">{t.total}</div></div>
@@ -2243,9 +2252,9 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
               <th>OT</th>
               <th>{t.equip}</th>
               <th>Type</th>
-              <th>Priorité</th>
+              <th>{en ? "Priority" : "Priorité"}</th>
               <th>Statut</th>
-              <th>Échéance</th>
+              <th>{en ? "Due date" : "Échéance"}</th>
               <th>Coût Total</th>
             </tr>
           </thead>
@@ -2321,8 +2330,8 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
               const updated = await Api.post(`/api/ots/${detail.id}/timer`, { action });
               setOts(safeOts.map(o => o.id === detail.id ? updated : o));
               setDetail(updated);
-              showToast(action === "start" ? "Chronomètre démarré." : "Temps d'intervention enregistré.");
-            } catch (e) { showToast("Chronomètre : " + e.message, "error"); }
+              showToast(action === "start" ? (en ? "Timer started." : "Chronomètre démarré.") : (en ? "Work time recorded." : "Temps d'intervention enregistré."));
+            } catch (e) { showToast((en ? "Timer: " : "Chronomètre : ") + e.message, "error"); }
           }}
           onToggleTask={async (taskIdx) => {
             const newTasks = (detail.tasks || []).map((task, i) => {
@@ -2351,6 +2360,7 @@ function OTModule({ ots, setOts, equipments, users, parts, setParts, user, lang 
 // =====================================================================
 function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const [f, setF] = useState(form);
   const [selectedTag, setSelectedTag] = useState(form?.tag || form?.equipmentTag || "");
   const [supF, setSupF] = useState("");
@@ -2373,7 +2383,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
 
   function submit(ev) {
     if (ev) ev.preventDefault();
-    if (!selectedTag || !f.equipmentName) return alert("Sélectionnez un équipement.");
+    if (!selectedTag || !f.equipmentName) return alert(en ? "Select an equipment." : "Sélectionnez un équipement.");
     const sup = supF || safeUsers.find(u => u?.role === "superviseur" && u?.actif && (!f.dept || u.dept === f.dept))?.nom || "";
     onCreate({ ...f, superviseur: sup, dueDate: dueDateF });
   }
@@ -2385,7 +2395,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
     </>}>
       <div className="field-row">
         <div className="field">
-          <span>Type d'intervention (11 Types)</span>
+          <span>{en ? "Intervention type (11 types)" : "Type d'intervention (11 Types)"}</span>
           <select value={f.type || "correctif"} onChange={e=>setF({...f, type:e.target.value})}>
             {Object.entries(OT_TYPE_META).map(([k, v]) => (
               <option key={k} value={k}>{v[lang] || v.fr}</option>
@@ -2393,7 +2403,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
           </select>
         </div>
         <div className="field">
-          <span>Priorité</span>
+          <span>{en ? "Priority" : "Priorité"}</span>
           <select value={f.priority || "normale"} onChange={e=>setF({...f, priority:e.target.value})}>
             <option value="normale">{t.pr_normale}</option>
             <option value="haute">{t.pr_haute}</option>
@@ -2412,16 +2422,16 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
 
       <div className="field">
         <span>{t.workDesc}</span>
-        <textarea value={f.description || ""} rows={3} onChange={e=>setF({...f, description:e.target.value})} placeholder="Détail des anomalies constatées ou travaux à réaliser..." required />
+        <textarea value={f.description || ""} rows={3} onChange={e=>setF({...f, description:e.target.value})} placeholder={en ? "Details of findings or work to be done..." : "Détail des anomalies constatées ou travaux à réaliser..."} required />
       </div>
 
       <div className="field-row">
         <div className="field">
-          <span>Date cible d'échéance</span>
+          <span>{en ? "Target due date" : "Date cible d'échéance"}</span>
           <input type="date" value={dueDateF} onChange={e => setDueDateF(e.target.value)} required />
         </div>
         <div className="field" style={{justifyContent:"center",color:COLORS.muted,fontSize:11}}>
-          Le technicien sera attribué par un responsable habilité après validation et planification de la demande.
+          {en ? "The technician will be assigned by an authorized manager after validation and planning of the request." : "Le technicien sera attribué par un responsable habilité après validation et planification de la demande."}
         </div>
       </div>
     </Modal>
@@ -2433,6 +2443,7 @@ function OTCreateModal({ form, equipments, users, lang = "fr", onClose, onCreate
 // =====================================================================
 function OTDrawer({ getNextStage, ot, equipment, users, parts, user, onReportSaved, onSaveWorkOrder, onSaveTechSignature, onAssignTech, onApprove, lang = "fr", showToast = () => {}, onConsumePart, onClose, onAdvanceDirect, onSetWaitingParts, onReopen, onSignAndClose, onSaveRca, onTimerAction, onToggleTask }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   
   // États 5 Pourquoi (RCA)
   const [why1, setWhy1] = useState(ot.rca?.why1 || "");
@@ -2525,9 +2536,9 @@ function OTDrawer({ getNextStage, ot, equipment, users, parts, user, onReportSav
                 {ot.status === "planification" && (user?.permissions?.includes("ot_assign") || user?.role === "gestionnaire") ? (
                   <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
                     <select aria-label="Technicien à attribuer" value={assignTechId} onChange={e=>setAssignTechId(e.target.value)} style={{padding:8,border:"1px solid #D3DBE1",borderRadius:8,maxWidth:220}}>
-                      <option value="">Sélectionner un technicien</option>{safeUsers.filter(u=>u.role==="technicien"&&u.actif&&(!ot.dept||u.dept===ot.dept)).map(u=><option key={u.id} value={u.id}>{u.nom} · {u.matricule}</option>)}
+                      <option value="">{en ? "Select a technician" : "Sélectionner un technicien"}</option>{safeUsers.filter(u=>u.role==="technicien"&&u.actif&&(!ot.dept||u.dept===ot.dept)).map(u=><option key={u.id} value={u.id}>{u.nom} · {u.matricule}</option>)}
                     </select>
-                    <button className="btn primary" disabled={!assignTechId} onClick={()=>onAssignTech(ot,assignTechId)}>Attribuer et transmettre <Icon name="arrow-right" size={13}/></button>
+                    <button className="btn primary" disabled={!assignTechId} onClick={()=>onAssignTech(ot,assignTechId)}>{en ? "Assign and send" : "Attribuer et transmettre"} <Icon name="arrow-right" size={13}/></button>
                   </div>
                 ) : ot.status !== "planification" && <button className="btn primary" disabled={getNextStage(ot.status)==="execution" && (!ot.deputyApprovedBy || !ot.supervisorApprovedBy)} onClick={onAdvanceDirect} title={getNextStage(ot.status)==="execution" && (!ot.deputyApprovedBy || !ot.supervisorApprovedBy)?(lang === "en"?"Deputy and supervisor approvals required":"Approbations Deputy et superviseur requises"):""}>{lang === "en"?"Next step":"Étape suivante"} <Icon name="arrow-right" size={13} /></button>}
               </>
@@ -2606,7 +2617,7 @@ function OTDrawer({ getNextStage, ot, equipment, users, parts, user, onReportSav
       </div>
 
       <div style={{ fontSize: 13, background: "#FFF", padding: 12, borderRadius: 8, border: "1px solid #E3E8EC", margin: "10px 0" }}>
-        <b>Description :</b> {ot.description || "Aucune description fournie."}
+        <b>{en ? "Description:" : "Description :"}</b> {ot.description || (en ? "No description provided." : "Aucune description fournie.")}
       </div>
 
       <WorkOrderFields
@@ -2621,7 +2632,7 @@ function OTDrawer({ getNextStage, ot, equipment, users, parts, user, onReportSav
       {/* CHECKLIST OPÉRATOIRE EN 3 PHASES */}
       <div style={{ background: "white", border: "1px solid #E3E8EC", borderRadius: 10, padding: 14, margin: "14px 0" }}>
         <div style={{ fontSize: 12.5, fontWeight: 700, color: "#0E3A5C", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
-          <Icon name="check-square" size={14} /> Checklists & Gammes Opératoires Terrain :
+          <Icon name="check-square" size={14} /> {en ? "Field checklists & operating checklists:" : "Checklists & Gammes Opératoires Terrain :"}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {(ot.tasks || []).map((task, i) => {
@@ -2642,21 +2653,21 @@ function OTDrawer({ getNextStage, ot, equipment, users, parts, user, onReportSav
       {/* SÉCURITÉ INDUSTRIELLE & CONSIGNATION LOTO */}
       <div style={{ background: "#FBF3F2", border: "1px solid #F5C6CB", borderRadius: 10, padding: 12, margin: "12px 0" }}>
         <div style={{ fontWeight: 700, fontSize: 12, color: COLORS.danger, display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-          <Icon name="shield-alert" size={14} /> Sécurité Usine & Permis LOTO :
+          <Icon name="shield-alert" size={14} /> {en ? "Plant safety & LOTO permit:" : "Sécurité Usine & Permis LOTO :"}
         </div>
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
           <input type="checkbox" checked={lotoChecked} disabled={!canEditTechnicianFields} onChange={(e) => setLotoChecked(e.target.checked)} />
-          <span>{t.lotoCheck} (Cadenas consignation posé)</span>
+          <span>{t.lotoCheck} ({en ? "isolation lock applied" : "Cadenas consignation posé"})</span>
         </label>
       </div>
 
       {/* PIÈCES DÉJÀ CONSOMMÉES SUR CET OT */}
       {(ot.partsUsed || []).length > 0 && (
         <div style={{ background: "#EEF2F4", borderRadius: 8, padding: 10, margin: "12px 0" }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.text, marginBottom: 4 }}>Pièces déduites du magasin :</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.text, marginBottom: 4 }}>{en ? "Parts issued from store:" : "Pièces déduites du magasin :"}</div>
           {ot.partsUsed.map((p, i) => (
             <div key={i} style={{ fontSize: 12, display: "flex", justifyContent: "space-between", margin: "2px 0" }}>
-              <span>{p.ref} - {p.name || "Article"}</span>
+              <span>{p.ref} - {p.name || (en ? "Item" : "Article")}</span>
               <b>x{p.qty} (${p.totalPrice || p.qty * (p.unitPrice || 0)})</b>
             </div>
           ))}
@@ -2670,28 +2681,28 @@ function OTDrawer({ getNextStage, ot, equipment, users, parts, user, onReportSav
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <select value={selectedPart} disabled={!canEditTechnicianFields} onChange={e=>setSelectedPart(e.target.value)} style={{ flex: 1, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }}>
-            <option value="">-- {t.stock} ({safeParts.length} réf) --</option>
-            {safeParts.map(p => <option key={p.id} value={p.id}>{p.ref} - {p.name} (Dispo: {p.qty})</option>)}
+            <option value="">-- {t.stock} ({safeParts.length} {en ? "refs" : "réf"}) --</option>
+            {safeParts.map(p => <option key={p.id} value={p.id}>{p.ref} - {p.name} ({en ? "Avail" : "Dispo"}: {p.qty})</option>)}
           </select>
           <input type="number" min="1" value={partQty} disabled={!canEditTechnicianFields} onChange={e=>setPartQty(e.target.value)} style={{ width: 60, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }} />
-          <button className="btn primary tiny" disabled={!canEditTechnicianFields} onClick={()=>{ if (selectedPart) onConsumePart(ot, selectedPart, partQty); }}>{t.deductStock}</button>
+          <button className="btn primary tiny" disabled={!canEditTechnicianFields} onClick={()=>{ if (selectedPart) onConsumePart(ot, selectedPart, partQty); }}>{en ? "Deduct from stock" : t.deductStock}</button>
         </div>
       </div>
 
       {/* ANALYSE DES CAUSES RACINES : MÉTHODE DES 5 POURQUOI (RCA) */}
       <div style={{ background: "white", border: "1px solid #E3E8EC", borderRadius: 10, padding: 14, margin: "14px 0" }}>
         <div style={{ fontWeight: 700, fontSize: 12.5, color: "#0E3A5C", marginBottom: 8 }}>
-          <Icon name="help-circle" size={14} /> Analyse Cause Racine (Les 5 Pourquoi) :
+          <Icon name="help-circle" size={14} /> {en ? "Root cause analysis (5 Whys):" : "Analyse Cause Racine (Les 5 Pourquoi) :"}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
-          <input value={why1} disabled={!canEditTechnicianFields} onChange={e => setWhy1(e.target.value)} placeholder="1. Pourquoi la machine s'est-elle arrêtée ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
-          <input value={why2} disabled={!canEditTechnicianFields} onChange={e => setWhy2(e.target.value)} placeholder="2. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
-          <input value={why3} disabled={!canEditTechnicianFields} onChange={e => setWhy3(e.target.value)} placeholder="3. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
-          <input value={why4} disabled={!canEditTechnicianFields} onChange={e => setWhy4(e.target.value)} placeholder="4. Pourquoi ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
-          <input value={why5} disabled={!canEditTechnicianFields} onChange={e => setWhy5(e.target.value)} placeholder="5. Pourquoi (Cause Racine Finale) ?" style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1", fontWeight: 700 }} />
+          <input value={why1} disabled={!canEditTechnicianFields} onChange={e => setWhy1(e.target.value)} placeholder={en ? "1. Why did the machine stop?" : "1. Pourquoi la machine s'est-elle arrêtée ?"} style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why2} disabled={!canEditTechnicianFields} onChange={e => setWhy2(e.target.value)} placeholder={en ? "2. Why?" : "2. Pourquoi ?"} style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why3} disabled={!canEditTechnicianFields} onChange={e => setWhy3(e.target.value)} placeholder={en ? "3. Why?" : "3. Pourquoi ?"} style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why4} disabled={!canEditTechnicianFields} onChange={e => setWhy4(e.target.value)} placeholder={en ? "4. Why?" : "4. Pourquoi ?"} style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <input value={why5} disabled={!canEditTechnicianFields} onChange={e => setWhy5(e.target.value)} placeholder={en ? "5. Why (Final Root Cause)?" : "5. Pourquoi (Cause Racine Finale) ?"} style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1", fontWeight: 700 }} />
           
           <div style={{ marginTop: 6, fontWeight: 700 }}>{t.remedy} :</div>
-          <textarea rows={2} value={remedy} disabled={!canEditTechnicianFields} onChange={e => setRemedy(e.target.value)} placeholder="Action corrective appliquée..." style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
+          <textarea rows={2} value={remedy} disabled={!canEditTechnicianFields} onChange={e => setRemedy(e.target.value)} placeholder={en ? "Corrective action applied..." : "Action corrective appliquée..."} style={{ padding: 6, borderRadius: 6, border: "1px solid #D3DBE1" }} />
           
           <button className="btn primary tiny" disabled={!canEditTechnicianFields} style={{ alignSelf: "flex-end", marginTop: 4 }} onClick={() => onSaveRca({ why1, why2, why3, why4, why5, cause: why5 || why1, remedy })}>
             <Icon name="save" size={12} /> {t.validateRca}
@@ -2701,11 +2712,11 @@ function OTDrawer({ getNextStage, ot, equipment, users, parts, user, onReportSav
 
       {/* DOUBLE SIGNATURE ÉLECTRONIQUE (TECHNICIEN + SUPERVISEUR) */}
       <div style={{ borderTop: "1px solid #EEF2F4", paddingTop: 14 }}>
-        <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Validation & Double Signature :</div>
+        <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>{en ? "Validation & double signature:" : "Validation & Double Signature :"}</div>
         
         {user?.role === "technicien" && ot.technicianId === user.id && ["execution","attente_pieces","controle"].includes(ot.status) && (
           <SignatureCanvasPad
-            title="1. Signature du Technicien Exécutant"
+            title={en ? "1. Technician signature" : "1. Signature du Technicien Exécutant"}
             lang={lang}
             onSave={(signData) => {
               setTechSignature(signData);
@@ -2715,7 +2726,7 @@ function OTDrawer({ getNextStage, ot, equipment, users, parts, user, onReportSav
         )}
         {(["gestionnaire", "manager"].includes(user?.role) || (user?.role === "superviseur" && ot.superviseur === user.nom)) && ot.status === "controle" && (
           <SignatureCanvasPad
-            title="2. Approbation du responsable — distincte du technicien"
+            title={en ? "2. Manager approval — separate from the technician" : "2. Approbation du responsable — distincte du technicien"}
             lang={lang}
             onSave={(signData) => {
               setSupSignature(signData);
@@ -2724,8 +2735,8 @@ function OTDrawer({ getNextStage, ot, equipment, users, parts, user, onReportSav
           />
         )}
         <div style={{ fontSize:11, color:COLORS.muted, marginTop:8 }}>
-          Technicien : {ot.signatureTechBy ? (toArr(users).find(u=>u.id===ot.signatureTechBy)?.nom || "Signé") : "non signé"} ·
-          Approbateur : {ot.signatureSupervisorBy ? (toArr(users).find(u=>u.id===ot.signatureSupervisorBy)?.nom || "Signé") : "non signé"}
+          {en ? "Technician:" : "Technicien :"} {ot.signatureTechBy ? (toArr(users).find(u=>u.id===ot.signatureTechBy)?.nom || (en ? "Signed" : "Signé")) : (en ? "not signed" : "non signé")} ·
+          {en ? "Approver:" : "Approbateur :"} {ot.signatureSupervisorBy ? (toArr(users).find(u=>u.id===ot.signatureSupervisorBy)?.nom || (en ? "Signed" : "Signé")) : (en ? "not signed" : "non signé")}
         </div>
       </div>
 
@@ -2745,6 +2756,7 @@ function OTDrawer({ getNextStage, ot, equipment, users, parts, user, onReportSav
 // =====================================================================
 function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const today = new Date();
   const [viewMode, setViewMode] = useState("calendar");
   const [annualPmRows, setAnnualPmRows] = useState([]);
@@ -2809,7 +2821,7 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
   const selectedAnnualPmRows=orderedAnnualPmRows.filter(row=>annualPmSelectedTags.includes(row.equipmentTag));
   const selectedAnnualPmZones=[...new Set(selectedAnnualPmRows.map(row=>row.zoneId).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
   const printAnnualPm=()=>{if(!selectedAnnualPmRows.length)return;printOnly("annual-pm");};
-  const annualMonthTasks=annualPmRows.filter(row=>row.plannedDate?.startsWith(`${year}-${String(month+1).padStart(2,"0")}-`)).map(row=>({id:`annual-pm-${row.equipmentTag}-${year}`,number:"PM ANNUELLE",equipmentTag:row.equipmentTag,equipmentName:row.equipmentName,type:"preventif",status:"planifiee",dueDate:row.plannedDate,createdOn:row.plannedDate,description:row.tasks.map(task=>task.task).filter(Boolean).join(" · ")||"Maintenance préventive planifiée",pmAnnual:true,areaCode:row.areaCode,discipline:row.discipline}));
+  const annualMonthTasks=annualPmRows.filter(row=>row.plannedDate?.startsWith(`${year}-${String(month+1).padStart(2,"0")}-`)).map(row=>({id:`annual-pm-${row.equipmentTag}-${year}`,number:lang==="en"?"ANNUAL PM":"PM ANNUELLE",equipmentTag:row.equipmentTag,equipmentName:row.equipmentName,type:"preventif",status:"planifiee",dueDate:row.plannedDate,createdOn:row.plannedDate,description:row.tasks.map(task=>task.task).filter(Boolean).join(" · ")||"Maintenance préventive planifiée",pmAnnual:true,areaCode:row.areaCode,discipline:row.discipline}));
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
 
@@ -2836,7 +2848,7 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
     try {
       const o = await Api.post("/api/ots", {
         type: data.type || "preventif", status: "demande", priority: "normale",
-        description: data.title || data.description || `Maintenance préventive ${data.tag || ""}`.trim(),
+        description: data.title || data.description || ((lang === "en" ? "Preventive maintenance " : "Maintenance préventive ") + (data.tag || "")).trim(),
         zoneCode: data.zoneCode,
         dueDate: data.date, tasks: data.tasks || [], partsUsed: [], rca: null
       });
@@ -2845,18 +2857,18 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
         otId: o.id, date: data.date, zoneCode: data.zoneCode,
         type: ["preventif","inspection","predictif","calibration","correctif"].includes(data.type) ? data.type : "preventif",
         title: data.title || `PM ${data.tag} · ${data.type || "preventif"}`,
-        notes: data.notes || `OT lié : ${o.number}`
+        notes: data.notes || (lang === "en" ? `Linked WO: ${o.number}` : `OT lié : ${o.number}`)
       });
 
       setOts([o, ...safeOts]);
       setPlanTasks([plan, ...planTasks]);
-      showToast("Intervention planifiée !");
+      showToast(lang === "en" ? "Intervention scheduled!" : "Intervention planifiée !");
       setForm(null);
       triggerRefresh();
     } catch (e) {
       alert(createdOt
         ? `L'OT ${createdOt.number} a été créé, mais son inscription au planning a échoué. Vérifiez les données et le statut du planning avant de réessayer. ${e.message}`
-        : "La planification n'a pas pu être enregistrée. Vérifiez vos droits et réessayez. " + e.message);
+        : (lang === "en" ? "Scheduling failed. Check your rights and try again. " : "La planification n'a pas pu être enregistrée. Vérifiez vos droits et réessayez. ") + e.message);
       if (createdOt) setOts([createdOt, ...safeOts]);
     }
   }
@@ -2869,7 +2881,7 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
         ...(nextStatus === "attribue" ? { technicianId: selectedPlanTechnician } : {}),
       });
       setPlanTasks(planTasks.map(item => item.id === updated.id ? updated : item));
-      showToast(nextStatus === "approuve" ? "Planning approuvé." : "Tâche attribuée.");
+      showToast(nextStatus === "approuve" ? (lang === "en" ? "Schedule approved." : "Planning approuvé.") : (lang === "en" ? "Task assigned." : "Tâche attribuée."));
     } catch (e) {
       showToast(e.message, "error");
     }
@@ -2885,10 +2897,10 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <div className="nav-lang" style={{ background: "rgba(255,255,255,0.2)", padding: 2 }}>
             <button className={viewMode === "calendar" ? "active" : ""} onClick={() => setViewMode("calendar")}>
-              <Icon name="calendar" size={12} /> Calendrier
+              <Icon name="calendar" size={12} /> {lang === "en" ? "Calendar" : "Calendrier"}
             </button>
             <button className={viewMode === "gantt" ? "active" : ""} onClick={() => setViewMode("gantt")}>
-              <Icon name="bar-chart-horizontal" size={12} /> Diagramme de Gantt
+              <Icon name="bar-chart-horizontal" size={12} /> {lang === "en" ? "Gantt chart" : "Diagramme de Gantt"}
             </button>
             <button className={viewMode === "annual-pm" ? "active" : ""} onClick={() => setViewMode("annual-pm")}>
               <Icon name="calendar" size={12} /> {lang==="en"?"Annual preventive maintenance":"Maintenance préventive annuelle"}
@@ -2945,7 +2957,7 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
       {viewMode === "gantt" && (
         <div className="gantt-wrap">
           <div className="gantt-header">
-            <div className="gantt-task-col">Tâche / Équipement</div>
+            <div className="gantt-task-col">{lang === "en" ? "Task / Equipment" : "Tâche / Équipement"}</div>
             <div className="gantt-timeline-col">
               {Array.from({ length: daysInMonth }, (_, idx) => (
                 <div key={idx} style={{ textAlign: "center", fontSize: 10, color: "#888", borderRight: "1px dashed #E3E8EC" }}>
@@ -2955,7 +2967,7 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
             </div>
           </div>
           {monthTasks.length === 0 ? (
-            <div style={{ padding: 24, textAlign: "center", color: "#888" }}>Aucune intervention planifiée sur ce mois pour le Gantt.</div>
+            <div style={{ padding: 24, textAlign: "center", color: "#888" }}>{lang === "en" ? "No intervention scheduled for this month in the Gantt view." : "Aucune intervention planifiée sur ce mois pour le Gantt."}</div>
           ) : (
             monthTasks.map(task => {
               const startDay = new Date(task.dueDate || task.createdOn).getDate();
@@ -2995,28 +3007,28 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
       {form && <PlanTaskModal form={form} equipments={toArr(equipments)} users={toArr(users)} lang={lang} onClose={()=>setForm(null)} onCreate={createTask} />}
       {detail && (
         <Drawer eyebrow="Planning" title={detail.equipmentName} subtitle={detail.equipmentTag} onClose={()=>setDetail(null)}>
-          <div style={{ marginTop: 10 }}>Date prévue : <b>{detail.dueDate || detail.createdOn}</b></div>
-          <div style={{ marginTop: 10 }}>{detail.description || "Maintenance programmée."}</div>
+          <div style={{ marginTop: 10 }}>{lang === "en" ? "Planned date:" : "Date prévue :"} <b>{detail.dueDate || detail.createdOn}</b></div>
+          <div style={{ marginTop: 10 }}>{detail.description || (lang === "en" ? "Scheduled maintenance." : "Maintenance programmée.")}</div>
           {(() => {
             const plan = planTasks.find(item => item.otId === detail.id);
-            if (!plan) return <div style={{ marginTop: 12, color: COLORS.muted }}>Aucune approbation de planning associée.</div>;
+            if (!plan) return <div style={{ marginTop: 12, color: COLORS.muted }}>{lang === "en" ? "No planning approval linked." : "Aucune approbation de planning associée."}</div>;
             const assigned = toArr(users).find(item => item.id === plan.technicianId);
             const canApprove = plan.status === "brouillon" && user?.permissions?.includes("plan_sign");
             const canAssign = plan.status === "approuve" && user?.permissions?.includes("ot_assign") && !!selectedPlanTechnician;
             return (
               <div style={{ marginTop: 12, padding: 10, background: "#F8FBFC", borderRadius: 8 }}>
-                <div>Approbation : <b>{plan.status}</b></div>
-                <div>Technicien : <b>{assigned?.nom || "À attribuer lors de la confirmation"}</b></div>
+                <div>{lang === "en" ? "Approval" : "Approbation"} : <b>{plan.status}</b></div>
+                <div>{lang === "en" ? "Technician" : "Technicien"} : <b>{assigned?.nom || (lang === "en" ? "To be assigned on confirmation" : "À attribuer lors de la confirmation")}</b></div>
                 {plan.status === "approuve" && user?.permissions?.includes("ot_assign") && <div className="field" style={{marginTop:8}}>
-                  <span>Technicien (l'attribution est enregistrée en confirmant)</span>
+                  <span>{lang === "en" ? "Technician (assignment is saved on confirmation)" : "Technicien (l'attribution est enregistrée en confirmant)"}</span>
                   <select value={selectedPlanTechnician} onChange={e=>setSelectedPlanTechnician(e.target.value)}>
-                    <option value="">Sélectionner un technicien</option>
+                    <option value="">{lang === "en" ? "Select a technician" : "Sélectionner un technicien"}</option>
                     {eligibleTechnicians.map(item=><option key={item.id} value={item.id}>{item.nom} · {item.matricule}</option>)}
                   </select>
                 </div>}
-                {canApprove && <button className="btn primary tiny" style={{ marginTop: 8 }} onClick={() => advancePlan(plan)}>Approuver</button>}
-                {plan.status === "approuve" && user?.permissions?.includes("ot_assign") && <button className="btn primary tiny" style={{ marginTop: 8 }} disabled={!selectedPlanTechnician} onClick={() => advancePlan(plan)}>Confirmer l'attribution</button>}
-                {plan.status === "attribue" && detail.status !== "cloture" && <div style={{ marginTop: 8, color: COLORS.muted }}>La réalisation sera confirmée à la clôture de l'OT et de son rapport.</div>}
+                {canApprove && <button className="btn primary tiny" style={{ marginTop: 8 }} onClick={() => advancePlan(plan)}>{lang === "en" ? "Approve" : "Approuver"}</button>}
+                {plan.status === "approuve" && user?.permissions?.includes("ot_assign") && <button className="btn primary tiny" style={{ marginTop: 8 }} disabled={!selectedPlanTechnician} onClick={() => advancePlan(plan)}>{lang === "en" ? "Confirm assignment" : "Confirmer l'attribution"}</button>}
+                {plan.status === "attribue" && detail.status !== "cloture" && <div style={{ marginTop: 8, color: COLORS.muted }}>{lang === "en" ? "Completion will be confirmed when the WO and its report are closed." : "La réalisation sera confirmée à la clôture de l'OT et de son rapport."}</div>}
               </div>
             );
           })()}
@@ -3028,6 +3040,7 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
 
 function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const [f, setF] = useState(form);
   const [selectedTag, setSelectedTag] = useState("");
   const [pmChoice, setPmChoice] = useState("");
@@ -3065,7 +3078,7 @@ function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate
 
   function submit(ev) {
     if (ev) ev.preventDefault();
-    if (!selectedTag || !f.equipmentName) return alert("Sélectionnez un équipement.");
+    if (!selectedTag || !f.equipmentName) return alert(en ? "Select an equipment." : "Sélectionnez un équipement.");
     onCreate(f);
   }
 
@@ -3082,7 +3095,7 @@ function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate
         </select>
       </div>
       {pmChoices.length > 0 && <div className="field" style={{background:"#F8FBFC",padding:10,borderRadius:8,border:"1px solid #D3DBE1"}}>
-        <span>Gamme / tâche de la feuille Master PM · {selectedEquipment?.area || `Area ${selectedEquipment?.zoneId}`}</span>
+        <span>{en ? "Master PM sheet task / checklist" : "Gamme / tâche de la feuille Master PM"} · {selectedEquipment?.area || `Area ${selectedEquipment?.zoneId}`}</span>
         <select value={pmChoice} onChange={e=>{
           const key=e.target.value; setPmChoice(key);
           const choice=pmChoices.find(item=>item.key===key);
@@ -3092,21 +3105,21 @@ function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate
             return {...prev,title:`PM ${selectedEquipment.tag} · ${choice.task.slice(0,100)}`,tasks:exists?tasks:[...tasks,{phase:"pendant",label:choice.task,checked:false}].slice(0,40),notes:`Source ${choice.sourceSheet||"Master PM"} p.${choice.sourcePage||"—"} · fréquence ${choice.frequency}`};
           });
         }}>
-          <option value="">Choisir un contrôle source (facultatif)</option>{pmChoices.map(item=><option key={item.key} value={item.key}>{item.frequency} · {item.task}</option>)}
+          <option value="">{en ? "Choose a source task (optional)" : "Choisir un contrôle source (facultatif)"}</option>{pmChoices.map(item=><option key={item.key} value={item.key}>{item.frequency} · {item.task}</option>)}
         </select>
-        <small style={{color:COLORS.muted}}>La checklist préventive de l'équipement est chargée automatiquement dans l'OT. Un contrôle source sélectionné est ajouté à la liste; les lignes restent modifiables par les personnes autorisées.</small>
+        <small style={{color:COLORS.muted}}>{en ? "The equipment preventive checklist is loaded automatically into the WO. A selected source task is added to the list; lines remain editable by authorized people." : "La checklist préventive de l'équipement est chargée automatiquement dans l'OT. Un contrôle source sélectionné est ajouté à la liste; les lignes restent modifiables par les personnes autorisées."}</small>
       </div>}
-      <div className="field"><span>Intitulé de la tâche</span><input value={f.title || ""} onChange={e=>setF({...f,title:e.target.value})} required /></div>
-      <div className="field"><span>Type</span>
+      <div className="field"><span>{en ? "Task title" : "Intitulé de la tâche"}</span><input value={f.title || ""} onChange={e=>setF({...f,title:e.target.value})} required /></div>
+      <div className="field"><span>{en ? "Type" : "Type"}</span>
         <select value={f.type || "preventif"} onChange={e=>{const type=e.target.value;setPmChoice("");setF(prev=>({...prev,type,tasks:tasksFor(selectedEquipment,type),notes:type==="preventif"&&selectedEquipment?"Contrôles préventifs chargés depuis la fiche de l'équipement.":((prev.notes||"").startsWith("Source ")||prev.notes==="Contrôles préventifs chargés depuis la fiche de l'équipement.")?"":prev.notes}));}}>
-          <option value="preventif">Préventif</option><option value="inspection">Inspection</option>
-          <option value="predictif">Prédictif / vibration</option><option value="calibration">Calibration</option><option value="correctif">Correctif</option>
+          <option value="preventif">{en ? "Preventive" : "Préventif"}</option><option value="inspection">Inspection</option>
+          <option value="predictif">{en ? "Predictive / vibration" : "Prédictif / vibration"}</option><option value="calibration">Calibration</option><option value="correctif">{en ? "Corrective" : "Correctif"}</option>
         </select>
       </div>
-      <div className="field"><span>Date</span>
+      <div className="field"><span>{en ? "Date" : "Date"}</span>
         <input type="date" value={f.date} onChange={e=>setF({...f, date:e.target.value})} required />
       </div>
-      <div style={{fontSize:12,color:COLORS.muted}}>L'affectation du technicien sera effectuée uniquement lors de la confirmation « Attribuer » après approbation.</div>
+      <div style={{fontSize:12,color:COLORS.muted}}>{en ? "The technician is assigned only on the ‘Assign’ confirmation after approval." : "L'affectation du technicien sera effectuée uniquement lors de la confirmation « Attribuer » après approbation."}</div>
     </Modal>
   );
 }
@@ -3116,6 +3129,7 @@ function PlanTaskModal({ form, equipments, users, lang = "fr", onClose, onCreate
 // =====================================================================
 function StockModule({ parts, setParts, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState(null);
   const [form, setForm] = useState(null);
@@ -3126,23 +3140,23 @@ function StockModule({ parts, setParts, lang = "fr", showToast, triggerRefresh }
   const lowStockCount = safeParts.filter(p => p && p.qty <= p.threshold).length;
 
   async function createPart() {
-    if (!form.ref || !form.name) return alert("Remplissez la référence et la désignation.");
+    if (!form.ref || !form.name) return alert(en ? "Fill in the reference and description." : "Remplissez la référence et la désignation.");
     try {
       const p = await Api.post("/api/parts", { ...form, qty: Number(form.qty || 0), price: Number(form.price || 0) });
       setParts([...safeParts, p]);
-      showToast("Article créé au stock !");
+      showToast(en ? "Stock item created!" : "Article créé au stock !");
       setForm(null);
       triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
   }
 
   async function registerMovement(part, type, qty, reason) {
-    if (Number(qty) <= 0) return alert("Quantité invalide.");
+    if (Number(qty) <= 0) return alert(en ? "Invalid quantity." : "Quantité invalide.");
     try {
       const updated = await Api.post("/api/parts/" + part.id + "/movement", { type, qty: Number(qty), reason });
       setParts(safeParts.map(x => x.id === updated.id ? { ...x, qty: updated.qty } : x));
       setDetail({ ...part, qty: updated.qty });
-      showToast("Mouvement enregistré !");
+      showToast(en ? "Movement recorded!" : "Mouvement enregistré !");
       setMoveForm(null);
       triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
@@ -3190,7 +3204,7 @@ function StockModule({ parts, setParts, lang = "fr", showToast, triggerRefresh }
 
       {detail && (
         <Drawer eyebrow={t.stock} title={detail.name} subtitle={detail.ref} onClose={()=>setDetail(null)}
-          footer={<button className="btn primary" onClick={()=>setMoveForm({ type: "entree", qty: 1, reason: "Réapprovisionnement" })}><Icon name="arrow-down-circle" size={13} /> Entrée / Sortie</button>}>
+          footer={<button className="btn primary" onClick={()=>setMoveForm({ type: "entree", qty: 1, reason: en ? "Restocking" : "Réapprovisionnement" })}><Icon name="arrow-down-circle" size={13} /> {en ? "Stock in / out" : "Entrée / Sortie"}</button>}>
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
             <div><div style={{ fontSize:10, color:"#93A2AF" }}>{t.partQty}</div><b style={{ fontSize: 20, color: detail.qty<=detail.threshold?COLORS.danger:COLORS.ok }}>{detail.qty}</b></div>
             <div><div style={{ fontSize:10, color:"#93A2AF" }}>{t.partThreshold}</div><b>{detail.threshold}</b></div>
@@ -3210,18 +3224,18 @@ function StockModule({ parts, setParts, lang = "fr", showToast, triggerRefresh }
             <div className="field"><span>{t.partThreshold}</span><input type="number" value={form.threshold} onChange={e=>setForm({...form, threshold:e.target.value})} /></div>
           </div>
           <div className="field-row">
-            <div className="field"><span>Catégorie</span>
+            <div className="field"><span>{en ? "Category" : "Catégorie"}</span>
               <select value={form.category} onChange={e=>setForm({...form, category:e.target.value})}>
-                <option value="roulements">Roulements</option>
-                <option value="courroies">Courroies</option>
-                <option value="joints">Joints</option>
-                <option value="filtres">Filtres</option>
-                <option value="electrique">Électrique</option>
+                <option value="roulements">{en ? "Bearings" : "Roulements"}</option>
+                <option value="courroies">{en ? "Belts" : "Courroies"}</option>
+                <option value="joints">{en ? "Seals" : "Joints"}</option>
+                <option value="filtres">{en ? "Filters" : "Filtres"}</option>
+                <option value="electrique">{en ? "Electrical" : "Électrique"}</option>
                 <option value="instrumentation">Instrumentation</option>
-                <option value="lubrifiants">Lubrifiants</option>
-                <option value="mecanique">Mécanique</option>
-                <option value="visserie">Visserie</option>
-                <option value="autre">Autre</option>
+                <option value="lubrifiants">{en ? "Lubricants" : "Lubrifiants"}</option>
+                <option value="mecanique">{en ? "Mechanical" : "Mécanique"}</option>
+                <option value="visserie">{en ? "Fasteners" : "Visserie"}</option>
+                <option value="autre">{en ? "Other" : "Autre"}</option>
               </select>
             </div>
             <div className="field"><span>Zone</span>
@@ -3232,28 +3246,28 @@ function StockModule({ parts, setParts, lang = "fr", showToast, triggerRefresh }
             </div>
           </div>
           <div className="field-row">
-            <div className="field"><span>Fournisseur</span><input value={form.supplier} onChange={e=>setForm({...form, supplier:e.target.value})} /></div>
+            <div className="field"><span>{en ? "Supplier" : "Fournisseur"}</span><input value={form.supplier} onChange={e=>setForm({...form, supplier:e.target.value})} /></div>
             <div className="field"><span>{t.partPrice} (USD)</span><input type="number" min="0" step="0.01" value={form.price} onChange={e=>setForm({...form, price:e.target.value})} /></div>
           </div>
-          <div className="field"><span>Emplacement magasin</span><input value={form.location} onChange={e=>setForm({...form, location:e.target.value})} placeholder="Rayon / casier" /></div>
+          <div className="field"><span>{en ? "Store location" : "Emplacement magasin"}</span><input value={form.location} onChange={e=>setForm({...form, location:e.target.value})} placeholder={en ? "Shelf / bin" : "Rayon / casier"} /></div>
         </Modal>
       )}
 
       {moveForm && (
-        <Modal title="Mouvement Magasin" onClose={()=>setMoveForm(null)} footer={<>
+        <Modal title={en ? "Store movement" : "Mouvement Magasin"} onClose={()=>setMoveForm(null)} footer={<>
           <button className="btn secondary" onClick={()=>setMoveForm(null)}>{t.cancel}</button>
           <button className="btn primary" onClick={()=>registerMovement(detail, moveForm.type, moveForm.qty, moveForm.reason)}>{t.save}</button>
         </>}>
           <div className="field"><span>Type</span>
             <select value={moveForm.type} onChange={e=>setMoveForm({...moveForm, type:e.target.value})}>
-              <option value="entree">Entrée Magasin</option>
-              <option value="sortie">Sortie Magasin</option>
+              <option value="entree">{en ? "Stock in" : "Entrée Magasin"}</option>
+              <option value="sortie">{en ? "Stock out" : "Sortie Magasin"}</option>
             </select>
           </div>
           <div className="field"><span>{t.partQty}</span>
             <input type="number" min="1" value={moveForm.qty} onChange={e=>setMoveForm({...moveForm, qty:e.target.value})} required />
           </div>
-          <div className="field"><span>Motif</span>
+          <div className="field"><span>{en ? "Reason" : "Motif"}</span>
             <input value={moveForm.reason} onChange={e=>setMoveForm({...moveForm, reason:e.target.value})} required />
           </div>
         </Modal>
@@ -3267,6 +3281,7 @@ function StockModule({ parts, setParts, lang = "fr", showToast, triggerRefresh }
 // =====================================================================
 function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const [providers, setProviders] = useState([]);
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState(null);
@@ -3281,11 +3296,11 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
   const filtered = safeProviders.filter(p => p && (p.name || "").toLowerCase().includes(q.toLowerCase()));
 
   async function createProvider() {
-    if (!form.name) return alert("Le nom est obligatoire.");
+    if (!form.name) return alert(en ? "Name is required." : "Le nom est obligatoire.");
     try {
       const p = await Api.post("/api/providers", form);
       setProviders([...safeProviders, p]);
-      showToast("Sous-traitant enregistré !");
+      showToast(en ? "Contractor saved!" : "Sous-traitant enregistré !");
       setForm(null);
       triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
@@ -3298,7 +3313,7 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
       setProviders(safeProviders.map(p => p.id === detail.id ? updated : p));
       setDetail(updated);
       setSelectedOt("");
-      showToast("OT rattaché au contrat !");
+      showToast(en ? "Work order linked to contract!" : "OT rattaché au contrat !");
       triggerRefresh();
     } catch (e) { alert("Erreur : " + e.message); }
   }
@@ -3306,14 +3321,14 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
   return (
     <div className="module">
       <div className="module-header">
-        <div className="module-title-block"><div className="title">{t.prov}</div><div className="sub">Suivi des contrats et des OTs délégués</div></div>
+        <div className="module-title-block"><div className="title">{t.prov}</div><div className="sub">{en ? "Contract tracking and delegated work orders" : "Suivi des contrats et des OTs délégués"}</div></div>
         <div className="module-stats"><div className="stat"><div className="stat-num ok">{safeProviders.filter(p=>p?.contractStatus==="actif").length}</div><div className="stat-label">{t.active}</div></div></div>
       </div>
 
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder={t.search} value={q} onChange={e=>setQ(e.target.value)} /></div>
         <button className="btn primary" onClick={()=>setForm({ name:"", specialty:"electrique", phone:"", email:"", contractStatus:"actif", contractAmount:"", contractStart:"", contractEnd:"" })}>
-          <Icon name="plus" size={14} /> Nouveau prestataire
+          <Icon name="plus" size={14} /> {en ? "New provider" : "Nouveau prestataire"}
         </button>
       </div>
 
@@ -3323,7 +3338,7 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
             <div style={{ fontWeight: 700, fontSize: 15, color: COLORS.primaire }}>{p.name}</div>
             <div style={{ fontSize: 12, color: COLORS.muted }}>{p.specialty}</div>
             <div style={{ marginTop: 8, display:"flex", justifyContent:"space-between" }}>
-              <span className="badge ok">{p.contractStatus}</span>
+              <span className="badge ok">{({actif:en?"Active":"Actif",expire:en?"Expired":"Expiré",suspendu:en?"Suspended":"Suspendu"}[p.contractStatus]||p.contractStatus)}</span>
               <span style={{ fontSize: 11, color: COLORS.subtle }}>{(p.linkedOts||[]).length} OT</span>
             </div>
           </div>
@@ -3334,16 +3349,16 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
         <Drawer eyebrow={t.prov} title={detail.name} subtitle={detail.specialty} onClose={()=>setDetail(null)}>
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom: 14 }}>
             <div><div style={{ fontSize:10, color:"#93A2AF" }}>Contact</div><b>{detail.phone || detail.email || "—"}</b></div>
-            <div><div style={{ fontSize:10, color:"#93A2AF" }}>Montant</div><b className="mono">{detail.contractAmount || "—"}</b></div>
+            <div><div style={{ fontSize:10, color:"#93A2AF" }}>{en ? "Amount" : "Montant"}</div><b className="mono">{detail.contractAmount || "—"}</b></div>
           </div>
           <div style={{ borderTop: "1px solid #EEF2F4", paddingTop: 12 }}>
-            <div style={{ fontWeight: 700, fontSize: 12.5, color: COLORS.primaire, marginBottom: 8 }}>Rattacher un Ordre de Travail :</div>
+            <div style={{ fontWeight: 700, fontSize: 12.5, color: COLORS.primaire, marginBottom: 8 }}>{en ? "Link a work order:" : "Rattacher un Ordre de Travail :"}</div>
             <div style={{ display: "flex", gap: 8 }}>
               <select value={selectedOt} onChange={e=>setSelectedOt(e.target.value)} style={{ flex: 1, padding: 7, borderRadius: 6, border: "1px solid #D3DBE1" }}>
-                <option value="">-- Choisir un OT --</option>
+                <option value="">{en ? "-- Select a WO --" : "-- Choisir un OT --"}</option>
                 {toArr(ots).map(o => <option key={o.id} value={o.number}>{o.number} - {o.equipmentName}</option>)}
               </select>
-              <button className="btn primary tiny" onClick={linkOt}><Icon name="link" size={13} /> Lier</button>
+              <button className="btn primary tiny" onClick={linkOt}><Icon name="link" size={13} /> {en ? "Link" : "Lier"}</button>
             </div>
             <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 4 }}>
               {(detail.linkedOts || []).map((no, idx) => (
@@ -3355,37 +3370,37 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
       )}
 
       {form && (
-        <Modal title="Nouveau contrat prestataire" onClose={()=>setForm(null)} footer={<>
+        <Modal title={en ? "New provider contract" : "Nouveau contrat prestataire"} onClose={()=>setForm(null)} footer={<>
           <button className="btn secondary" onClick={()=>setForm(null)}>{t.cancel}</button>
           <button className="btn primary" onClick={createProvider}>{t.save}</button>
         </>}>
-          <div className="field"><span>Nom entreprise</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} required /></div>
-          <div className="field"><span>Spécialité</span>
+          <div className="field"><span>{en ? "Company name" : "Nom entreprise"}</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} required /></div>
+          <div className="field"><span>{en ? "Specialty" : "Spécialité"}</span>
             <select value={form.specialty} onChange={e=>setForm({...form, specialty:e.target.value})}>
-              <option value="electrique">Électrique & Haute Tension</option>
-              <option value="mecanique">Mécanique lourde</option>
-              <option value="levage">Levage</option>
+              <option value="electrique">{en ? "Electrical & High Voltage" : "Électrique & Haute Tension"}</option>
+              <option value="mecanique">{en ? "Heavy mechanical" : "Mécanique lourde"}</option>
+              <option value="levage">{en ? "Lifting" : "Levage"}</option>
               <option value="instrumentation">Instrumentation</option>
-              <option value="generateurs">Groupes électrogènes</option>
-              <option value="genie_civil">Génie civil</option>
-              <option value="autre">Autre</option>
+              <option value="generateurs">{en ? "Generator sets" : "Groupes électrogènes"}</option>
+              <option value="genie_civil">{en ? "Civil engineering" : "Génie civil"}</option>
+              <option value="autre">{en ? "Other" : "Autre"}</option>
             </select>
           </div>
           <div className="field-row">
-            <div className="field"><span>Téléphone</span><input value={form.phone} onChange={e=>setForm({...form, phone:e.target.value})} placeholder="+243 …" /></div>
+            <div className="field"><span>{en ? "Phone" : "Téléphone"}</span><input value={form.phone} onChange={e=>setForm({...form, phone:e.target.value})} placeholder="+243 …" /></div>
             <div className="field"><span>Email</span><input value={form.email} onChange={e=>setForm({...form, email:e.target.value})} /></div>
           </div>
           <div className="field-row">
-            <div className="field"><span>Début du contrat</span><input type="date" value={form.contractStart} onChange={e=>setForm({...form, contractStart:e.target.value})} /></div>
-            <div className="field"><span>Fin du contrat</span><input type="date" value={form.contractEnd} onChange={e=>setForm({...form, contractEnd:e.target.value})} /></div>
+            <div className="field"><span>{en ? "Contract start" : "Début du contrat"}</span><input type="date" value={form.contractStart} onChange={e=>setForm({...form, contractStart:e.target.value})} /></div>
+            <div className="field"><span>{en ? "Contract end" : "Fin du contrat"}</span><input type="date" value={form.contractEnd} onChange={e=>setForm({...form, contractEnd:e.target.value})} /></div>
           </div>
           <div className="field-row">
-            <div className="field"><span>Montant du contrat</span><input value={form.contractAmount} onChange={e=>setForm({...form, contractAmount:e.target.value})} placeholder="ex. 25 000 USD" /></div>
-            <div className="field"><span>Statut du contrat</span>
+            <div className="field"><span>{en ? "Contract amount" : "Montant du contrat"}</span><input value={form.contractAmount} onChange={e=>setForm({...form, contractAmount:e.target.value})} placeholder={en ? "e.g. 25,000 USD" : "ex. 25 000 USD"} /></div>
+            <div className="field"><span>{en ? "Contract status" : "Statut du contrat"}</span>
               <select value={form.contractStatus} onChange={e=>setForm({...form, contractStatus:e.target.value})}>
-                <option value="actif">Actif</option>
-                <option value="expire">Expiré</option>
-                <option value="suspendu">Suspendu</option>
+                <option value="actif">{en ? "Active" : "Actif"}</option>
+                <option value="expire">{en ? "Expired" : "Expiré"}</option>
+                <option value="suspendu">{en ? "Suspended" : "Suspendu"}</option>
               </select>
             </div>
           </div>
@@ -3400,6 +3415,7 @@ function ProvidersModule({ ots, lang = "fr", showToast, triggerRefresh }) {
 // =====================================================================
 function ReportsModule({ ots, setOts, equipments, users, user, lang = "fr", triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const safeOts = toArr(ots);
   const reports = safeOts.filter(ot => ot?.rca || ot?.status === "cloture" || ot?.signature_tech || ot?.workOrder?.workPerformed);
   const [selectedReport, setSelectedReport] = useState(null);
@@ -3422,7 +3438,7 @@ function ReportsModule({ ots, setOts, equipments, users, user, lang = "fr", trig
       <div className="module-header">
         <div className="module-title-block">
           <div className="title">{t.report}</div>
-          <div className="sub">{filteredReports.length} rapports filtrés / {reports.length} enregistrés dans le registre OT</div>
+          <div className="sub">{filteredReports.length} {lang === "en" ? "reports filtered" : "rapports filtrés"} / {reports.length} {lang === "en" ? "recorded in the WO register" : "enregistrés dans le registre OT"}</div>
         </div>
       </div>
 
@@ -3431,7 +3447,7 @@ function ReportsModule({ ots, setOts, equipments, users, user, lang = "fr", trig
         <select value={statusF} onChange={e=>setStatusF(e.target.value)} style={{padding:8,border:"1px solid #D3DBE1",borderRadius:8}}>
           <option value="all">Tous les statuts</option>{["demande","validation","planification","assignation","execution","controle","cloture"].map(s=><option key={s} value={s}>{s}</option>)}
         </select>
-        <button className="btn secondary" onClick={exportReports}><Icon name="download" size={14}/> Exporter les lignes filtrées</button>
+        <button className="btn secondary" onClick={exportReports}><Icon name="download" size={14}/> {lang === "en" ? "Export filtered rows" : "Exporter les lignes filtrées"}</button>
       </div>
       <div className="table-wrap" style={{ marginTop: 16 }}>
         <table>
@@ -3454,7 +3470,7 @@ function ReportsModule({ ots, setOts, equipments, users, user, lang = "fr", trig
                 <td>{r.rca?.symptom || r.description || "—"}</td>
                 <td>{r.rca?.cause || "—"}</td>
                 <td>{r.rca?.remedy || r.workOrder?.workPerformed || "—"}</td>
-                <td><StatusBadge status={r.status} lang={lang}/><div style={{fontSize:10,color:COLORS.muted,marginTop:3}}>{r.signatureSupervisorBy ? `Approuvé par ${toArr(users).find(u=>u.id===r.signatureSupervisorBy)?.nom||"responsable"}` : "En attente d'approbation"}</div></td>
+                <td><StatusBadge status={r.status} lang={lang}/><div style={{fontSize:10,color:COLORS.muted,marginTop:3}}>{r.signatureSupervisorBy ? `${lang === "en" ? "Approved by" : "Approuvé par"} ${toArr(users).find(u=>u.id===r.signatureSupervisorBy)?.nom||"responsable"}` : "En attente d'approbation"}</div></td>
                 <td style={{ textAlign: "right" }}>
                   <button className="btn primary tiny" onClick={() => setSelectedReport(r)}>
                     <Icon name="file-text" size={13} /> {lang === "en" ? "Generate PDF" : "Générer PDF CIMKO"}
@@ -3489,6 +3505,7 @@ function ReportsModule({ ots, setOts, equipments, users, user, lang = "fr", trig
 // =====================================================================
 function HistoryModule({ equipments, ots, users, lang = "fr" }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const [q, setQ] = useState("");
   const [deptF, setDeptF] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
@@ -3521,7 +3538,7 @@ function HistoryModule({ equipments, ots, users, lang = "fr" }) {
           onClick={() => exportToExactExcelRegister(exportFilteredOts, equipments, users)}
           style={{ background: "white", color: COLORS.primaire, fontWeight: 700 }}
         >
-          <Icon name="download" size={14} /> Exporter les OT filtrés (Excel/HTML)
+          <Icon name="download" size={14} /> {lang === "en" ? "Export filtered WOs (Excel/HTML)" : "Exporter les OT filtrés (Excel/HTML)"}
         </button>
       </div>
 
@@ -3530,7 +3547,7 @@ function HistoryModule({ equipments, ots, users, lang = "fr" }) {
         <select value={deptF} onChange={e=>setDeptF(e.target.value)} style={{padding:8,border:"1px solid #D3DBE1",borderRadius:8}}><option value="all">Tous les départements</option><option value="electrique">Électrique / Instrumentation</option><option value="mecanique">Mécanique</option></select>
         <label style={{fontSize:11}}>Du <input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></label>
         <label style={{fontSize:11}}>Au <input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} /></label>
-        <span style={{fontSize:11,color:COLORS.muted}}>{exportFilteredOts.length} OT inclus à l'export</span>
+        <span style={{fontSize:11,color:COLORS.muted}}>{exportFilteredOts.length} {lang === "en" ? "WOs included in export" : "OT inclus à l'export"}</span>
       </div>
 
       <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
@@ -3538,7 +3555,7 @@ function HistoryModule({ equipments, ots, users, lang = "fr" }) {
           <div key={eq.id} className="clickable" style={{ background:"white", border:"1px solid #E3E8EC", borderLeft:`4px solid ${eq.isRecurring?COLORS.danger:COLORS.primaire}`, borderRadius:10, padding:"12px 16px" }} onClick={()=>setDetail(eq)}>
             <div style={{ display:"flex", justifyContent:"space-between" }}>
               <div><b>{eq.name}</b> <span className="mono" style={{ color:COLORS.subtle }}>({eq.tag})</span></div>
-              {eq.isRecurring && <span className="badge danger">⚠️ Alerte Récurrente</span>}
+              {eq.isRecurring && <span className="badge danger">⚠️ {lang === "en" ? "Recurring alert" : "Alerte Récurrente"}</span>}
             </div>
             <div style={{ fontSize:12, color:COLORS.muted, marginTop:4 }}>{eq.entries.length} intervention(s)</div>
           </div>
@@ -3548,7 +3565,7 @@ function HistoryModule({ equipments, ots, users, lang = "fr" }) {
       {detail && (
         <Drawer eyebrow="Historique des travaux" title={detail.name} subtitle={detail.tag} onClose={()=>setDetail(null)}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
-            {detail.entries.length === 0 ? <div style={{ color: "#93A2AF" }}>Aucune intervention enregistrée.</div> :
+            {detail.entries.length === 0 ? <div style={{ color: "#93A2AF" }}>{lang === "en" ? "No intervention recorded." : "Aucune intervention enregistrée."}</div> :
               detail.entries.map(e => (
                 <div key={e.id} style={{ background: "#F8FBFC", padding: 10, borderRadius: 8, borderLeft: `3px solid ${e.type==="urgent"?COLORS.danger:COLORS.primaire}` }}>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -3571,6 +3588,7 @@ function HistoryModule({ equipments, ots, users, lang = "fr" }) {
 // =====================================================================
 function RecommendationsModule({ ots, lang = "fr", onPlanOtFromReco }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const safeOts = toArr(ots);
   const autoRecos = useMemo(() => {
     const counts = {};
@@ -3590,8 +3608,8 @@ function RecommendationsModule({ ots, lang = "fr", onPlanOtFromReco }) {
         zoneCode: sample?.zoneCode || null,
         dept: sample?.dept || null,
         count,
-        title: `${count} pannes récentes détectées`,
-        desc: "Cet équipement dépasse le seuil critique de récurrence. Une révision préventive est recommandée."
+        title: lang === "en" ? `${count} recent failures detected` : `${count} pannes récentes détectées`,
+        desc: lang === "en" ? "This equipment exceeds the critical recurrence threshold. A preventive overhaul is recommended." : "Cet équipement dépasse le seuil critique de récurrence. Une révision préventive est recommandée."
       };
     });
   }, [safeOts]);
@@ -3605,7 +3623,7 @@ function RecommendationsModule({ ots, lang = "fr", onPlanOtFromReco }) {
         {autoRecos.map(r => (
           <div key={r.id} className="reco-card prio-haute">
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span className="badge danger">Alerte Récurrente</span>
+              <span className="badge danger">{lang === "en" ? "Recurring alert" : "Alerte Récurrente"}</span>
               <span className="mono" style={{ fontSize: 11 }}>{r.tag}</span>
             </div>
             <div style={{ fontWeight: 700, margin: "8px 0 4px" }}>{r.title}</div>
@@ -3988,6 +4006,76 @@ function PMRegisterDrawer({ rows, equipments, users, lang, user, pageTitles, pag
     {drafts.some(row=>row.status==="terminee")&&<div className="badge ok" style={{marginTop:8}}>{en?"Approved lines":"Lignes approuvées"}: {drafts.filter(row=>row.status==="terminee").length}/{drafts.length}</div>}
     <PrintablePmForm sheets={drafts} equipments={safeEquipments} users={safeUsers} lang={lang} pageTitles={pageTitles} pageRows={pageRows}/>
   </Drawer>;
+}
+
+function WorkloadModule({ lang = "fr" }) {
+  const en = lang === "en";
+  const [rows, setRows] = useState([]);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+  const load = () => {
+    setBusy(true);
+    Api.get("/api/stats/workload")
+      .then(data => { setRows(toArr(data)); setError(""); })
+      .catch(e => setError(e.message))
+      .finally(() => setBusy(false));
+  };
+  useEffect(() => { load(); }, []);
+  const safe = toArr(rows);
+  const stateLabel = s => en
+    ? ({ overload: "Overloaded", normal: "Balanced", under: "Available" }[s] || s)
+    : ({ overload: "Surchargé", normal: "Équilibré", under: "Disponible" }[s] || s);
+  const stateStyle = s => s === "overload"
+    ? { background: "#FBE9E7", color: COLORS.danger }
+    : s === "normal" ? { background: "#FBEFDD", color: COLORS.warn } : { background: "#E4F5EC", color: COLORS.ok };
+  const barColor = s => s === "overload" ? COLORS.danger : s === "normal" ? COLORS.warn : COLORS.ok;
+  const overloadCount = safe.filter(r => r.state === "overload").length;
+  const underCount = safe.filter(r => r.state === "under").length;
+  return (
+    <div className="module">
+      <div className="module-header">
+        <div className="module-title-block">
+          <div className="title">{en ? "Technician workload" : "Charge des techniciens"}</div>
+          <div className="sub">{en ? "Open work orders and estimated hours per technician (40 h weekly capacity)" : "Ordres de travail ouverts et heures estimées par technicien (capacité 40 h par semaine)"}</div>
+        </div>
+        <div className="module-stats">
+          <div className="stat"><div className="stat-num">{safe.length}</div><div className="stat-label">{en ? "Technicians" : "Techniciens"}</div></div>
+          <div className="stat"><div className="stat-num" style={{ color: COLORS.danger }}>{overloadCount}</div><div className="stat-label">{stateLabel("overload")}</div></div>
+          <div className="stat"><div className="stat-num" style={{ color: COLORS.ok }}>{underCount}</div><div className="stat-label">{stateLabel("under")}</div></div>
+        </div>
+      </div>
+      <div className="toolbar">
+        <button className="btn secondary" onClick={load}><Icon name="refresh-cw" size={14} /> {en ? "Refresh" : "Actualiser"}</button>
+      </div>
+      {error && <div className="auth-error"><Icon name="alert-triangle" size={14} /> {error}</div>}
+      {busy ? <div style={{ padding: 20, color: COLORS.muted }}>{en ? "Loading…" : "Chargement…"}</div> : (
+        <div className="card-list">
+          {safe.length === 0
+            ? <div style={{ padding: 20, color: COLORS.muted }}>{en ? "No active technician." : "Aucun technicien actif."}</div>
+            : safe.map(row => (
+              <div key={row.id} className="zone-card" style={{ cursor: "default" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                  <div>
+                    <b style={{ color: COLORS.primaire }}>{row.nom}</b>
+                    <div style={{ fontSize: 11, color: COLORS.subtle }}>{(row.dept === "electrique" ? (en ? "Electrical" : "Électrique") : row.dept === "mecanique" ? (en ? "Mechanical" : "Mécanique") : (row.dept || "—"))}{row.zone ? ` · ${row.zone}` : ""}</div>
+                  </div>
+                  <span className="badge" style={stateStyle(row.state)}>{stateLabel(row.state)}</span>
+                </div>
+                <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 10, fontSize: 12 }}>
+                  <span>{en ? "Open WOs" : "OT ouverts"} : <b>{row.openOts}</b></span>
+                  <span>{en ? "Critical" : "Critiques"} : <b>{row.critical}</b></span>
+                  <span>{en ? "Estimated hours" : "Heures estimées"} : <b>{row.hours} h / {row.capacity} h</b></span>
+                  <span><b>{row.percent}%</b></span>
+                </div>
+                <div style={{ height: 8, background: "#EEF2F4", borderRadius: 6, marginTop: 8, overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${Math.min(100, Math.max(0, row.percent))}%`, background: barColor(row.state) }} />
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function PMModule({ user, users, equipments, lang = "fr", showToast = () => {} }) {
@@ -4514,7 +4602,7 @@ function DashboardModule({ ots, equipments, parts, user, showToast = () => {}, l
                 <YAxis yAxisId="right" orientation="right" domain={[0, 100]} />
                 <Tooltip />
                 <Bar yAxisId="left" dataKey="count" name={en ? "Failures" : "Pannes"} fill={COLORS.accent} radius={[4, 4, 0, 0]} />
-                <Line yAxisId="right" type="monotone" dataKey="cumPct" name="% cumulé" stroke={COLORS.danger} strokeWidth={2.5} />
+                <Line yAxisId="right" type="monotone" dataKey="cumPct" name={en ? "% cumulative" : "% cumulé"} stroke={COLORS.danger} strokeWidth={2.5} />
               </ComposedChart>
             </ResponsiveContainer>
           )}
@@ -4556,6 +4644,7 @@ function KPI({ icon, label, value, unit }) {
 // =====================================================================
 function AccountModule({ user, lang = "fr", showToast, onPasswordChanged }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const [currentPassword, setCurrent] = useState("");
   const [newPassword, setNew] = useState("");
   const [confirmPwd, setConfirm] = useState("");
@@ -4579,9 +4668,9 @@ function AccountModule({ user, lang = "fr", showToast, onPasswordChanged }) {
           setAvatar(base64);
           try { localStorage.setItem("cimko_avatar_" + user?.id, base64); } catch (_) {}
           Api.put("/api/auth/me", { avatar: base64 }).catch(() => {});
-          showToast("Photo de profil mise à jour !");
+          showToast(en ? "Profile photo updated!" : "Photo de profil mise à jour !");
         };
-        img.onerror = () => showToast("Image illisible.", "error");
+        img.onerror = () => showToast(en ? "Unreadable image." : "Image illisible.", "error");
         img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
@@ -4590,12 +4679,12 @@ function AccountModule({ user, lang = "fr", showToast, onPasswordChanged }) {
 
   async function changePassword(e) {
     e.preventDefault();
-    if (newPassword !== confirmPwd) return showToast("Les mots de passe ne correspondent pas.", "error");
+    if (newPassword !== confirmPwd) return showToast(en ? "Passwords do not match." : "Les mots de passe ne correspondent pas.", "error");
     setBusy(true);
     try {
       await Api.post("/api/auth/change-password", { currentPassword, newPassword });
       setCurrent(""); setNew(""); setConfirm("");
-      showToast("Mot de passe mis à jour ! Reconnectez-vous.");
+      showToast(en ? "Password updated! Please sign in again." : "Mot de passe mis à jour ! Reconnectez-vous.");
       if (onPasswordChanged) onPasswordChanged();
     } catch (ex) { showToast(ex.message, "error"); }
     finally { setBusy(false); }
@@ -4664,6 +4753,7 @@ function downloadEquipmentCatalogCsv(equipments) {
 
 function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang = "fr", showToast, triggerRefresh }) {
   const t = I18N[lang] || I18N.fr;
+  const en = lang === "en";
   const [q, setQ] = useState("");
   const [zoneF, setZoneF] = useState("all");
   const [disciplineF, setDisciplineF] = useState("all");
@@ -4683,13 +4773,13 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
 
   async function saveEquipment() {
     if (!form.tag || !form.name || !form.subdept || !form.zoneId || !form.criticality || !form.status) {
-      return alert("Renseignez le tag, la désignation, le département, la zone, la criticité et l'état opérationnel.");
+      return alert(en ? "Fill in the tag, name, department, zone, criticality and operating status." : "Renseignez le tag, la désignation, le département, la zone, la criticité et l'état opérationnel.");
     }
     try {
       const e = form.id ? await Api.put("/api/equipments/" + form.id, form) : await Api.post("/api/equipments", form);
       setEquipments(form.id ? safeEquips.map(item => item.id === e.id ? e : item) : [e, ...safeEquips]);
       if (form.id) setDetail(e);
-      showToast(form.id ? "Fiche équipement mise à jour." : "Équipement ajouté !");
+      showToast(form.id ? (en ? "Equipment sheet updated." : "Fiche équipement mise à jour.") : (en ? "Equipment added!" : "Équipement ajouté !"));
       setForm(null);
       triggerRefresh();
     } catch (err) { alert("Erreur : " + err.message); }
@@ -4700,7 +4790,7 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
       const updated = await Api.put("/api/equipments/" + eq.id, { ...eq, status: newStatus });
       setEquipments(safeEquips.map(x => x.id === eq.id ? updated : x));
       setDetail(updated);
-      showToast("Statut machine mis à jour !");
+      showToast(en ? "Machine status updated!" : "Statut machine mis à jour !");
       triggerRefresh();
     } catch (err) { alert("Erreur : " + err.message); }
   }
@@ -4709,10 +4799,10 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
     const found = safeEquips.find(e => e.tag.toLowerCase() === scannedTag.toLowerCase() || e.id.toLowerCase() === scannedTag.toLowerCase());
     if (found) {
       setDetail(found);
-      showToast("Machine identifiée : " + found.name);
+      showToast((en ? "Machine identified: " : "Machine identifiée : ") + found.name);
     } else {
       setQ(scannedTag);
-      showToast("Tag scanné : " + scannedTag);
+      showToast((en ? "Scanned tag: " : "Tag scanné : ") + scannedTag);
     }
   }
 
@@ -4723,23 +4813,23 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
       </div>
       <div className="toolbar">
         <div className="search"><Icon name="search" size={14} /><input placeholder={t.search} value={q} onChange={e=>setQ(e.target.value)} /></div>
-        <select value={zoneF} onChange={e=>setZoneF(e.target.value)} aria-label="Filtrer par code de zone" style={{ padding:8,border:"1px solid #D3DBE1",borderRadius:8 }}>
-          <option value="all">Toutes les zones</option>{zones.map(zone=><option key={zone} value={zone}>Zone {zone}</option>)}
+        <select value={zoneF} onChange={e=>setZoneF(e.target.value)} aria-label={en ? "Filter by zone code" : "Filtrer par code de zone"} style={{ padding:8,border:"1px solid #D3DBE1",borderRadius:8 }}>
+          <option value="all">{en ? "All zones" : "Toutes les zones"}</option>{zones.map(zone=><option key={zone} value={zone}>Zone {zone}</option>)}
         </select>
-        <select value={disciplineF} onChange={e=>setDisciplineF(e.target.value)} aria-label="Filtrer par discipline" style={{ padding:8,border:"1px solid #D3DBE1",borderRadius:8 }}>
-          <option value="all">Toutes disciplines</option>{[...new Set(safeEquips.map(e=>e.discipline).filter(Boolean))].sort().map(d=><option key={d} value={d}>{d}</option>)}
+        <select value={disciplineF} onChange={e=>setDisciplineF(e.target.value)} aria-label={en ? "Filter by discipline" : "Filtrer par discipline"} style={{ padding:8,border:"1px solid #D3DBE1",borderRadius:8 }}>
+          <option value="all">{en ? "All disciplines" : "Toutes disciplines"}</option>{[...new Set(safeEquips.map(e=>e.discipline).filter(Boolean))].sort().map(d=><option key={d} value={d}>{d}</option>)}
         </select>
-        <button className="btn secondary" onClick={() => downloadEquipmentCatalogCsv(filtered)}><Icon name="download" size={14} /> Exporter {filtered.length} équipements</button>
+        <button className="btn secondary" onClick={() => downloadEquipmentCatalogCsv(filtered)}><Icon name="download" size={14} /> {en ? "Export" : "Exporter"} {filtered.length} {en ? "equipment" : "équipements"}</button>
         <button className="btn secondary" onClick={() => setShowScanner(true)}>
           <Icon name="camera" size={14} /> {t.scanQr}
         </button>
         <button className="btn primary" onClick={()=>setForm({ tag:"", name:"", subdept:"", zoneId:"", area:"", discipline:"", criticality:"", status:"", manufacturer:"", serial:"" })}>
-          <Icon name="plus" size={14} /> Nouvel équipement
+          <Icon name="plus" size={14} /> {en ? "New equipment" : "Nouvel équipement"}
         </button>
       </div>
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Code équipement</th><th>{t.partName}</th><th>Area / Zone</th><th>Discipline</th><th>Statut</th><th>{t.criticality}</th><th>QR</th></tr></thead>
+          <thead><tr><th>{en ? "Equipment code" : "Code équipement"}</th><th>{t.partName}</th><th>Area / Zone</th><th>Discipline</th><th>{en ? "Status" : "Statut"}</th><th>{t.criticality}</th><th>QR</th></tr></thead>
           <tbody>
             {filtered.map(e => (
               <tr key={e.id} className="clickable" onClick={()=>setDetail(e)}>
@@ -4757,16 +4847,16 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
       </div>
 
       {detail && (
-        <Drawer eyebrow="Fiche Équipement & QR Code" title={detail.name} subtitle={detail.tag} onClose={()=>setDetail(null)}>
+        <Drawer eyebrow={en ? "Equipment sheet & QR code" : "Fiche Équipement & QR Code"} title={detail.name} subtitle={detail.tag} onClose={()=>setDetail(null)}>
           <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 14, marginBottom: 16 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Département</div><b>{detail.subdept}</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>{en ? "Department" : "Département"}</div><b>{detail.subdept}</b></div>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Area / code usine</div><b>{detail.area || `Area ${detail.zoneId}`} · {String(detail.zoneId).replace("z","")}</b></div>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Discipline / feuille source</div><b>{detail.discipline || detail.subdept}</b><div style={{fontSize:10}}>{(detail.sourceSheets||[]).map(s=>s.file).filter((v,i,a)=>a.indexOf(v)===i).map(file=><a key={file} href={`/assets/source-registers/${encodeURIComponent(file)}`} target="_blank" rel="noreferrer" style={{marginRight:6}}>{file}</a>)}</div></div>
-              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Fabricant / Modèle</div><b>{detail.manufacturer || "—"}</b></div>
-              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>N° Série</div><b className="mono">{detail.serial || "—"}</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>{en ? "Manufacturer / Model" : "Fabricant / Modèle"}</div><b>{detail.manufacturer || "—"}</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>{en ? "Serial no." : "N° Série"}</div><b className="mono">{detail.serial || "—"}</b></div>
               <div><div style={{ fontSize: 10, color: "#93A2AF" }}>Compteur heures</div><b className="mono" style={{ color: COLORS.muted }}>—</b></div>
-              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>État actuel</div><b>{detail.status || "en_service"}</b></div>
+              <div><div style={{ fontSize: 10, color: "#93A2AF" }}>{en ? "Current status" : "État actuel"}</div><b>{detail.status || "en_service"}</b></div>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
@@ -4776,76 +4866,76 @@ function EquipmentModule({ equipments, setEquipments, targetEquip = null, lang =
                 style={{ marginTop: 8 }}
                 onClick={() => printOnly("equipment-label")}
               >
-                <Icon name="printer" size={12} /> Imprimer étiquette
+                <Icon name="printer" size={12} /> {en ? "Print label" : "Imprimer étiquette"}
               </button>
             </div>
           </div>
 
           {(detail.pmChecklist?.length > 0 || detail.pmSchedule?.length > 0) && <div style={{ margin:"8px 0 14px", background:"#F8FBFC",border:"1px solid #D3DBE1",borderRadius:8,padding:10 }}>
-            <b>Master PM · tâches de la feuille source</b>
+            <b>{en ? "Master PM · source sheet tasks" : "Master PM · tâches de la feuille source"}</b>
             {(detail.pmChecklist||[]).map((task,i)=><div key={`c${i}`} style={{fontSize:11,marginTop:4}}>☐ {task}</div>)}
             {(detail.pmSchedule||[]).map((task,i)=><div key={`p${i}`} style={{fontSize:11,marginTop:4}}><b>{task.frequency}</b> · {task.task} <span style={{color:COLORS.muted}}>({task.sourceSheet}, p.{task.sourcePage}){task.instruction?` · ${task.instruction}`:""}</span></div>)}
           </div>}
           <div style={{ borderTop: "1px solid #EEF2F4", paddingTop: 12 }}>
-            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}><div style={{ fontSize: 11, fontWeight: 700 }}>Fiche équipement :</div><button className="btn tiny secondary" onClick={()=>setForm({...detail})}><Icon name="edit" size={12}/> Modifier</button></div>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}><div style={{ fontSize: 11, fontWeight: 700 }}>{en ? "Equipment sheet:" : "Fiche équipement :"}</div><button className="btn tiny secondary" onClick={()=>setForm({...detail})}><Icon name="edit" size={12}/> {en ? "Edit" : "Modifier"}</button></div>
             <div style={{ display: "flex", gap: 8, marginBottom:12 }}>
-              <button className="btn tiny ok" onClick={()=>updateEquipStatus(detail, "en_service")}>En service</button>
-              <button className="btn tiny secondary" onClick={()=>updateEquipStatus(detail, "maintenance")}>En maintenance</button>
-              <button className="btn tiny danger" onClick={()=>updateEquipStatus(detail, "arret")}>Arrêt panne</button>
+              <button className="btn tiny ok" onClick={()=>updateEquipStatus(detail, "en_service")}>{en ? "In service" : "En service"}</button>
+              <button className="btn tiny secondary" onClick={()=>updateEquipStatus(detail, "maintenance")}>{en ? "Under maintenance" : "En maintenance"}</button>
+              <button className="btn tiny danger" onClick={()=>updateEquipStatus(detail, "arret")}>{en ? "Out of service" : "Arrêt panne"}</button>
             </div>
           </div>
         </Drawer>
       )}
 
       {form && (
-        <Modal title={form.id ? "Modifier la fiche équipement" : "Ajouter un équipement"} onClose={()=>setForm(null)} footer={<>
+        <Modal title={form.id ? (en ? "Edit equipment sheet" : "Modifier la fiche équipement") : (en ? "Add equipment" : "Ajouter un équipement")} onClose={()=>setForm(null)} footer={<>
           <button className="btn secondary" onClick={()=>setForm(null)}>{t.cancel}</button>
           <button className="btn primary" onClick={saveEquipment}>{t.save}</button>
         </>}>
           <div className="field"><span>{t.tag}</span><input value={form.tag} onChange={e=>setForm({...form, tag:e.target.value})} placeholder="111.AF060M01" required /></div>
           <div className="field"><span>{t.partName}</span><input value={form.name} onChange={e=>setForm({...form, name:e.target.value})} placeholder="Moteur broyeur" required /></div>
           <div className="field-row">
-            <div className="field"><span>Département</span>
+            <div className="field"><span>{en ? "Department" : "Département"}</span>
               <select required value={form.subdept} onChange={e=>setForm({...form, subdept:e.target.value})}>
-                <option value="">Sélectionner un département</option>
-                <option value="electrique">Électrique & Instrumentation</option>
-                <option value="mecanique">Mécanique</option>
+                <option value="">{en ? "Select a department" : "Sélectionner un département"}</option>
+                <option value="electrique">{en ? "Electrical & Instrumentation" : "Électrique & Instrumentation"}</option>
+                <option value="mecanique">{en ? "Mechanical" : "Mécanique"}</option>
               </select>
             </div>
-            <div className="field"><span>Zone</span>
+            <div className="field"><span>{en ? "Zone" : "Zone"}</span>
               <select required value={form.zoneId} onChange={e=>setForm({...form, zoneId:e.target.value})}>
-                <option value="">Sélectionner le code Area exact</option>
+                <option value="">{en ? "Select the exact Area code" : "Sélectionner le code Area exact"}</option>
                 {[...new Set([...zones, "100", "200", "300", "400", "500", "600", "700", "800"])].sort().map(zone=><option key={zone} value={zone}>Area / Code {zone}</option>)}
               </select>
             </div>
           </div>
           <div className="field-row">
             <div className="field"><span>Area / section</span><input value={form.area || ""} onChange={e=>setForm({...form, area:e.target.value})} placeholder={`Area ${form.zoneId || ""}`} /></div>
-            <div className="field"><span>Discipline</span><select value={form.discipline || ""} onChange={e=>setForm({...form, discipline:e.target.value})}><option value="">Par défaut</option><option value="electrique">Électrique</option><option value="instrumentation">Instrumentation</option><option value="mecanique">Mécanique</option><option value="hvac">HVAC</option><option value="dcs">DCS</option></select></div>
+            <div className="field"><span>Discipline</span><select value={form.discipline || ""} onChange={e=>setForm({...form, discipline:e.target.value})}><option value="">{en ? "Default" : "Par défaut"}</option><option value="electrique">{en ? "Electrical" : "Électrique"}</option><option value="instrumentation">Instrumentation</option><option value="mecanique">{en ? "Mechanical" : "Mécanique"}</option><option value="hvac">HVAC</option><option value="dcs">DCS</option></select></div>
           </div>
           <div className="field-row">
             <div className="field"><span>{t.criticality}</span>
               <select required value={form.criticality} onChange={e=>setForm({...form, criticality:e.target.value})}>
-                <option value="">Sélectionner une criticité</option>
-                <option value="faible">Faible</option>
-                <option value="moyen">Moyenne</option>
-                <option value="critique">Critique</option>
+                <option value="">{en ? "Select a criticality" : "Sélectionner une criticité"}</option>
+                <option value="faible">{en ? "Low" : "Faible"}</option>
+                <option value="moyen">{en ? "Medium" : "Moyenne"}</option>
+                <option value="critique">{en ? "Critical" : "Critique"}</option>
               </select>
             </div>
-            <div className="field"><span>Fabricant</span>
-              <input value={form.manufacturer} onChange={e=>setForm({...form, manufacturer:e.target.value})} placeholder="Fabricant / modèle" />
+            <div className="field"><span>{en ? "Manufacturer" : "Fabricant"}</span>
+              <input value={form.manufacturer} onChange={e=>setForm({...form, manufacturer:e.target.value})} placeholder={en ? "Manufacturer / model" : "Fabricant / modèle"} />
             </div>
           </div>
-          <div className="field"><span>N° de série</span>
+          <div className="field"><span>{en ? "Serial no." : "N° de série"}</span>
             <input value={form.serial} onChange={e=>setForm({...form, serial:e.target.value})} />
           </div>
-          <div className="field"><span>État opérationnel</span>
+          <div className="field"><span>{en ? "Operating status" : "État opérationnel"}</span>
             <select required value={form.status} onChange={e=>setForm({...form, status:e.target.value})}>
-              <option value="">Sélectionner un état</option>
-              <option value="en_service">En service</option>
-              <option value="arret">À l'arrêt</option>
-              <option value="maintenance">En maintenance</option>
-              <option value="hors_service">Hors service</option>
+              <option value="">{en ? "Select a status" : "Sélectionner un état"}</option>
+              <option value="en_service">{en ? "In service" : "En service"}</option>
+              <option value="arret">{en ? "Stopped" : "À l'arrêt"}</option>
+              <option value="maintenance">{en ? "Under maintenance" : "En maintenance"}</option>
+              <option value="hors_service">{en ? "Out of service" : "Hors service"}</option>
             </select>
           </div>
         </Modal>
@@ -4978,15 +5068,15 @@ function App() {
   }
 
   useEffect(() => {
-    const handleOnline = () => { setIsOnline(true); showToast("Réseau rétabli — Synchronisation active", "ok"); };
-    const handleOffline = () => { setIsOnline(false); showToast("Mode hors-ligne activé", "warn"); };
+    const handleOnline = () => { setIsOnline(true); showToast(lang === "en" ? "Network restored — Sync active" : "Réseau rétabli — Synchronisation active", "ok"); };
+    const handleOffline = () => { setIsOnline(false); showToast(lang === "en" ? "Offline mode enabled" : "Mode hors-ligne activé", "warn"); };
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     Api.onAuthLost = () => { setUser(null); setTab("dash"); };
@@ -5062,11 +5152,11 @@ function App() {
     };
   }, [accessRevision]);
 
-  if (!booted) return <div style={{ padding: 40, textAlign: "center", fontSize: 16, fontWeight: 700, color: "#175582" }}>Chargement GMAO CIMKO…</div>;
+  if (!booted) return <div style={{ padding: 40, textAlign: "center", fontSize: 16, fontWeight: 700, color: "#175582" }}>{lang === "en" ? "Loading GMAO CIMKO…" : "Chargement GMAO CIMKO…"}</div>;
   if (!user) return (
     <>
       <style>{globalCSS}</style>
-      <AuthScreen lang={lang} notice={notice} onLogin={u => {
+      <AuthScreen lang={lang} setLang={setLang} notice={notice} onLogin={u => {
         const mods = u.allowedModules || [];
         setNotice("");
         setUser(u);
@@ -5095,6 +5185,7 @@ function App() {
     { id: "dash",   label: t.dash,   icon: "activity" },
     { id: "ot",     label: t.ot,     icon: "clipboard-list" },
     { id: "plan",   label: t.plan,   icon: "calendar" },
+    { id: "load",   label: t.load,   icon: "activity" },
     { id: "pm",     label: t.pm,     icon: "check-square" },
     { id: "equip",  label: t.equip,  icon: "package" },
     { id: "stock",  label: t.stock,  icon: "boxes" },
@@ -5137,6 +5228,7 @@ function App() {
       case "admin":   return <AdminModule user={user} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "ot":      return <OTModule ots={ots} setOts={setOts} equipments={equipments} users={users} parts={parts} setParts={setParts} user={user} lang={lang} prefillForm={prefillOt} showToast={showToast} triggerRefresh={loadData} />;
       case "plan":    return <PlanningModule ots={ots} setOts={setOts} equipments={equipments} users={users} user={user} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
+      case "load":    return <WorkloadModule lang={lang} />;
       case "pm":      return <PMModule user={user} users={users} equipments={equipments} lang={lang} showToast={showToast} />;
       case "equip":   return <EquipmentModule equipments={equipments} setEquipments={setEquipments} targetEquip={targetEquip} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
       case "stock":   return <StockModule parts={parts} setParts={setParts} lang={lang} showToast={showToast} triggerRefresh={loadData} />;
@@ -5161,19 +5253,19 @@ function App() {
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Icon name={!isOnline ? "wifi-off" : dataLoadFailures.length ? "alert-triangle" : "wifi"} size={13} />
           <span>{!isOnline
-            ? "Mode hors-ligne — Données sécurisées localement"
+            ? (lang === "en" ? "Offline mode — Data secured locally" : "Mode hors-ligne — Données sécurisées localement")
             : dataLoadFailures.length
               ? `${lang === "en" ? "Data unavailable" : "Données non chargées"} : ${dataLoadFailures.join(", ")}`
-              : "Connecté au réseau de l'usine (Songololo)"}</span>
+              : (lang === "en" ? "Connected to the plant network (Songololo)" : "Connecté au réseau de l'usine (Songololo)")}</span>
         </div>
         <button
           onClick={async () => {
-            if (await loadData()) showToast("Données synchronisées !");
-            else showToast("Synchronisation impossible. Vérifiez votre connexion et vos accès.", "error");
+            if (await loadData()) showToast(lang === "en" ? "Data synchronized!" : "Données synchronisées !");
+            else showToast(lang === "en" ? "Synchronization failed. Check your connection and access." : "Synchronisation impossible. Vérifiez votre connexion et vos accès.", "error");
           }}
           style={{ background: "rgba(255,255,255,0.18)", color: "white", border: "none", padding: "3px 10px", borderRadius: 4, fontSize: 11, cursor: "pointer", fontWeight: 700 }}
         >
-          <Icon name="refresh-cw" size={11} /> Synchroniser
+          <Icon name="refresh-cw" size={11} /> {lang === "en" ? "Sync" : "Synchroniser"}
         </button>
       </div>
 

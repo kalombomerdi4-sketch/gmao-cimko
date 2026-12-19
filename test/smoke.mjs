@@ -407,6 +407,8 @@ await check("dashboard superviseur en lecture seule et dashboard interdit au tec
   const profile=await call("/api/auth/me",{token:supervisorToken});
   assert.equal(profile.status,200,profile.raw);
   assert.ok(profile.body.user.allowedModules.includes("dash"),"les droits actifs doivent être renvoyés par le profil");
+  assert.ok(profile.body.user.allowedModules.includes("pm"),"le superviseur doit accéder aux fiches PM à valider");
+  assert.ok(profile.body.user.allowedModules.includes("report"),"le superviseur dispose de reports_view et doit voir les rapports");
   const dashboard=await call("/api/stats/dashboard",{token:supervisorToken});
   assert.equal(dashboard.status,200,dashboard.raw);
   const kpis=await call("/api/kpis/monthly",{token:supervisorToken});
