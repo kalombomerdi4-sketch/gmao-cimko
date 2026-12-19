@@ -146,6 +146,8 @@ await check("création d'un compte, d'un équipement et d'un prestataire", async
   assert.equal(supervisor.status, 201, supervisor.raw);
   const supervisorLogin = await call("/api/auth/login", { method:"POST", body:{identifier:supervisor.body.email,password:supervisor.body.temporaryPassword} });
   assert.equal(supervisorLogin.status, 200, supervisorLogin.raw);
+  assert.ok(supervisorLogin.body.user.allowedModules.includes("dash"),"le rôle superviseur reçoit l'accès de consultation au dashboard");
+  assert.equal(supervisorLogin.body.user.permissions.includes("kpi_edit"),false,"le superviseur ne reçoit pas le droit de modifier les KPI");
   supervisorToken = supervisorLogin.body.accessToken;
   supervisorUserId = supervisorLogin.body.user.id;
 
@@ -399,6 +401,21 @@ await check("KPI mensuels persistés et protégés par rôle", async () => {
   assert.ok(list.body.some(item => item.month === month && item.minorInjury === 1 && item.plantAvailability === 96.2));
   const forbiddenWrite = await call(`/api/kpis/monthly/${month}`, { method: "PUT", token: technician, body: { powerConsumption: 1 } });
   assert.equal(forbiddenWrite.status, 403);
+});
+
+await check("dashboard superviseur en lecture seule et dashboard interdit au technicien", async () => {
+  const profile=await call("/api/auth/me",{token:supervisorToken});
+  assert.equal(profile.status,200,profile.raw);
+  assert.ok(profile.body.user.allowedModules.includes("dash"),"les droits actifs doivent être renvoyés par le profil");
+  const dashboard=await call("/api/stats/dashboard",{token:supervisorToken});
+  assert.equal(dashboard.status,200,dashboard.raw);
+  const kpis=await call("/api/kpis/monthly",{token:supervisorToken});
+  assert.equal(kpis.status,200,kpis.raw);
+  const month=new Date().toISOString().slice(0,7);
+  const deniedWrite=await call(`/api/kpis/monthly/${month}`,{method:"PUT",token:supervisorToken,body:{plantAvailability:97}});
+  assert.equal(deniedWrite.status,403,"le superviseur peut consulter les KPI mais pas les modifier");
+  const technicianDashboard=await call("/api/stats/dashboard",{token:technician});
+  assert.equal(technicianDashboard.status,403,"le technicien ne doit pas accéder au dashboard sans le module dash");
 });
 
 await check("RBAC : technicien refusé sur /api/users", async () => {

@@ -481,7 +481,8 @@ body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: ${COL
 .nav-lang button { border: none; background: transparent; color: #CFE6F3; padding: 4px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
 .nav-lang button.active { background: white; color: #175582; }
 
-.module { padding: 22px 28px; }
+.module { padding: 22px 28px; min-width:0; width:100%; }
+.module > * { min-width:0; }
 .module-header { background: linear-gradient(120deg, #0E3A5C 0%, #175582 65%, #0F6C97 130%); border-radius: 14px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; color: white; flex-wrap: wrap; gap: 10px; }
 .module-title-block .title { font-family: 'Barlow'; font-weight: 800; font-size: 16px; }
 .module-title-block .sub { font-size: 11.5px; color: #cfe6f3; margin-top: 2px; }
@@ -539,7 +540,11 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .chart-card { background: white; border: 1px solid ${COLORS.border}; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
 .chart-title { font-family: 'Barlow'; font-weight: 700; font-size: 14px; color: #0E3A5C; margin-bottom: 4px; }
 .chart-grid-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
-@media(max-width: 980px){ .chart-grid-2{ grid-template-columns: 1fr; } }
+@media(max-width: 980px){ .chart-grid-2{ grid-template-columns: minmax(0,1fr); } }
+.dashboard-module { min-width:0; width:100%; }
+.dashboard-readonly-note { margin:0 0 14px; padding:9px 12px; color:#175582; background:#EAF4FA; border:1px solid #BFE3F2; border-radius:8px; font-size:12px; font-weight:700; }
+.dashboard-module .module-header > *,.dashboard-module .chart-grid-2 > *, .dashboard-module .kpi-card { min-width:0; }
+.dashboard-module .chart-card { max-width:100%; overflow:hidden; }
 .card-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .zone-card { background: white; border: 1px solid ${COLORS.border}; border-radius: 12px; padding: 16px; cursor: pointer; }
 .map-flow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
@@ -831,6 +836,22 @@ body { overscroll-behavior-y: contain; -webkit-text-size-adjust: 100%; }
   .reco-grid, .card-list { grid-template-columns: 1fr; }
   .notif-panel { position: fixed !important; left: 8px !important; right: 8px !important; top: 58px !important; width: auto !important; }
   .sync-bar { padding: 5px 10px; font-size: 11px; }
+  .dashboard-module .chart-grid-2 { grid-template-columns: minmax(0,1fr); }
+  .dashboard-module .module-header { align-items: stretch; }
+  .dashboard-module .module-header > div:last-child { justify-content: space-between; }
+  .dashboard-module .chart-grid-2 > *, .dashboard-module .chart-card { min-width:0; }
+}
+@media (max-width: 600px) {
+  .dashboard-module .kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap:8px; }
+  .dashboard-module .kpi-card { gap:8px; padding:10px; }
+  .dashboard-module .kpi-icon { width:32px; height:32px; flex:0 0 32px; }
+  .dashboard-module .kpi-val { font-size:clamp(18px,6vw,24px); }
+  .dashboard-module .chart-card { padding:11px; }
+  .dashboard-module .field-row { display:grid; grid-template-columns:minmax(0,1fr); }
+  .dashboard-module .field { min-width:0!important; width:100%; }
+}
+@media (max-width: 360px) {
+  .dashboard-module .kpi-grid { grid-template-columns:minmax(0,1fr); }
 }
 @media (max-width: 520px) {
   .nav-brand-title { display: none; }
@@ -843,7 +864,11 @@ body { overscroll-behavior-y: contain; -webkit-text-size-adjust: 100%; }
 @media screen and (max-width: 720px) {
   #root div[style*="grid-template-columns: 1fr 1fr"]:not(#cimko-pdf-print-area *),
   #root div[style*="grid-template-columns: 260px 1fr"]:not(#cimko-pdf-print-area *),
-  #root div[style*="grid-template-columns: 1.3fr 1fr"]:not(#cimko-pdf-print-area *) { grid-template-columns: 1fr !important; }
+  #root div[style*="grid-template-columns: 170px 1fr"]:not(#cimko-pdf-print-area *),
+  #root div[style*="grid-template-columns: 90px 1fr"]:not(#cimko-pdf-print-area *),
+  #root div[style*="grid-template-columns: 1.3fr 1fr"]:not(#cimko-pdf-print-area *),
+  #root div[style*="grid-template-columns: 130px 1fr 140px"]:not(#cimko-pdf-print-area *) { grid-template-columns: minmax(0,1fr) !important; }
+  #root div[style*="grid-template-columns: repeat(4, 1fr)"]:not(#cimko-pdf-print-area *) { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
 }
 @media screen { #cimko-pdf-print-area { overflow-x: auto; } }
 `;
@@ -4277,6 +4302,7 @@ function DashboardModule({ ots, equipments, parts, user, showToast = () => {}, l
   const typeLabel = (k) => t["type_" + k] || k;
   const stageLabel = (k) => t["st_" + k] || k;
   const noData = stats.total === 0;
+  const canViewStock = !!user?.allowedModules?.includes("stock");
   const canEditKpis = !!user?.permissions?.includes("kpi_edit");
   const [monthlyKpis, setMonthlyKpis] = useState([]);
   const [kpiMonth, setKpiMonth] = useState(new Date().toISOString().slice(0,7));
@@ -4315,7 +4341,7 @@ function DashboardModule({ ots, equipments, parts, user, showToast = () => {}, l
   };
 
   return (
-    <div className="module">
+    <div className="module dashboard-module">
       <div className="module-header" style={{ marginBottom: 20 }}>
         <div className="module-title-block">
           <div className="title">{t.dashTitle}</div>
@@ -4329,6 +4355,8 @@ function DashboardModule({ ots, equipments, parts, user, showToast = () => {}, l
           <button className="btn secondary" onClick={exportDashboard}><Icon name="download" size={14}/>{en?"Export dashboard to Excel":"Exporter le Dashboard en Excel"}</button>
         </div>
       </div>
+
+      {user?.role === "superviseur" && <div className="dashboard-readonly-note" role="status">{en?"Supervisor dashboard — view only":"Tableau de bord superviseur — consultation uniquement"}</div>}
 
       {noData && (
         <div style={{ background: "#E4F5FB", color: "#175582", border: "1px solid #BFE3F2", borderRadius: 10, padding: "12px 14px", marginBottom: 16, fontSize: 13 }}>
@@ -4347,7 +4375,7 @@ function DashboardModule({ ots, equipments, parts, user, showToast = () => {}, l
         <KPI icon="shield-check" label={en ? "Equipment in service" : "Parc actuellement en service"} value={fmt(stats.inServiceRate, 1)} unit="%" />
         <KPI icon="calendar" label={en ? "Preventive done" : "Préventif réalisé"} value={fmt(stats.preventiveRate, 0)} unit="%" />
         <KPI icon="package" label={en ? "Machines stopped / in repair" : "Machines à l'arrêt / en réparation"} value={stats.equipDown} />
-        <KPI icon="boxes" label={en ? "Parts below threshold" : "Pièces sous le seuil"} value={stats.lowStock} />
+        {canViewStock && <KPI icon="boxes" label={en ? "Parts below threshold" : "Pièces sous le seuil"} value={stats.lowStock} />}
       </div>
       <div style={{ fontSize: 11, color: "#93A2AF", margin: "-6px 2px 18px" }}>
         {en
@@ -4919,6 +4947,7 @@ function App() {
 
   const showToast = (text, kind = "ok") => { setToast({ text, kind }); setTimeout(() => setToast(null), 3000); };
   const t = I18N[lang] || I18N.fr;
+  const accessRevision = user ? `${user.id}:${user.role}:${(user.allowedModules||[]).join("|")}` : "";
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
@@ -4970,6 +4999,28 @@ function App() {
     }).catch(() => setBooted(true));
   }, []);
 
+  // Re-fetch effective role permissions so accounts reflect deployment and admin changes without a manual cache clear.
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let active = true;
+    const refreshIdentity = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const result = await Api.get("/api/auth/me");
+        if (active && result?.user?.id === user.id) setUser(current => current?.id === result.user.id ? result.user : current);
+      } catch (error) {
+        if (error?.status && error.status !== 401) console.warn("Actualisation du profil:", error);
+      }
+    };
+    const timer = setInterval(refreshIdentity, 120_000);
+    window.addEventListener("focus", refreshIdentity);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refreshIdentity);
+    };
+  }, [user?.id]);
+
   const loadData = async () => {
     if (!user) return false;
     const allowed = user.allowedModules || [];
@@ -4996,7 +5047,7 @@ function App() {
 
   useEffect(() => {
     loadData();
-  }, [user?.id]);
+  }, [accessRevision]);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -5009,7 +5060,7 @@ function App() {
       clearInterval(timer);
       window.removeEventListener("focus", syncWhenVisible);
     };
-  }, [user?.id]);
+  }, [accessRevision]);
 
   if (!booted) return <div style={{ padding: 40, textAlign: "center", fontSize: 16, fontWeight: 700, color: "#175582" }}>Chargement GMAO CIMKO…</div>;
   if (!user) return (
@@ -5056,7 +5107,7 @@ function App() {
   ];
 
   const visibleNav = NAV.filter(n => allowed.includes(n.id));
-  const activeId = (tab === "account" || allowed.includes(tab)) ? tab : (visibleNav[0]?.id || "dash");
+  const activeId = tab === "account" ? "account" : allowed.includes(tab) ? tab : (visibleNav[0]?.id || null);
   const safeNotifs = toArr(notifs);
   const unreadNotifs = safeNotifs.filter(n => n && !n.read).length;
 
@@ -5096,7 +5147,7 @@ function App() {
       case "map":     return <MapModule equipments={equipments} ots={ots} onSelectEquip={handleMapSelectEquip} lang={lang} />;
       case "dash":    return <DashboardModule ots={ots} equipments={equipments} parts={parts} user={user} showToast={showToast} lang={lang} />;
       case "account": return <AccountModule user={user} lang={lang} showToast={showToast} onPasswordChanged={() => { Api.logout().finally(() => { setUser(null); setNotice(lang === "en" ? "Password updated. Please sign in again." : "Mot de passe mis à jour. Reconnectez-vous."); }); }} />;
-      default:        return <DashboardModule ots={ots} equipments={equipments} parts={parts} lang={lang} />;
+      default:        return <div className="module"><div className="dashboard-readonly-note" role="status">{lang==="en"?"No modules are assigned to this profile.":"Aucun module n’est attribué à ce profil."}</div></div>;
     }
   }
 
