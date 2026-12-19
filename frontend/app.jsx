@@ -551,6 +551,7 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
 .calendar-cell { min-height: 80px; border-right: 1px solid ${COLORS.borderLight}; border-bottom: 1px solid ${COLORS.borderLight}; padding: 6px; }
 .cal-chip { width: 100%; text-align: left; background: #F4F8FA; border: none; border-left: 3px solid #175582; border-radius: 4px; padding: 3px 6px; font-size: 10px; cursor: pointer; margin-bottom: 3px; }
+.cal-chip-annual-pm { border-left-color:#8A5CC2; background:#F6F0FB; }
 
 /* Workflow Stepper à 7 Étapes */
 .stepper-7 { display: flex; justify-content: space-between; margin: 16px 0; overflow-x: auto; padding-bottom: 4px; }
@@ -673,11 +674,18 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .annual-pm-table { border-collapse:collapse; width:100%; min-width:1180px; table-layout:fixed; font-size:10px; }
 .annual-pm-table th,.annual-pm-table td { border:1px solid #c3cbd1; padding:5px 4px; text-align:center; vertical-align:middle; }
 .annual-pm-table thead th { position:sticky; top:0; z-index:2; background:#eef1f3; }
-.annual-pm-table th:nth-child(1) { width:280px; text-align:left; }
-.annual-pm-table th:nth-child(2) { width:48px; }
-.annual-pm-table th:nth-child(3) { width:82px; }
-.annual-pm-table th:nth-child(n+4):nth-child(-n+15) { width:34px; }
+.annual-pm-toolbar { flex-wrap:wrap; align-items:flex-start; }
+.annual-pm-year { display:flex; align-items:center; gap:8px; background:#fff; padding:6px 10px; border:1px solid #E3E8EC; border-radius:8px; }
+.annual-pm-year input { width:90px; }
+.annual-pm-filter { min-width:155px; max-width:220px; padding:6px; border:1px solid #D3DBE1; border-radius:8px; background:#fff; }
+.annual-pm-filter[multiple] { min-height:70px; }
+.annual-pm-table th:nth-child(1),.annual-pm-select { width:36px; }
+.annual-pm-table th:nth-child(2) { width:280px; text-align:left; }
+.annual-pm-table th:nth-child(3) { width:48px; }
+.annual-pm-table th:nth-child(4) { width:82px; }
+.annual-pm-table th:nth-child(n+5):nth-child(-n+16) { width:34px; }
 .annual-pm-table th:last-child { width:142px; }
+.annual-pm-print-area { display:none; }
 .annual-pm-asset { text-align:left!important; }
 .annual-pm-asset > * { display:block; }
 .annual-pm-asset span { margin-top:2px; color:#526675; }
@@ -692,7 +700,27 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
   @page { size:A4 portrait; margin:8mm; }
   @page pm-sheet-page { size:A4 landscape; margin:5mm; }
   @page work-order-page { size:A4 portrait; margin:8mm; }
+  @page annual-pm-page { size:A4 landscape; margin:7mm; }
   .pm-print-area { page:pm-sheet-page; font-size:7pt; }
+  .annual-pm-print-area { page:annual-pm-page; font:7pt Arial,sans-serif; color:#111; width:100%; }
+  .annual-pm-print-area header { display:flex; justify-content:space-between; align-items:center; border:1px solid #333; padding:6px 8px; margin-bottom:5px; }
+  .annual-pm-print-area header b,.annual-pm-print-area header span { display:block; }
+  .annual-pm-print-area header b { font-size:10pt; }
+  .annual-pm-print-area header span,.annual-pm-print-area header small { font-size:7pt; }
+  .annual-pm-print-area table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  .annual-pm-print-area th,.annual-pm-print-area td { border:1px solid #333; padding:2px 3px; text-align:center; vertical-align:middle; overflow-wrap:anywhere; }
+  .annual-pm-print-area thead { display:table-header-group; }
+  .annual-pm-print-area tbody tr { break-inside:avoid; page-break-inside:avoid; }
+  .annual-pm-print-area th:nth-child(1) { width:9%; }
+  .annual-pm-print-area th:nth-child(2) { width:22%; text-align:left; }
+  .annual-pm-print-area th:nth-child(3) { width:5%; }
+  .annual-pm-print-area th:nth-child(4) { width:8%; }
+  .annual-pm-print-area th:nth-child(n+5):nth-child(-n+16) { width:2.7%; }
+  .annual-pm-print-area th:last-child { width:10%; }
+  .annual-pm-print-area td:nth-child(2) { text-align:left; }
+  .annual-pm-print-area td small { display:block; font-size:5.5pt; color:#444; margin-top:2px; }
+  .annual-pm-print-area td.planned { background:#eaf4fa!important; font-weight:bold; }
+  .annual-pm-print-area footer { border-top:1px solid #777; padding-top:3px; margin-top:5px; font-size:6pt; }
   .pm-source-head { grid-template-columns:72px 1.05fr 2.05fr 1.15fr; min-height:39px; break-inside:avoid; }
   .pm-source-head > * { padding:3px; }
   .pm-source-head img { width:58px; height:32px; }
@@ -736,6 +764,7 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
   body[data-print-target="cimko-report"] #cimko-pdf-print-area, body[data-print-target="cimko-report"] #cimko-pdf-print-area *,
   body[data-print-target="work-order"] #work-order-print-area, body[data-print-target="work-order"] #work-order-print-area *,
   body[data-print-target="pm-form"] #pm-print-area, body[data-print-target="pm-form"] #pm-print-area *,
+  body[data-print-target="annual-pm"] #annual-pm-print-area, body[data-print-target="annual-pm"] #annual-pm-print-area *,
   body[data-print-target="equipment-label"] .equipment-label, body[data-print-target="equipment-label"] .equipment-label *,
   body[data-print-target="org-chart"] .org-tree, body[data-print-target="org-chart"] .org-tree * { visibility:visible; }
   body[data-print-target="cimko-report"] .overlay, body[data-print-target="work-order"] .overlay, body[data-print-target="pm-form"] .overlay { position:static!important; inset:auto!important; display:block!important; overflow:visible!important; padding:0!important; background:transparent!important; }
@@ -747,6 +776,7 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
   body[data-print-target="cimko-report"] #cimko-pdf-print-area { position:static!important; width:100%; margin:0; padding:8mm; background:#fff!important; color:#000!important; }
   body[data-print-target="work-order"] #work-order-print-area { position:static!important; width:100%; margin:0; padding:0; background:#fff!important; color:#000!important; }
   body[data-print-target="pm-form"] #pm-print-area { display:block!important; position:static!important; width:100%; margin:0; padding:0; background:#fff!important; color:#000!important; }
+  body[data-print-target="annual-pm"] #annual-pm-print-area { display:block!important; position:static!important; width:100%; margin:0; padding:0; background:#fff!important; color:#000!important; }
   .no-print { display:none!important; }
   .pdf-page-break { break-after:page; page-break-after:always; }
   #cimko-pdf-print-area,#work-order-print-area,#pm-print-area { box-sizing:border-box; }
@@ -2695,6 +2725,9 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
   const [annualPmRows, setAnnualPmRows] = useState([]);
   const [annualPmBusy, setAnnualPmBusy] = useState(false);
   const [annualPmFilter, setAnnualPmFilter] = useState("");
+  const [annualPmAreas, setAnnualPmAreas] = useState([]);
+  const [annualPmDiscipline, setAnnualPmDiscipline] = useState("");
+  const [annualPmSelectedTags, setAnnualPmSelectedTags] = useState([]);
   const sourceOrder=useSourceEquipmentOrder();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
@@ -2730,11 +2763,10 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
   }, [user?.id]);
   
   useEffect(()=>{
-    if(viewMode!=="annual-pm")return undefined;
     let active=true;setAnnualPmBusy(true);
     Api.get(`/api/pm/annual?year=${year}`).then(result=>{if(active)setAnnualPmRows(toArr(result?.items));}).catch(error=>{if(active)showToast(error.message,"error");}).finally(()=>{if(active)setAnnualPmBusy(false);});
     return()=>{active=false;};
-  },[viewMode,year]);
+  },[year]);
 
   async function updateAnnualPmDate(row,plannedDate){
     if(!plannedDate||plannedDate===row.plannedDate)return;
@@ -2745,18 +2777,24 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
     }catch(error){showToast(error.message,"error");}
   }
   const annualMonths=lang==="en"?["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]:["Jan","Fév","Mar","Avr","Mai","Jun","Jul","Aoû","Sep","Oct","Nov","Déc"];
-  const orderedAnnualPmRows=equipmentRowsInSourceOrder(annualPmRows.map(row=>({...row,zoneId:row.areaCode})),sourceOrder);
-  const filteredAnnualPmRows=orderedAnnualPmRows.filter(row=>`${row.sourceTag} ${row.equipmentTag} ${row.equipmentName} ${row.areaCode} ${row.discipline} ${row.tasks.map(task=>task.task).join(" ")}`.toLowerCase().includes(annualPmFilter.toLowerCase()));
+  const orderedAnnualPmRows=equipmentRowsInSourceOrder(annualPmRows.map(row=>({...row,tag:row.equipmentTag})),sourceOrder);
+  const annualAreaOptions=[...new Set(orderedAnnualPmRows.map(row=>row.zoneId).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
+  const annualDisciplineOptions=[...new Set(orderedAnnualPmRows.map(row=>row.discipline).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const filteredAnnualPmRows=orderedAnnualPmRows.filter(row=>(!annualPmAreas.length||annualPmAreas.includes(row.zoneId))&&(!annualPmDiscipline||row.discipline===annualPmDiscipline)&&`${row.sourceTag} ${row.equipmentTag} ${row.equipmentName} ${row.areaCode} ${row.zoneId} ${row.discipline} ${row.tasks.map(task=>`${task.frequency||""} ${task.task}`).join(" ")}`.toLowerCase().includes(annualPmFilter.toLowerCase()));
+  const selectedAnnualPmRows=orderedAnnualPmRows.filter(row=>annualPmSelectedTags.includes(row.equipmentTag));
+  const selectedAnnualPmZones=[...new Set(selectedAnnualPmRows.map(row=>row.zoneId).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
+  const printAnnualPm=()=>{if(!selectedAnnualPmRows.length)return;printOnly("annual-pm");};
+  const annualMonthTasks=annualPmRows.filter(row=>row.plannedDate?.startsWith(`${year}-${String(month+1).padStart(2,"0")}-`)).map(row=>({id:`annual-pm-${row.equipmentTag}-${year}`,number:"PM ANNUELLE",equipmentTag:row.equipmentTag,equipmentName:row.equipmentName,type:"preventif",status:"planifiee",dueDate:row.plannedDate,createdOn:row.plannedDate,description:row.tasks.map(task=>task.task).filter(Boolean).join(" · ")||"Maintenance préventive planifiée",pmAnnual:true,areaCode:row.areaCode,discipline:row.discipline}));
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
 
   const safeOts = toArr(ots);
-  const monthTasks = useMemo(() => safeOts.filter(o => {
+  const monthTasks = useMemo(() => [...safeOts.filter(o => {
     const plannedDate = o?.dueDate || o?.createdOn;
     if (!plannedDate) return false;
     const d = new Date(plannedDate);
     return d.getFullYear() === year && d.getMonth() === month;
-  }), [safeOts, year, month]);
+  }), ...annualMonthTasks], [safeOts, annualMonthTasks, year, month]);
 
   const byDay = useMemo(() => {
     const m = {};
@@ -2839,10 +2877,15 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
         </div>
       </div>
 
-      {viewMode==="annual-pm"?<div className="toolbar">
-        <label style={{display:"flex",alignItems:"center",gap:8,background:"#fff",padding:"6px 10px",border:"1px solid #E3E8EC",borderRadius:8}}>{lang==="en"?"Plan year":"Année du plan"}<input aria-label={lang==="en"?"Annual PM year":"Année PM annuelle"} type="number" min="2000" max="2200" value={year} onChange={event=>setYear(Number(event.target.value)||today.getFullYear())} style={{width:100}}/></label>
+      {viewMode==="annual-pm"?<div className="toolbar annual-pm-toolbar">
+        <label className="annual-pm-year">{lang==="en"?"Plan year":"Année du plan"}<input aria-label={lang==="en"?"Annual PM year":"Année PM annuelle"} type="number" min="2000" max="2200" value={year} onChange={event=>setYear(Number(event.target.value)||today.getFullYear())}/></label>
         <div className="search"><Icon name="search" size={14}/><input placeholder={lang==="en"?"Equipment, source tag or area":"Équipement, tag source ou zone"} value={annualPmFilter} onChange={event=>setAnnualPmFilter(event.target.value)}/></div>
-        <span className="badge info">{filteredAnnualPmRows.filter(row=>row.plannedDate).length}/{filteredAnnualPmRows.length} {lang==="en"?"annual PM scheduled":"PM annuelles planifiées"}</span>
+        <select className="annual-pm-filter" multiple size={3} aria-label={lang==="en"?"Filter by one or more areas":"Filtrer par une ou plusieurs zones"} value={annualPmAreas} onChange={event=>setAnnualPmAreas([...event.target.selectedOptions].map(option=>option.value))} title={lang==="en"?"Ctrl/Cmd-click to select several areas":"Ctrl/Cmd-clic pour sélectionner plusieurs zones"}>{annualAreaOptions.map(area=><option key={area} value={area}>{lang==="en"?"Zone":"Zone"} {area}</option>)}</select>
+        <select className="annual-pm-filter" aria-label={lang==="en"?"Filter by discipline":"Filtrer par discipline"} value={annualPmDiscipline} onChange={event=>setAnnualPmDiscipline(event.target.value)}><option value="">{lang==="en"?"All disciplines":"Toutes disciplines"}</option>{annualDisciplineOptions.map(discipline=><option key={discipline} value={discipline}>{discipline}</option>)}</select>
+        <span className="badge info">{filteredAnnualPmRows.filter(row=>row.plannedDate).length}/{filteredAnnualPmRows.length} {lang==="en"?"planned":"planifiés"}</span>
+        <button className="btn secondary tiny" onClick={()=>setAnnualPmSelectedTags(filteredAnnualPmRows.map(row=>row.equipmentTag))}>{lang==="en"?"Select filtered":"Sélectionner filtrés"}</button>
+        <button className="btn secondary tiny" onClick={()=>setAnnualPmSelectedTags([])} disabled={!annualPmSelectedTags.length}>{lang==="en"?"Clear selection":"Vider la sélection"}</button>
+        <button className="btn primary tiny" onClick={printAnnualPm} disabled={!selectedAnnualPmRows.length}><Icon name="printer" size={13}/>{lang==="en"?` Print selected (${selectedAnnualPmRows.length})`:` Imprimer la sélection (${selectedAnnualPmRows.length})`}</button>
       </div>:<div className="toolbar">
         <div style={{ display: "flex", gap: 8, alignItems: "center", background: "white", padding: 4, borderRadius: 8, border: "1px solid #E3E8EC" }}>
           <button className="icon-btn" onClick={()=>setMonth(m => m === 0 ? 11 : m - 1)}><Icon name="chevron-left" /></button>
@@ -2863,8 +2906,8 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
                 <div key={d} className="calendar-cell">
                   <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.muted }}>{d}</div>
                   {dayTasks.map(item => (
-                    <button key={item.id} className="cal-chip" onClick={()=>setDetail(item)}>
-                      {item.equipmentTag}
+                    <button key={item.id} className={`cal-chip ${item.pmAnnual?"cal-chip-annual-pm":""}`} onClick={()=>setDetail(item)} title={item.pmAnnual?(lang==="en"?"Annual preventive maintenance":"Maintenance préventive annuelle"):item.number}>
+                      {item.pmAnnual?(lang==="en"?"PM · ":"PM · "):""}{item.equipmentTag}
                     </button>
                   ))}
                 </div>
@@ -2919,7 +2962,11 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
         </div>
       )}
 
-      {viewMode==="annual-pm"&&<div className="annual-pm-wrap"><div className="annual-pm-note">{lang==="en"?"Only equipment with annual PM tasks (frequency Y) from the master register is listed. Select a date to place it in the yearly plan; the monthly PM form is generated when that month is opened and generated.":"Seuls les équipements dont la gamme maître contient une tâche annuelle (fréquence Y) sont affichés. Choisis une date pour l’inscrire au plan; la fiche PM d’exécution sera générée depuis le mois correspondant."}</div>{annualPmBusy?<div className="pm-planning-empty">{lang==="en"?"Loading annual PM schedule…":"Chargement du planning annuel PM…"}</div>:<div className="annual-pm-scroll"><table className="annual-pm-table"><thead><tr><th>{lang==="en"?"Equipment / source tag":"Équipement / tag source"}</th><th>{lang==="en"?"Area":"Zone"}</th><th>{lang==="en"?"Discipline":"Discipline"}</th>{annualMonths.map((label,index)=><th key={index}>{label}</th>)}<th>{lang==="en"?"Planned date":"Date prévue"}</th></tr></thead><tbody>{filteredAnnualPmRows.map(row=>{const plannedMonth=row.plannedDate?Number(row.plannedDate.slice(5,7))-1:-1;return <tr key={row.equipmentTag}><td className="annual-pm-asset"><b>{row.sourceTag}</b><span>{row.equipmentName}</span><small>{row.equipmentTag} · {row.tasks.map(task=>task.task).filter(Boolean).join(" · ")}</small></td><td>{row.areaCode}</td><td>{row.discipline}</td>{annualMonths.map((label,index)=><td key={index} className={`annual-pm-month ${plannedMonth===index?"selected":""}`} aria-label={`${label} ${row.sourceTag}`}>{plannedMonth===index?"✓":""}</td>)}<td className="annual-pm-date">{canEditPlan?<input aria-label={`${lang==="en"?"Annual PM date":"Date PM annuelle"} ${row.sourceTag}`} type="date" min={`${year}-01-01`} max={`${year}-12-31`} value={row.plannedDate||""} onChange={event=>updateAnnualPmDate(row,event.target.value)}/>:row.plannedDate||"—"}</td></tr>;})}</tbody></table>{!filteredAnnualPmRows.length&&<div className="pm-planning-empty">{lang==="en"?"No annual PM tasks in the catalogue match this filter.":"Aucune tâche annuelle du catalogue ne correspond à ce filtre."}</div>}</div>}</div>}
+      {viewMode==="annual-pm"&&<div className="annual-pm-wrap">
+        <div className="annual-pm-note">{lang==="en"?"The complete equipment catalogue is listed, regardless of PM frequency. Use the discipline filter and select one or more zones. Planned dates also appear in the Planning calendar and Gantt.":"Le catalogue complet des équipements est affiché, quelle que soit la fréquence PM. Filtre par discipline et sélectionne une ou plusieurs zones. Les dates planifiées apparaissent aussi dans le calendrier et le Gantt du module Planning."}</div>
+        {annualPmBusy?<div className="pm-planning-empty">{lang==="en"?"Loading annual PM schedule…":"Chargement du planning PM…"}</div>:<div className="annual-pm-scroll"><table className="annual-pm-table"><thead><tr><th className="annual-pm-select"><input type="checkbox" aria-label={lang==="en"?"Select filtered equipment":"Sélectionner les équipements filtrés"} checked={filteredAnnualPmRows.length>0&&filteredAnnualPmRows.every(row=>annualPmSelectedTags.includes(row.equipmentTag))} onChange={event=>setAnnualPmSelectedTags(event.target.checked?[...new Set([...annualPmSelectedTags,...filteredAnnualPmRows.map(row=>row.equipmentTag)])]:annualPmSelectedTags.filter(tag=>!filteredAnnualPmRows.some(row=>row.equipmentTag===tag)))}/></th><th>{lang==="en"?"Equipment / source tag":"Équipement / tag source"}</th><th>{lang==="en"?"Zone":"Zone"}</th><th>{lang==="en"?"Discipline":"Discipline"}</th>{annualMonths.map((label,index)=><th key={index}>{label}</th>)}<th>{lang==="en"?"Planned date":"Date prévue"}</th></tr></thead><tbody>{filteredAnnualPmRows.map(row=>{const plannedMonth=row.plannedDate?Number(row.plannedDate.slice(5,7))-1:-1;const checked=annualPmSelectedTags.includes(row.equipmentTag);return <tr key={row.equipmentTag}><td className="annual-pm-select"><input type="checkbox" aria-label={`${lang==="en"?"Select":"Sélectionner"} ${row.sourceTag}`} checked={checked} onChange={event=>setAnnualPmSelectedTags(current=>event.target.checked?[...new Set([...current,row.equipmentTag])]:current.filter(tag=>tag!==row.equipmentTag))}/></td><td className="annual-pm-asset"><b>{row.sourceTag}</b><span>{row.equipmentName}</span><small>{row.equipmentTag}{row.tasks.length?` · ${row.tasks.map(task=>`${task.frequency||""} ${task.task}`).filter(Boolean).join(" · ")}`:lang==="en"?" · No PM task in master register":" · Aucune tâche PM dans le registre maître"}</small></td><td>{row.zoneId||row.areaCode}</td><td>{row.discipline||"—"}</td>{annualMonths.map((label,index)=><td key={index} className={`annual-pm-month ${plannedMonth===index?"selected":""}`} aria-label={`${label} ${row.sourceTag}`}>{plannedMonth===index?"✓":""}</td>)}<td className="annual-pm-date">{canEditPlan?<input aria-label={`${lang==="en"?"Annual PM date":"Date PM annuelle"} ${row.sourceTag}`} type="date" min={`${year}-01-01`} max={`${year}-12-31`} value={row.plannedDate||""} onChange={event=>updateAnnualPmDate(row,event.target.value)}/>:row.plannedDate||"—"}</td></tr>;})}</tbody></table>{!filteredAnnualPmRows.length&&<div className="pm-planning-empty">{lang==="en"?"No equipment matches these filters.":"Aucun équipement ne correspond à ces filtres."}</div>}</div>}
+        <div id="annual-pm-print-area" className="annual-pm-print-area"><header><div><b>CIMKO · {lang==="en"?"ANNUAL PREVENTIVE MAINTENANCE PLAN":"PLAN ANNUEL DE MAINTENANCE PRÉVENTIVE"}</b><span>{lang==="en"?"Year":"Année"} {year}</span></div><small>{selectedAnnualPmRows.length} {lang==="en"?"equipment selected":"équipements sélectionnés"} · {selectedAnnualPmZones.length?`${lang==="en"?"Zones":"Zones"} ${selectedAnnualPmZones.join(", ")}`:(lang==="en"?"All zones":"Toutes zones")}</small></header><table><thead><tr><th>{lang==="en"?"Source tag":"Tag source"}</th><th>{lang==="en"?"Equipment / PM tasks":"Équipement / tâches PM"}</th><th>{lang==="en"?"Zone":"Zone"}</th><th>{lang==="en"?"Discipline":"Discipline"}</th>{annualMonths.map((label,index)=><th key={index}>{label}</th>)}<th>{lang==="en"?"Planned date":"Date prévue"}</th></tr></thead><tbody>{selectedAnnualPmRows.map(row=>{const plannedMonth=row.plannedDate?Number(row.plannedDate.slice(5,7))-1:-1;return <tr key={row.equipmentTag}><td>{row.sourceTag}<small>{row.equipmentTag}</small></td><td>{row.equipmentName}<small>{row.tasks.map(task=>`${task.frequency||""} ${task.task}`).filter(Boolean).join(" · ")|| (lang==="en"?"No task configured":"Aucune tâche configurée")}</small></td><td>{row.zoneId||row.areaCode}</td><td>{row.discipline||"—"}</td>{annualMonths.map((label,index)=><td key={index} className={plannedMonth===index?"planned":""}>{plannedMonth===index?"✓":""}</td>)}<td>{row.plannedDate||"—"}</td></tr>;})}</tbody></table><footer>{lang==="en"?"Generated from the CIMKO equipment master register":"Généré depuis le catalogue maître des équipements CIMKO"} · {new Date().toISOString().slice(0,10)}</footer></div>
+      </div>}
       {form && <PlanTaskModal form={form} equipments={toArr(equipments)} users={toArr(users)} lang={lang} onClose={()=>setForm(null)} onCreate={createTask} />}
       {detail && (
         <Drawer eyebrow="Planning" title={detail.equipmentName} subtitle={detail.equipmentTag} onClose={()=>setDetail(null)}>
