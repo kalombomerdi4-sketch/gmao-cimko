@@ -3,7 +3,8 @@ services:
     name: gmao-cimko
     runtime: node
     plan: free
-    buildCommand: npm install
+    # Production always uses the required Turso database; skip the unused native SQLite build.
+    buildCommand: npm ci --ignore-scripts
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
