@@ -4578,7 +4578,7 @@ function AccountModule({ user, lang = "fr", showToast, onPasswordChanged }) {
           const base64 = canvas.toDataURL("image/jpeg", 0.85);
           setAvatar(base64);
           try { localStorage.setItem("cimko_avatar_" + user?.id, base64); } catch (_) {}
-          Api.put("/api/users/" + user.id, { ...user, avatar: base64 }).catch(() => {});
+          Api.put("/api/auth/me", { avatar: base64 }).catch(() => {});
           showToast("Photo de profil mise à jour !");
         };
         img.onerror = () => showToast("Image illisible.", "error");
@@ -4593,7 +4593,7 @@ function AccountModule({ user, lang = "fr", showToast, onPasswordChanged }) {
     if (newPassword !== confirmPwd) return showToast("Les mots de passe ne correspondent pas.", "error");
     setBusy(true);
     try {
-      await Api.post("/api/auth/change-password", { currentPassword, oldPassword: currentPassword, newPassword });
+      await Api.post("/api/auth/change-password", { currentPassword, newPassword });
       setCurrent(""); setNew(""); setConfirm("");
       showToast("Mot de passe mis à jour ! Reconnectez-vous.");
       if (onPasswordChanged) onPasswordChanged();
@@ -4632,8 +4632,8 @@ function AccountModule({ user, lang = "fr", showToast, onPasswordChanged }) {
           <h3 style={{ margin: "0 0 12px", fontSize: 15 }}>{t.changePwd}</h3>
           <form onSubmit={changePassword}>
             <div className="field"><span>{t.currentPwd}</span><input type="password" value={currentPassword} onChange={e => setCurrent(e.target.value)} required /></div>
-            <div className="field" style={{ marginTop: 10 }}><span>{t.newPwd}</span><input type="password" value={newPassword} onChange={e => setNew(e.target.value)} required /></div>
-            <div className="field" style={{ marginTop: 10 }}><span>{t.confirmPwd}</span><input type="password" value={confirmPwd} onChange={e => setConfirm(e.target.value)} required /></div>
+            <div className="field" style={{ marginTop: 10 }}><span>{t.newPwd}</span><input type="password" value={newPassword} onChange={e => setNew(e.target.value)} required minLength={10} /></div>
+            <div className="field" style={{ marginTop: 10 }}><span>{t.confirmPwd}</span><input type="password" value={confirmPwd} onChange={e => setConfirm(e.target.value)} required minLength={10} /></div>
             <button className="btn primary" disabled={busy} style={{ marginTop: 14 }}>{busy ? "…" : t.update}</button>
           </form>
         </div>

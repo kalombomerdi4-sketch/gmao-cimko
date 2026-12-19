@@ -119,6 +119,7 @@ router.put("/:id", (req, res, next) => {
     );
     if (tag !== row.tag) {
       db.prepare("UPDATE ots SET equipmentTag=? WHERE equipmentTag=?").run(tag, row.tag);
+      db.prepare("UPDATE pm_sheets SET equipmentTag=?, updatedAt=? WHERE equipmentTag=?").run(tag, nowIso(), row.tag);
     }
     audit({ actor: req.user, action: "equipment_updated", entity: "equipment", entityId: row.id, detail: tag, req });
     res.json(shape.equipment(db.prepare("SELECT * FROM equipments WHERE id=?").get(row.id)));

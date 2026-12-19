@@ -104,12 +104,17 @@ router.get("/dashboard", requireModule("dash"), (req, res) => {
     monthly[m].total++;
   }
 
+  const closedIds = new Set(closed.map((c) => c.id));
   const byDept = {};
   for (const o of windowOts) {
     byDept[o.dept] = byDept[o.dept] || { dept: o.dept, total: 0, closed: 0 };
     byDept[o.dept].total++;
-    if (closed.find((c) => c.id === o.id)) byDept[o.dept].closed++;
+    if (closedIds.has(o.id)) byDept[o.dept].closed++;
   }
+  // Disponibilité usine : dernier relevé mensuel saisi dans les KPI (pas de valeur inventée).
+  const latestAvailability = db
+    .prepare("SELECT plantAvailability FROM monthly_kpis WHERE plantAvailability IS NOT NULL ORDER BY month DESC LIMIT 1")
+    .get()?.plantAvailability;
 
   res.json({
     generatedAt: new Date().toISOString(),
@@ -122,7 +127,7 @@ router.get("/dashboard", requireModule("dash"), (req, res) => {
       preventiveRatio: windowOts.length ? Math.round((preventive.length / windowOts.length) * 100) : 0,
       mttrHours: mttrHours === null ? null : Math.round(mttrHours * 10) / 10,
       mtbfHours: mtbfHours === null ? null : Math.round(mtbfHours * 10) / 10,
-      availability: null,
+      availability: latestAvailability ?? null,
       inServiceRate: inServiceRate === null ? null : Math.round(inServiceRate * 10) / 10,
       equipments: equipments.length,
       criticalEquipments: equipments.filter((e) => e.criticality === "critique").length,

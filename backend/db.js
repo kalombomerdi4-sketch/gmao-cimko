@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS users (
   actif INTEGER NOT NULL DEFAULT 1,
   phone TEXT DEFAULT '',
   zone TEXT DEFAULT '',
+  avatar TEXT DEFAULT '',
   password_hash TEXT,
   must_change_password INTEGER NOT NULL DEFAULT 1,
   password_updated_at TEXT,
@@ -269,6 +270,7 @@ function ensureColumns(table, columns) {
 }
 
 ensureColumns("users", {
+  avatar: "TEXT DEFAULT ''",
   password_hash: "TEXT",
   must_change_password: "INTEGER NOT NULL DEFAULT 1",
   password_updated_at: "TEXT",
@@ -411,6 +413,7 @@ export const shape = {
       actif: !!row.actif,
       phone: row.phone || "",
       zone: row.zone || "",
+      avatar: row.avatar || "",
       mustChangePassword: !!row.must_change_password,
       locked: !!(row.locked_until && row.locked_until > nowIso()),
       lockedUntil: row.locked_until || null,

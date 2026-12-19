@@ -5,7 +5,7 @@ import express from "express";
 import crypto from "node:crypto";
 import { db, shape, audit, notifyRole, nowIso } from "../db.js";
 import { authenticate, requireModule } from "../auth.js";
-import { clean, str, int, num, oneOf, pick, bad, conflict, notFound } from "../validate.js";
+import { clean, str, int, num, oneOf, pick, bad, conflict, notFound, forbidden } from "../validate.js";
 
 const router = express.Router();
 router.use(authenticate, requireModule("stock"));
@@ -53,7 +53,7 @@ router.get("/:id", (req, res, next) => {
 router.post("/", (req, res, next) => {
   try {
     if (!["gestionnaire", "manager", "deputy", "superviseur"].includes(req.user.role)) {
-      throw bad("Création de référence réservée aux responsables et au magasinier.");
+      throw forbidden("Création de référence réservée aux responsables et au magasinier.");
     }
     const body = pick(req.body, ["ref", "name", "category", "zone", "qty", "threshold", "supplier", "price", "leadTime", "location"]);
     const ref = str(body.ref, { name: "référence", max: 40 }).toUpperCase();
@@ -122,14 +122,17 @@ router.post("/:id/movement", (req, res, next) => {
     const reason = clean(req.body?.reason).slice(0, 240) || (type === "entree" ? "Réapprovisionnement" : "Sortie atelier");
     const otNumber = clean(req.body?.otNumber).slice(0, 40) || null;
 
-    let newQty = row.qty;
-    if (type === "entree") newQty = row.qty + qty;
-    else if (type === "sortie") newQty = row.qty - qty;
-    else newQty = qty;
-    if (newQty < 0) throw bad(`Stock insuffisant : ${row.qty} disponible(s), ${qty} demandé(s).`);
-
+    // Mise à jour atomique : deux sorties simultanées ne peuvent pas rendre le stock négatif.
     const ts = nowIso();
-    db.prepare("UPDATE parts SET qty=?, updated_at=? WHERE id=?").run(newQty, ts, row.id);
+    if (type === "entree") {
+      db.prepare("UPDATE parts SET qty=qty+?, updated_at=? WHERE id=?").run(qty, ts, row.id);
+    } else if (type === "sortie") {
+      const result = db.prepare("UPDATE parts SET qty=qty-?, updated_at=? WHERE id=? AND qty>=?").run(qty, ts, row.id, qty);
+      if (!result.changes) throw bad(`Stock insuffisant : ${row.qty} disponible(s), ${qty} demandé(s).`);
+    } else {
+      db.prepare("UPDATE parts SET qty=?, updated_at=? WHERE id=?").run(qty, ts, row.id);
+    }
+    const newQty = db.prepare("SELECT qty FROM parts WHERE id=?").get(row.id).qty;
     db.prepare(
       `INSERT INTO part_movements(id,partId,type,qty,reason,ot_number,actorId,actorNom,created_at)
        VALUES(?,?,?,?,?,?,?,?,?)`
@@ -158,7 +161,7 @@ router.delete("/:id", (req, res, next) => {
   try {
     const row = db.prepare("SELECT * FROM parts WHERE id=?").get(req.params.id);
     if (!row) throw notFound("Pièce introuvable.");
-    if (req.user.role !== "gestionnaire") throw bad("Suppression réservée au gestionnaire.");
+    if (req.user.role !== "gestionnaire") throw forbidden("Suppression réservée au gestionnaire.");
     if (row.qty > 0) throw bad("Impossible de supprimer une référence avec du stock : sortez-la d'abord.");
     db.prepare("DELETE FROM parts WHERE id=?").run(row.id);
     audit({ actor: req.user, action: "part_deleted", entity: "part", entityId: row.id, detail: row.ref, req });

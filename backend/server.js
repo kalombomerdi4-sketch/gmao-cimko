@@ -36,17 +36,12 @@ app.use(
       useDefaults: false,
       directives: {
         "default-src": ["'self'"],
-        "script-src": [
-          "'self'",
-          "'unsafe-inline'",
-          "'unsafe-eval'",
-          "https://unpkg.com",
-          "https://cdn.jsdelivr.net"
-        ],
+        // Toutes les bibliothèques sont servies localement (/assets/vendor) : aucun CDN de script.
+        "script-src": ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
         "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         "font-src": ["'self'", "https://fonts.gstatic.com", "data:"],
-        "img-src": ["'self'", "data:", "blob:", "https://*"],
-        "connect-src": ["'self'", "https://*"],
+        "img-src": ["'self'", "data:", "blob:"],
+        "connect-src": ["'self'"],
         "media-src": ["'self'", "blob:", "data:"],
         "object-src": ["'none'"],
         "base-uri": ["'self'"],
@@ -146,9 +141,18 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
+  // Corps JSON malformé ou trop volumineux : erreur client explicite.
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "Corps de requête JSON invalide." });
+  }
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ error: "Requête trop volumineuse." });
+  }
   const status = err.status || err.statusCode || 500;
   if (status >= 500) console.error("[erreur]", req.method, req.originalUrl, "→", err.message);
-  res.status(status).json({ error: err.message || "Erreur interne du serveur." });
+  // En production, aucun détail technique interne ne sort de l'API.
+  const expose = status < 500 || !config.isProd;
+  res.status(status).json({ error: expose && err.message ? err.message : "Erreur interne du serveur." });
 });
 
 /* ------------------------------- Démarrage ---------------------------- */

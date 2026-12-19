@@ -14,6 +14,7 @@ const router = express.Router();
 router.use(authenticate, requireModule("admin"), requireRoles("gestionnaire", "manager", "deputy"));
 
 const ROLE_IDS = ROLES.map((r) => r.id);
+const ROLE_LEVEL = Object.fromEntries(ROLES.map((r) => [r.id, r.level]));
 
 /** Un manager ne gère que son département et jamais les comptes de niveau >= au sien. */
 function assertCanManage(actor, target) {
@@ -21,8 +22,16 @@ function assertCanManage(actor, target) {
   if (!target.dept || target.dept !== actor.dept) {
     throw forbidden("Vous ne pouvez gérer que les comptes de votre département.");
   }
-  if (["gestionnaire", "manager", "deputy"].includes(target.role)) {
+  if ((ROLE_LEVEL[target.role] ?? 99) <= (ROLE_LEVEL[actor.role] ?? 99)) {
     throw forbidden("Vous ne pouvez pas modifier un compte de même niveau ou supérieur.");
+  }
+}
+
+/** Rôles qu'un acteur peut attribuer : hiérarchie stricte, le gestionnaire peut tout. */
+function assertCanAssignRole(actor, role) {
+  if (actor.role === "gestionnaire") return;
+  if ((ROLE_LEVEL[role] ?? 99) <= (ROLE_LEVEL[actor.role] ?? 99)) {
+    throw forbidden("Vous ne pouvez pas attribuer un rôle de même niveau ou supérieur au vôtre.");
   }
 }
 
@@ -39,9 +48,7 @@ router.post("/", async (req, res, next) => {
     const matricule = str(body.matricule, { name: "matricule", max: 24 }).toUpperCase();
     const mail = vEmail(body.email);
     const role = oneOf(body.role, ROLE_IDS, "rôle");
-    if (req.user.role !== "gestionnaire" && ["gestionnaire", "manager", "deputy"].includes(role)) {
-      throw forbidden("Vous ne pouvez pas créer un compte de ce niveau.");
-    }
+    assertCanAssignRole(req.user, role);
     const dept = role === "gestionnaire" ? null : oneOf(body.dept || "electrique", ["electrique", "mecanique"], "département");
     if (req.user.role !== "gestionnaire" && dept !== req.user.dept) throw forbidden("Département hors de votre périmètre.");
     const actif = body.actif === undefined ? true : !!body.actif;
@@ -88,15 +95,14 @@ router.put("/:id", (req, res, next) => {
     const matricule = body.matricule !== undefined ? str(body.matricule, { name: "matricule", max: 24 }).toUpperCase() : row.matricule;
     const mail = body.email !== undefined ? vEmail(body.email) : row.email;
     const role = body.role !== undefined ? oneOf(body.role, ROLE_IDS, "rôle") : row.role;
-    if (req.user.role !== "gestionnaire" && ["gestionnaire", "manager", "deputy"].includes(role)) {
-      throw forbidden("Vous ne pouvez pas attribuer ce rôle.");
-    }
+    if (role !== row.role) assertCanAssignRole(req.user, role);
     if (role !== row.role) {
       // Anti auto-déclassement du dernier gestionnaire
       const admins = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='gestionnaire' AND actif=1").get().n;
       if (row.role === "gestionnaire" && admins <= 1) throw bad("Impossible : il doit rester au moins un gestionnaire actif.");
     }
     const dept = role === "gestionnaire" ? null : oneOf(body.dept ?? row.dept ?? "electrique", ["electrique", "mecanique"], "département");
+    if (req.user.role !== "gestionnaire" && dept !== req.user.dept) throw forbidden("Département hors de votre périmètre.");
     const actif = body.actif === undefined ? !!row.actif : !!body.actif;
     if (!actif && row.id === req.user.id) throw bad("Vous ne pouvez pas désactiver votre propre compte.");
 

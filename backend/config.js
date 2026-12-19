@@ -72,6 +72,8 @@ export const config = {
   loginMaxAttempts: int(env.LOGIN_MAX_ATTEMPTS, 5),
   loginLockMinutes: int(env.LOGIN_LOCK_MINUTES, 15),
   minPasswordLength: int(env.MIN_PASSWORD_LENGTH, 10),
+  // Coût bcrypt : 12 itérations (~250 ms par hachage) comme documenté dans le README.
+  bcryptRounds: int(env.BCRYPT_ROUNDS, 12),
   resetTtlMinutes: int(env.RESET_TTL_MINUTES, 30),
   maxBody: env.MAX_BODY || "1mb",
   demoMode: bool(env.DEMO_MODE, true),

@@ -89,20 +89,25 @@ export function bool(value, { fallback = false } = {}) {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Vrai uniquement pour une date calendaire réelle (rejette 2026-02-31, 2026-13-01…). */
+export function isDate(value) {
+  const v = clean(value);
+  if (!ISO_DATE.test(v)) return false;
+  const [year, month, day] = v.split("-").map(Number);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+}
+
 export function date(value, { name = "date", optional = false } = {}) {
   const v = clean(value);
   if (!v) {
     if (optional) return null;
     throw bad(`Le champ « ${name} » est obligatoire (format AAAA-MM-JJ).`);
   }
-  if (!ISO_DATE.test(v) || Number.isNaN(Date.parse(v))) {
-    throw bad(`Le champ « ${name} » doit être une date au format AAAA-MM-JJ.`);
+  if (!isDate(v)) {
+    throw bad(`Le champ « ${name} » doit être une date réelle au format AAAA-MM-JJ.`);
   }
   return v;
-}
-
-export function isDate(value) {
-  return ISO_DATE.test(clean(value));
 }
 
 /** N'accepte que les clés listées (liste blanche anti mass-assignment). */

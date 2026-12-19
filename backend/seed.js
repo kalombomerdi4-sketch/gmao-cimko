@@ -48,19 +48,19 @@ export const ROLE_MODULES = {
 
 // 13 comptes de départ (du fichier source)
 export const SEED_USERS = [
-  { id:"u1",  nom:"Kalonji Mbuyi",     matricule:"EL-0142", email:"k.mbuyi@cimko.cd",  role:"gestionnaire", dept:null,           actif:true, phone:"+243 81 000 0142", password:"demo1234" },
-  { id:"u2",  nom:"Tshibangu Kabeya",  matricule:"EL-0089", email:"t.kabeya@cimko.cd", role:"manager",      dept:"electrique",   actif:true, phone:"+243 81 000 0089", password:"demo1234" },
-  { id:"u3",  nom:"Mwamba Ilunga",     matricule:"ME-0071", email:"m.ilunga@cimko.cd", role:"manager",      dept:"mecanique",    actif:true, phone:"+243 81 000 0071", password:"demo1234" },
-  { id:"u4",  nom:"Nsimba Kanku",      matricule:"EL-0104", email:"n.kanku@cimko.cd",  role:"deputy",       dept:"electrique",   actif:true, phone:"+243 81 000 0104", password:"demo1234" },
-  { id:"u5",  nom:"Kayembe Ntumba",    matricule:"ME-0058", email:"k.ntumba@cimko.cd", role:"deputy",       dept:"mecanique",    actif:true, phone:"+243 81 000 0058", password:"demo1234" },
-  { id:"u6",  nom:"Mutombo Kalala",    matricule:"EL-0121", email:"m.kalala@cimko.cd", role:"assistant",    dept:"electrique",   actif:true, phone:"+243 81 000 0121", password:"demo1234" },
-  { id:"u7",  nom:"Ngoyi Ditend",      matricule:"ME-0092", email:"n.ditend@cimko.cd", role:"assistant",    dept:"mecanique",    actif:false,phone:"+243 81 000 0092", password:"demo1234" },
-  { id:"u8",  nom:"Kabongo Muya",      matricule:"EL-0155", email:"k.muya@cimko.cd",   role:"superviseur",  dept:"electrique",   actif:true, phone:"+243 81 000 0155", password:"demo1234", zone:"Instrumentation · Ligne cuisson" },
-  { id:"u9",  nom:"Lumbala Cimenga",   matricule:"ME-0110", email:"l.cimenga@cimko.cd",role:"superviseur",  dept:"mecanique",    actif:true, phone:"+243 81 000 0110", password:"demo1234", zone:"Broyeur cru · Convoyeurs" },
-  { id:"u10", nom:"Bakajika Ntambwe",  matricule:"EL-0201", email:"b.ntambwe@cimko.cd",role:"technicien",   dept:"electrique",   actif:true, phone:"+243 81 000 0201", password:"demo1234" },
-  { id:"u11", nom:"Kasongo Mbayo",     matricule:"EL-0207", email:"k.mbayo@cimko.cd",  role:"technicien",   dept:"electrique",   actif:true, phone:"+243 81 000 0207", password:"demo1234" },
-  { id:"u12", nom:"Mukendi Tshite",    matricule:"ME-0188", email:"m.tshite@cimko.cd", role:"technicien",   dept:"mecanique",    actif:true, phone:"+243 81 000 0188", password:"demo1234" },
-  { id:"u13", nom:"Ilunga Ditu",       matricule:"EL-0177", email:"i.ditu@cimko.cd",   role:"ingenieur",    dept:"electrique",   actif:true, phone:"+243 81 000 0177", password:"demo1234" },
+  { id:"u1",  nom:"Kalonji Mbuyi",     matricule:"EL-0142", email:"k.mbuyi@cimko.cd",  role:"gestionnaire", dept:null,           actif:true, phone:"+243 81 000 0142" },
+  { id:"u2",  nom:"Tshibangu Kabeya",  matricule:"EL-0089", email:"t.kabeya@cimko.cd", role:"manager",      dept:"electrique",   actif:true, phone:"+243 81 000 0089" },
+  { id:"u3",  nom:"Mwamba Ilunga",     matricule:"ME-0071", email:"m.ilunga@cimko.cd", role:"manager",      dept:"mecanique",    actif:true, phone:"+243 81 000 0071" },
+  { id:"u4",  nom:"Nsimba Kanku",      matricule:"EL-0104", email:"n.kanku@cimko.cd",  role:"deputy",       dept:"electrique",   actif:true, phone:"+243 81 000 0104" },
+  { id:"u5",  nom:"Kayembe Ntumba",    matricule:"ME-0058", email:"k.ntumba@cimko.cd", role:"deputy",       dept:"mecanique",    actif:true, phone:"+243 81 000 0058" },
+  { id:"u6",  nom:"Mutombo Kalala",    matricule:"EL-0121", email:"m.kalala@cimko.cd", role:"assistant",    dept:"electrique",   actif:true, phone:"+243 81 000 0121" },
+  { id:"u7",  nom:"Ngoyi Ditend",      matricule:"ME-0092", email:"n.ditend@cimko.cd", role:"assistant",    dept:"mecanique",    actif:false,phone:"+243 81 000 0092" },
+  { id:"u8",  nom:"Kabongo Muya",      matricule:"EL-0155", email:"k.muya@cimko.cd",   role:"superviseur",  dept:"electrique",   actif:true, phone:"+243 81 000 0155", zone:"Instrumentation · Ligne cuisson" },
+  { id:"u9",  nom:"Lumbala Cimenga",   matricule:"ME-0110", email:"l.cimenga@cimko.cd",role:"superviseur",  dept:"mecanique",    actif:true, phone:"+243 81 000 0110", zone:"Broyeur cru · Convoyeurs" },
+  { id:"u10", nom:"Bakajika Ntambwe",  matricule:"EL-0201", email:"b.ntambwe@cimko.cd",role:"technicien",   dept:"electrique",   actif:true, phone:"+243 81 000 0201" },
+  { id:"u11", nom:"Kasongo Mbayo",     matricule:"EL-0207", email:"k.mbayo@cimko.cd",  role:"technicien",   dept:"electrique",   actif:true, phone:"+243 81 000 0207" },
+  { id:"u12", nom:"Mukendi Tshite",    matricule:"ME-0188", email:"m.tshite@cimko.cd", role:"technicien",   dept:"mecanique",    actif:true, phone:"+243 81 000 0188" },
+  { id:"u13", nom:"Ilunga Ditu",       matricule:"EL-0177", email:"i.ditu@cimko.cd",   role:"ingenieur",    dept:"electrique",   actif:true, phone:"+243 81 000 0177" },
 ];
 
 // Import du parc de référence réellement extrait des feuilles PDF fournies.

@@ -11,7 +11,7 @@ import {
   setRefreshCookie, clearRefreshCookie, listSessions, revokeSession, authenticate,
 } from "../auth.js";
 import { hashPasswordAsync, verifyPassword, passwordIssues, hashPassword } from "../password.js";
-import { clean, email as vEmail, str, bad, unauthorized, forbidden, notFound, HttpError } from "../validate.js";
+import { clean, email as vEmail, str, oneOf, bad, unauthorized, forbidden, notFound, HttpError } from "../validate.js";
 
 const router = express.Router();
 const sha256 = (v) => crypto.createHash("sha256").update(String(v)).digest("hex");
@@ -108,11 +108,12 @@ router.post("/register", async (req, res, next) => {
     const issues = passwordIssues(password, { email, matricule });
     if (issues.length) throw bad("Mot de passe trop faible : " + issues.join(", ") + ".");
     // Un nouvel inscrit n'a aucun privilège : rôle technicien, validation admin requise
+    const dept = oneOf(clean(req.body?.dept) || "electrique", ["electrique", "mecanique"], "département");
     const id = "u_" + crypto.randomBytes(8).toString("hex");
     db.prepare(
       `INSERT INTO users(id,nom,matricule,email,role,dept,actif,password_hash,must_change_password,created_at,updated_at)
        VALUES(?,?,?,?,'technicien',?,0,?,0,?,?)`
-    ).run(id, nom, matricule, email, clean(req.body?.dept) || "electrique", await hashPasswordAsync(password), nowIso(), nowIso());
+    ).run(id, nom, matricule, email, dept, await hashPasswordAsync(password), nowIso(), nowIso());
     audit({ action: "register_request", entity: "user", entityId: id, detail: `${nom} <${email}>`, req });
     res.status(201).json({ ok: true, message: "Demande enregistrée. Un administrateur doit activer votre compte." });
   } catch (e) {
@@ -142,6 +143,22 @@ router.post("/logout", (req, res) => {
 });
 
 router.get("/me", authenticate, (req, res) => res.json({ user: req.user }));
+
+/** Mise à jour de sa propre photo de profil (badge / rapports). */
+router.put("/me", authenticate, (req, res, next) => {
+  try {
+    if (req.body?.avatar === undefined) throw bad("Photo de profil manquante.");
+    const avatar = String(req.body.avatar || "");
+    if (avatar && (!/^data:image\/(png|jpeg|webp);base64,/i.test(avatar) || avatar.length > 300_000)) {
+      throw bad("Photo de profil invalide (image JPEG/PNG/WebP de 300 Ko maximum).");
+    }
+    db.prepare("UPDATE users SET avatar=?, updated_at=? WHERE id=?").run(avatar, nowIso(), req.user.id);
+    audit({ actor: req.user, action: "profile_avatar_updated", entity: "user", entityId: req.user.id, req });
+    res.json({ user: shape.user(db.prepare("SELECT * FROM users WHERE id=?").get(req.user.id)) });
+  } catch (e) {
+    next(e);
+  }
+});
 
 router.post("/change-password", authenticate, async (req, res, next) => {
   try {
@@ -194,9 +211,10 @@ router.post("/reset-password", loginLimiter, async (req, res, next) => {
     }
     const issues = passwordIssues(password, { email: row.email, matricule: row.matricule });
     if (issues.length) throw bad("Mot de passe trop faible : " + issues.join(", ") + ".");
+    // Ne réactive jamais un compte désactivé par un administrateur.
     db.prepare(
       `UPDATE users SET password_hash=?, password_updated_at=?, must_change_password=0,
-       reset_token_hash=NULL, reset_expires=NULL, failed_attempts=0, locked_until=NULL, actif=1 WHERE id=?`
+       reset_token_hash=NULL, reset_expires=NULL, failed_attempts=0, locked_until=NULL WHERE id=?`
     ).run(await hashPasswordAsync(password), nowIso(), row.id);
     revokeAllForUser(row.id);
     audit({ actor: shape.user(row), action: "password_reset", entity: "user", entityId: row.id, req });

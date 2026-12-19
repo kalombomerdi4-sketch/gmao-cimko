@@ -676,6 +676,9 @@ router.post("/:id/advance", (req, res, next) => {
     assertTransition(row, target, req.user, {
       supervisor: row.signature_supervisor, tech: row.signature_tech, techBy: row.signatureTechBy, supervisorBy: row.signatureSupervisorBy,
       workPerformed: shape.ot(row).workOrder?.workPerformed,
+      deputyApprovedBy: row.deputyApprovedBy || null,
+      supervisorApprovedBy: row.supervisorApprovedBy || null,
+      technicianId: row.technicianId || null,
     });
     const history = [...shape.ot(row).history, { at: nowIso(), by: req.user.nom, action: `Étape : ${STAGE_LABEL[target] || target}`, status: target }];
     const closing = target === "cloture";
@@ -697,7 +700,7 @@ router.post("/:id/comments", (req, res, next) => {
   try {
     const row = db.prepare("SELECT * FROM ots WHERE id=?").get(req.params.id);
     if (!row) throw notFound("OT introuvable.");
-    if (req.user.role !== "gestionnaire" && row.dept !== req.user.dept) throw forbidden("OT hors de votre département.");
+    assertDeptAccess(req.user, row);
     const text = str(req.body?.text, { name: "commentaire", max: 1200 });
     const ot = shape.ot(row);
     const comments = [...ot.comments, { id: crypto.randomBytes(6).toString("hex"), by: req.user.nom, role: req.user.role, at: nowIso(), text }].slice(-200);
