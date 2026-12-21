@@ -317,7 +317,7 @@ Le fichier `backend/data/master-equipment.json` contient le catalogue consolidé
 
 Les cinq plannings sources fournis (Calibration, Camps, DCS, Grid, Instrumentation) sont stockés dans `backend/data/pm-planning-2026.json` et servis par `GET /api/pm/planning?year=AAAA` : le modèle de base est décliné pour toute année (titres et mois réécrits), et le module Planning (vue « Plannings annuels sources ») permet de choisir l'année et un mois, de modifier les coches de planning, d'enregistrer un planning personnalisé par année (`PUT /api/pm/planning`, `DELETE` pour réinitialiser, table `pm_planning_years`) et d'imprimer/PDF à l'identique du document source. Les créneaux mensuels de `backend/data/pm-plan-slots.json` sont recalés sur ces PDF (correspondances exactes de tags uniquement). La génération des fiches PM mensuelles (`POST /api/pm/generate`) accepte n'importe quel mois `AAAA-MM`. Le manuel utilisateur complet se trouve dans `MANUEL-UTILISATION.md`.
 
-Pour les fiches mensuelles, les documents imprimables reprennent les en-têtes, codes, légendes et signatures des registres sources; chaque bouton d'impression cible son document et la boîte de dialogue du navigateur permet « Enregistrer en PDF ».
+Pour les fiches mensuelles, les documents imprimables reprennent les en-têtes, codes, légendes et signatures des registres sources; chaque bouton d'impression cible son document et la boîte de dialogue du navigateur permet « Enregistrer en PDF ». Le sélecteur **Format d'impression** de l'en-tête impose la taille papier de tous les documents : Format doc. (taille d'origine), A4 portrait/paysage, A3 portrait/paysage (avec texte agrandi ×1,35) ou Letter.
 
 ### Work Order / impression
 

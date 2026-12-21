@@ -1,6 +1,6 @@
 # Manuel d'utilisation — GMAO CIMKO
 
-Version de l'application : **2.4.0** — CIMKO Cimenterie Kongo (Nyumba Ya Akiba Cement Plant).
+Version de l'application : **2.5.0** — CIMKO Cimenterie Kongo (Nyumba Ya Akiba Cement Plant).
 Ce manuel explique comment se connecter, ce que chaque profil peut faire, puis chaque module de la plateforme avec des simulations complètes pas à pas.
 
 > Tous les noms, tags, dates et quantités utilisés dans les simulations sont des **exemples** : remplacez-les par vos données réelles.
@@ -28,7 +28,16 @@ Bon à savoir :
 - Bouton **Installer l'application** dans le menu latéral : sur Android/PC (Chrome/Edge) il ouvre l'invite d'installation ; sur iPhone/Safari, utiliser **Partager → Ajouter à l'écran d'accueil**.
 - L'application fonctionne en mode **PWA** (icône sur l'écran d'accueil). Les données (`/api`) ne sont jamais mises en cache : elles nécessitent toujours la connexion au serveur. L'interface et les bibliothèques sont gardées en cache pour un démarrage plus rapide et un écran de secours hors connexion.
 
-### 1.3 Notifications, langue et compte
+### 1.3 Choisir le format d'impression (A4, A3…)
+
+Dans l'en-tête, à côté du sélecteur de langue, la liste **Format d'impression** s'applique à **tous les boutons d'impression** de la plateforme :
+
+- **Format doc.** : le format d'origine de chaque document (plannings sources et fiches PM en A4 paysage, fiche Work Order et rapport CIMKO en A4 portrait) ;
+- **A4 portrait**, **A4 paysage**, **A3 portrait**, **A3 paysage**, **Letter** : imposent le format papier du document, quel que soit le document imprimé.
+
+Sur A3, le texte et les tableaux sont agrandis automatiquement (×1,35) pour rester bien lisibles une fois imprimés. Le choix est mémorisé dans votre navigateur ; dans la boîte d'impression, choisissez « Enregistrer au format PDF » pour un fichier, ou l'imprimante pour un tirage papier.
+
+### 1.4 Notifications, langue et compte
 
 - **Cloche** en haut à droite : ouvre le « Centre de notifications » (PM à valider, PM en retard, OT en retard, OT attribué, rapport validé…) ; bouton **Tout marquer lu** ; cliquer sur une notification ouvre l'enregistrement associé.
 - **Sécurité** (entrée du menu utilisateur) : **Changer mon mot de passe**, liste des sessions actives, « Déconnexion ».
@@ -229,7 +238,7 @@ Objectif : préparer le registre annuel Calibration pour 2027, ajouter une inter
 5. Pour n'afficher que le mois de mars, choisir **Mars** dans la liste **Mois du planning** : le tableau ne montre plus que les 4 semaines de mars ; le bandeau indique « CALIBRATION PLAN - 2027 — March 2027 ».
 6. Cliquer sur **Modifier le planning**. Cliquer sur une case vide de la ligne « BELT SCALE - 111BC210 » (colonne 1St W) : une coche `√` apparaît. (Cliquer sur une case cochée la retire.)
 7. Cliquer sur **Enregistrer** : le message « Planning enregistré. » confirme et le badge **Personnalisé** apparaît. Le planning 2027 est mémorisé même après rechargement de la page.
-8. Cliquer sur **Imprimer / Enregistrer en PDF** : dans la boîte d'impression du navigateur, choisir « Enregistrer au format PDF » pour obtenir le document A4 paysage avec bandeau CIMKO, code NYA-ELC-PLN-001, mois et année.
+8. Cliquer sur **Imprimer / Enregistrer en PDF** : dans la boîte d'impression du navigateur, choisir « Enregistrer au format PDF » pour obtenir le document A4 paysage avec bandeau CIMKO, code NYA-ELC-PLN-001, mois et année. Pour un tirage plus grand et plus lisible, sélectionner **A3 paysage** dans la liste **Format d'impression** de l'en-tête avant d'imprimer : la page passe en A3 et le texte est agrandi.
 9. Pour revenir au modèle de base 2027 : cliquer sur **Réinitialiser**, confirmer ; le badge Personnalisé disparaît et les coches d'origine de 2026 sont reconduites.
 10. Complément utile : dans **Planning → Maintenance préventive annuelle**, choisir l'année 2027, filtrer par discipline « Instrumentation » et zone 100, saisir une date prévue (ex. 2027-03-10) pour un équipement, puis cliquer sur **Imprimer la sélection** pour le plan annuel 2027. Dans **Maintenance préventive**, sélectionner le mois `2027-03` puis **Générer le mois** produit les fiches mensuelles de mars 2027 (dont Calibration) prêtes à imprimer.
 
@@ -288,7 +297,7 @@ Objectif : constater une rupture, réapprovisionner puis consommer sur un OT.
 - **« Trop de requêtes. Réessayez dans une minute. »** : la limite anti-surcharge de l'API a été atteinte pour votre compte ; attendre une minute. La limite est propre à chaque utilisateur connecté.
 - **« Données non chargées : … (HTTP 401) »** : la session a expiré ; se déconnecter puis se reconnecter.
 - **« Serveur injoignable »** : l'hébergement est momentanément indisponible (ou hors ligne) ; réessayer plus tard, prévenir le gestionnaire si cela dure.
-- **Impression** : tous les documents s'impriment via la boîte de dialogue du navigateur ; choisir « Enregistrer au format PDF » pour un PDF, et le format **A4 paysage** pour les plannings sources, **A4 portrait** pour les fiches PM et rapports.
+- **Impression** : tous les documents s'impriment via la boîte de dialogue du navigateur ; choisir « Enregistrer au format PDF » pour un PDF. Le format papier se choisit dans l'en-tête (**Format d'impression** : Format doc., A4 portrait/paysage, A3 portrait/paysage, Letter) ; l'option A3 agrandit le texte (×1,35). Par défaut : **A4 paysage** pour les plannings sources et fiches PM, **A4 portrait** pour la fiche Work Order et le rapport CIMKO.
 - **Scanner QR** : la caméra exige une connexion HTTPS ; sur ordinateur sans caméra, utiliser la recherche par tag.
 - **Langue** : le choix FR/EN change toute l'interface et les documents imprimables ; les données (tags, noms) restent telles qu'elles ont été saisies.
 - **Droits** : une action refusée (« Action non autorisée pour votre rôle ») est un contrôle de sécurité normal ; demander si besoin à un responsable dont le rôle dispose du droit.

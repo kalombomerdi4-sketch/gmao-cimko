@@ -19,8 +19,55 @@ const toArr = (v, key) => {
   return [];
 };
 
+// Formats d'impression proposés dans l'en-tête. Le format « document » garde la taille d'origine
+// de chaque document ; les formats choisis imposent la taille de page et agrandissent le texte sur A3.
+const PRINT_FORMATS = {
+  "": null,
+  "a4-portrait": { size: "A4 portrait", margin: "8mm", zoom: 1 },
+  "a4-landscape": { size: "A4 landscape", margin: "5mm", zoom: 1 },
+  "a3-portrait": { size: "A3 portrait", margin: "8mm", zoom: 1.35 },
+  "a3-landscape": { size: "A3 landscape", margin: "5mm", zoom: 1.35 },
+  "letter-portrait": { size: "Letter portrait", margin: "8mm", zoom: 1 },
+};
+const PRINT_FORMAT_STORAGE_KEY = "gmao_print_format";
+function getPrintFormat() {
+  try { return localStorage.getItem(PRINT_FORMAT_STORAGE_KEY) || ""; } catch (_) { return ""; }
+}
+function setPrintFormat(value) {
+  try { localStorage.setItem(PRINT_FORMAT_STORAGE_KEY, value || ""); } catch (_) { /* stockage indisponible */ }
+}
+// Taille d'origine de chaque document quand aucun format n'est imposé dans l'en-tête.
+const DEFAULT_PRINT_SIZES = {
+  "pm-plan-source": { size: "A4 landscape", margin: "5mm" },
+  "annual-pm": { size: "A4 landscape", margin: "7mm" },
+  "pm-form": { size: "A4 landscape", margin: "5mm" },
+  "work-order": { size: "A4 portrait", margin: "8mm" },
+  "cimko-report": { size: "A4 portrait", margin: "8mm" },
+};
+function applyPrintFormat(target) {
+  const format = getPrintFormat();
+  document.body.dataset.printFormat = format;
+  let style = document.getElementById("print-format-style");
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "print-format-style";
+    // Ajouté en fin de <body> pour passer après la feuille de style globale de l'application.
+    document.body.appendChild(style);
+  }
+  const chosen = PRINT_FORMATS[format];
+  const spec = chosen || DEFAULT_PRINT_SIZES[target] || null;
+  if (!spec) { style.textContent = ""; return; }
+  const zoom = chosen ? chosen.zoom : 1;
+  const pageRule = name => `@page${name ? " " + name : ""} { size:${spec.size}; margin:${spec.margin}; }`;
+  const zoomRule = zoom !== 1
+    ? `body[data-print-format] .pm-plan-print-area, body[data-print-format] .annual-pm-print-area, body[data-print-format] #pm-print-area, body[data-print-format] #work-order-print-area, body[data-print-format] #cimko-pdf-print-area { zoom:${zoom}; }`
+    : "";
+  style.textContent = `@media print { ${pageRule("")} ${pageRule("pm-plan-page")} ${pageRule("pm-sheet-page")} ${pageRule("work-order-page")} ${pageRule("annual-pm-page")} ${zoomRule} }`;
+}
+
 function printOnly(target) {
   document.body.dataset.printTarget = target;
+  applyPrintFormat(target);
   const clearTarget = () => {
     if (document.body.dataset.printTarget === target) delete document.body.dataset.printTarget;
   };
@@ -5224,6 +5271,8 @@ function App() {
     return String(navigator.language || "fr").toLowerCase().startsWith("en") ? "en" : "fr";
   });
   const setLang = (l) => { setLangState(l); try { localStorage.setItem("cimko_lang", l); } catch (_) {} };
+  const [printFormat, setPrintFormatState] = useState(() => getPrintFormat());
+  const changePrintFormat = (value) => { setPrintFormatState(value); setPrintFormat(value); };
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [installEvt, setInstallEvt] = useState(null);
@@ -5563,6 +5612,21 @@ function App() {
           <button className={lang === "fr" ? "active" : ""} onClick={() => setLang("fr")}>FR</button>
           <button className={lang === "en" ? "active" : ""} onClick={() => setLang("en")}>EN</button>
         </div>
+
+        <select
+          aria-label={lang === "en" ? "Print format" : "Format d'impression"}
+          title={lang === "en" ? "Print format (A4, A3…)" : "Format d'impression (A4, A3…)"}
+          value={printFormat}
+          onChange={event => changePrintFormat(event.target.value)}
+          style={{ background: "rgba(255,255,255,0.12)", color: "white", border: "none", borderRadius: 6, padding: "5px 6px", fontSize: 11, fontWeight: 700, maxWidth: 108 }}
+        >
+          <option value="" style={{ color: "#111" }}>{lang === "en" ? "Doc format" : "Format doc."}</option>
+          <option value="a4-portrait" style={{ color: "#111" }}>A4 portrait</option>
+          <option value="a4-landscape" style={{ color: "#111" }}>A4 paysage</option>
+          <option value="a3-portrait" style={{ color: "#111" }}>A3 portrait</option>
+          <option value="a3-landscape" style={{ color: "#111" }}>A3 paysage</option>
+          <option value="letter-portrait" style={{ color: "#111" }}>Letter</option>
+        </select>
 
         {/* Profil utilisateur avec Avatar & Déconnexion */}
         <div className="nav-user">
