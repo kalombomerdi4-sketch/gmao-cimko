@@ -11,15 +11,13 @@ permissions:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Vérifier la santé du service
         run: |
-          for i in 1 2 3; do
+          for i in $(seq 1 8); do
             code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 40 https://gmao-cimko.onrender.com/api/health || true)
-            echo "Tentative $i : HTTP $code"
-            if [ "$code" = "200" ]; then
-              exit 0
-            fi
-            sleep 10
+            echo "$(date -u +%H:%M:%S) tentative $i : HTTP $code"
+            sleep 45
           done
-          echo "Le service n'a pas répondu (le prochain passage réessaiera)."
+          echo "Contrôle terminé."

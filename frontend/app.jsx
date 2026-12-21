@@ -5201,12 +5201,15 @@ function App() {
     };
   }, [user?.id]);
 
-  const loadData = async () => {
+  const equipmentsSyncedAt = useRef(0);
+
+  const loadData = async ({ light = false } = {}) => {
     if (!user) return false;
     const allowed = user.allowedModules || [];
+    const skipEquipments = light && Date.now() - equipmentsSyncedAt.current < 300_000;
     const resources = [
       {name:"annuaire",load:()=>Api.get("/api/directory"),apply:value=>setUsers(toArr(value,"users"))},
-      {name:"équipements",load:()=>Api.get("/api/equipments"),apply:value=>setEquipments(toArr(value,"equipments"))},
+      ...(skipEquipments ? [] : [{name:"équipements",load:async()=>{ const value = await Api.get("/api/equipments"); equipmentsSyncedAt.current = Date.now(); return value; },apply:value=>setEquipments(toArr(value,"equipments"))}]),
       {name:"ordres de travail",load:()=>allowed.includes("ot")?Api.get("/api/ots"):Promise.resolve([]),apply:value=>setOts(toArr(value,"ots"))},
       {name:"stock",load:()=>allowed.includes("stock")?Api.get("/api/parts"):Promise.resolve([]),apply:value=>setParts(toArr(value,"parts"))},
       {name:"notifications",load:()=>Api.get("/api/notifications"),apply:value=>setNotifs(toArr(value,"notifications"))},
@@ -5232,7 +5235,7 @@ function App() {
   useEffect(() => {
     if (!user) return undefined;
     const syncWhenVisible = () => {
-      if (document.visibilityState === "visible") loadData();
+      if (document.visibilityState === "visible") loadData({ light: true });
     };
     const timer = setInterval(syncWhenVisible, 30_000);
     window.addEventListener("focus", syncWhenVisible);

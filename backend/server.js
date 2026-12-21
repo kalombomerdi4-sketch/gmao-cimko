@@ -4,8 +4,10 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
+import compression from "compression";
 import cookieParser from "cookie-parser";
 import rateLimit from "express-rate-limit";
+import crypto from "node:crypto";
 import path from "node:path";
 import fs from "node:fs";
 import { config } from "./config.js";
@@ -83,17 +85,29 @@ app.use((req, res, next) => {
   })(req, res, next);
 });
 
+app.use(compression({ threshold: 1024 }));
 app.use(express.json({ limit: config.maxBody }));
 app.use(express.urlencoded({ extended: false, limit: config.maxBody }));
 app.use(cookieParser());
 
 /* --------------------------- Limitation de débit ---------------------- */
+// Clé par utilisateur connecté (jeton) plutôt que par adresse IP : derrière le proxy
+// Cloudflare/Render, plusieurs utilisateurs d'un même site partagent la même IP.
+function rateLimitKey(req) {
+  const auth = req.get("authorization") || "";
+  if (auth.startsWith("Bearer ")) {
+    return "u:" + crypto.createHash("sha256").update(auth.slice(7)).digest("hex").slice(0, 24);
+  }
+  return "ip:" + (req.ip || "inconnu");
+}
+
 const globalLimiter = rateLimit({
   windowMs: 60_000,
-  max: config.isProd ? 600 : 3000,
+  max: (req) => ((req.get("authorization") || "").startsWith("Bearer ") ? 1200 : 600),
+  keyGenerator: rateLimitKey,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => req.path === "/api/health",
+  skip: (req) => req.path === "/health" || req.originalUrl === "/api/health",
   message: { error: "Trop de requêtes. Réessayez dans une minute." },
 });
 app.use("/api", globalLimiter);
