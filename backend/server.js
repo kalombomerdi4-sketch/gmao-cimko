@@ -85,7 +85,14 @@ app.use((req, res, next) => {
   })(req, res, next);
 });
 
-app.use(compression({ threshold: 1024 }));
+app.use(compression({
+  threshold: 1024,
+  filter: (req, res) => {
+    // Le bundle JSX est servi en « text/jsx » : on le compresse aussi.
+    if (String(res.getHeader("Content-Type") || "").includes("text/jsx")) return true;
+    return compression.filter(req, res);
+  },
+}));
 app.use(express.json({ limit: config.maxBody }));
 app.use(express.urlencoded({ extended: false, limit: config.maxBody }));
 app.use(cookieParser());
