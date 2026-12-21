@@ -291,6 +291,28 @@ await check("plannings sources 2026 : 5 feuilles complètes et identifiables", a
   assert.ok(r.body.sheets.some(s => s.id === "calibration" && s.subtitle.toLowerCase().includes("quart")), "le planning calibration est trimestriel");
 });
 
+await check("plannings sources : génération et personnalisation pour une autre année", async () => {
+  const p2027 = await call("/api/pm/planning?year=2027", { token: T });
+  assert.equal(p2027.status, 200, p2027.raw);
+  assert.equal(p2027.body.year, 2027);
+  assert.equal(p2027.body.sheets.length, 5);
+  assert.ok(p2027.body.sheets.every(sheet => String(sheet.title).includes("2027")), "les titres doivent porter l'année demandée");
+  assert.ok(p2027.body.sheets.some(sheet => (sheet.headerRows || []).some(row => (row || []).some(cell => /2027/.test(String(cell))))), "les en-têtes doivent porter l'année demandée");
+  const target = p2027.body.sheets.find(sheet => sheet.id === "calibration");
+  const rowIndex = target.rows.findIndex(row => !row.group && (row.cells || []).some(Boolean));
+  target.rows[rowIndex].cells[target.tickStart] = "√";
+  const saved = await call("/api/pm/planning", { method: "PUT", token: T, body: { year: 2027, sheets: p2027.body.sheets, sourceFiles: p2027.body.sourceFiles } });
+  assert.equal(saved.status, 200, saved.raw);
+  assert.equal(saved.body.customized, true);
+  const reread = await call("/api/pm/planning?year=2027", { token: T });
+  assert.equal(reread.body.sheets.find(sheet => sheet.id === "calibration").rows[rowIndex].cells[target.tickStart], "√", "la planification annuelle doit être conservée");
+  const reset = await call("/api/pm/planning?year=2027", { method: "DELETE", token: T });
+  assert.equal(reset.status, 200, reset.raw);
+  assert.equal(reset.body.customized, false, "la réinitialisation doit revenir au modèle de base");
+  const badYear = await call("/api/pm/planning?year=abc", { token: T });
+  assert.equal(badYear.status, 400);
+});
+
 await check("le rapport OT est partagé avec le registre et clôture le planning", async () => {
   const created = await call("/api/ots", {
     method: "POST", token: T,

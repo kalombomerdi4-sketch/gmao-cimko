@@ -673,6 +673,8 @@ table tr.clickable:hover { background: #F8FBFC; cursor: pointer; }
 .pm-planning-table .pm-planning-slot.active { color:#175582; font-weight:900; font-size:15px; background:#eef7fd; }
 .pm-planning-table .pm-planning-week { background:#dfe8ed; }
 .pm-planning-table .pm-planning-actions { min-width:180px; }
+.pm-plan-table td.pm-plan-editable { cursor:pointer; }
+.pm-plan-table td.pm-plan-editable:hover { background:#eaf4fb; outline:1px solid #9cc4e0; }
 .pm-planning-empty { padding:18px; color:#667784; }
 .pm-planning-date { width:132px; min-width:132px; }
 .annual-pm-wrap { display:flex; flex-direction:column; gap:10px; }
@@ -2793,6 +2795,11 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
   const [viewMode, setViewMode] = useState("calendar");
   const [sourcePlans, setSourcePlans] = useState(null);
   const [sourcePlanId, setSourcePlanId] = useState("instrument");
+  const [sourceYear, setSourceYear] = useState(() => new Date().getFullYear());
+  const [sourceMonth, setSourceMonth] = useState("");
+  const [sourceEditing, setSourceEditing] = useState(false);
+  const [sourceSaving, setSourceSaving] = useState(false);
+  const [sourceDirty, setSourceDirty] = useState(false);
   const [annualPmRows, setAnnualPmRows] = useState([]);
   const [annualPmBusy, setAnnualPmBusy] = useState(false);
   const [annualPmFilter, setAnnualPmFilter] = useState("");
@@ -2841,9 +2848,69 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
 
   useEffect(()=>{
     let active=true;
-    Api.get("/api/pm/planning").then(result=>{if(active)setSourcePlans(result||null);}).catch(()=>{});
+    setSourceDirty(false);setSourceEditing(false);
+    Api.get(`/api/pm/planning?year=${encodeURIComponent(sourceYear)}`).then(result=>{if(active)setSourcePlans(result||null);}).catch(()=>{if(active)setSourcePlans(null);});
     return()=>{active=false;};
-  },[]);
+  },[sourceYear]);
+
+  function toggleSourceTick(rowIndex, cellIndex) {
+    setSourcePlans(current => {
+      if (!current?.sheets) return current;
+      const sheets = current.sheets.map(sheet => {
+        if (sheet.id !== sourcePlanId) return sheet;
+        const rows = (sheet.rows || []).map((row, index) => {
+          if (index !== rowIndex) return row;
+          const cells = [...(row.cells || [])];
+          cells[cellIndex] = cells[cellIndex] ? "" : "√";
+          return { ...row, cells };
+        });
+        return { ...sheet, rows };
+      });
+      return { ...current, sheets };
+    });
+    setSourceDirty(true);
+  }
+
+  async function saveSourcePlan() {
+    if (!sourcePlans?.sheets) return;
+    setSourceSaving(true);
+    try {
+      const saved = await Api.put("/api/pm/planning", { year: sourceYear, sheets: sourcePlans.sheets, sourceFiles: sourcePlans.sourceFiles });
+      setSourcePlans(saved);
+      setSourceDirty(false);
+      setSourceEditing(false);
+      showToast(lang === "en" ? "Planning saved." : "Planning enregistré.");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      setSourceSaving(false);
+    }
+  }
+
+  async function cancelSourceEdit() {
+    setSourceEditing(false);
+    setSourceDirty(false);
+    try {
+      const fresh = await Api.get(`/api/pm/planning?year=${encodeURIComponent(sourceYear)}`);
+      setSourcePlans(fresh || null);
+    } catch { /* garde l'affichage actuel */ }
+  }
+
+  async function resetSourcePlan() {
+    if (!window.confirm(lang === "en" ? `Reset the ${sourceYear} planning to the base model?` : `Rétablir le planning ${sourceYear} sur le modèle de base ?`)) return;
+    setSourceSaving(true);
+    try {
+      const fresh = await Api.del(`/api/pm/planning?year=${encodeURIComponent(sourceYear)}`);
+      setSourcePlans(fresh);
+      setSourceDirty(false);
+      setSourceEditing(false);
+      showToast(lang === "en" ? "Planning reset." : "Planning réinitialisé.");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      setSourceSaving(false);
+    }
+  }
 
   async function updateAnnualPmDate(row,plannedDate){
     if(!plannedDate||plannedDate===row.plannedDate)return;
@@ -2946,7 +3013,7 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
               <Icon name="calendar" size={12} /> {lang==="en"?"Annual preventive maintenance":"Maintenance préventive annuelle"}
             </button>
             <button className={viewMode === "source-plan" ? "active" : ""} onClick={() => setViewMode("source-plan")}>
-              <Icon name="clipboard-list" size={12} /> {lang==="en"?"2026 source plans":"Plannings sources 2026"}
+              <Icon name="clipboard-list" size={12} /> {lang==="en"?"Annual source plans":"Plannings annuels sources"}
             </button>
           </div>
           {canEditPlan && (
@@ -3051,45 +3118,96 @@ function PlanningModule({ ots, setOts, equipments, users, user, lang = "fr", sho
         const sheets = toArr(sourcePlans?.sheets);
         const activeSheet = sheets.find(sheet => sheet.id === sourcePlanId) || sheets[0];
         const labels = { calibration: en ? "Calibration" : "Calibration", camps: en ? "Camps" : "Camps", dcs: "DCS", grid: en ? "Grid" : "Grille HT", instrument: en ? "Instrumentation" : "Instrumentation" };
+        const monthNamePattern = /^(janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
+        const headerRows = toArr(activeSheet?.headerRows);
+        const monthHeaderRow = activeSheet ? headerRows.findIndex(row => toArr(row).filter(cell => monthNamePattern.test(String(cell || ""))).length >= 6) : -1;
+        const monthStarts = monthHeaderRow >= 0
+          ? toArr(headerRows[monthHeaderRow]).reduce((acc, cell, index) => { if (monthNamePattern.test(String(cell || ""))) acc.push(index); return acc; }, [])
+          : [];
+        const longestRow = Math.max(activeSheet?.width || 0, ...headerRows.map(row => toArr(row).length), ...toArr(activeSheet?.rows).map(row => toArr(row.cells).length));
+        let displayColumns = Array.from({ length: longestRow }, (_, index) => index);
+        if (sourceMonth && monthStarts.length === 12) {
+          const monthIndex = Number(sourceMonth) - 1;
+          const startCol = monthStarts[monthIndex];
+          const endCol = monthIndex < 11 ? monthStarts[monthIndex + 1] : longestRow;
+          const labelColumns = Array.from({ length: monthStarts[0] }, (_, index) => index);
+          displayColumns = [...labelColumns, ...Array.from({ length: Math.max(0, endCol - startCol) }, (_, index) => startCol + index)];
+        }
+        const headerCellFor = (row, col) => {
+          for (let start = col; start >= 0; start--) {
+            if (!row[start]) continue;
+            let end = start + 1;
+            while (end < row.length && !row[end]) end++;
+            if (col >= start && col < end) return { text: row[start], start };
+            break;
+          }
+          return { text: "", start: col };
+        };
         const renderHeaderRow = (row, rowIndex) => {
           const cells = [];
           let i = 0;
-          while (i < row.length) {
-            if (row[i]) {
-              let j = i + 1;
-              while (j < row.length && !row[j]) j++;
-              cells.push(<th key={`${rowIndex}-${i}`} colSpan={j - i}>{row[i]}</th>);
-              i = j;
-            } else {
-              cells.push(<th key={`${rowIndex}-${i}`}></th>);
-              i++;
-            }
+          while (i < displayColumns.length) {
+            const info = headerCellFor(row, displayColumns[i]);
+            let j = i + 1;
+            while (j < displayColumns.length && headerCellFor(row, displayColumns[j]).start === info.start) j++;
+            cells.push(info.text
+              ? <th key={`${rowIndex}-${i}`} colSpan={j - i}>{info.text}</th>
+              : <th key={`${rowIndex}-${i}`} colSpan={j - i}></th>);
+            i = j;
           }
           return <tr key={rowIndex}>{cells}</tr>;
         };
+        const fillable = canEditPlan;
+        const printSubtitle = sourceMonth ? `${currentMonths[Number(sourceMonth) - 1]} ${sourceYear}` : "";
         return <div className="pm-plan-wrap">
           <div className="toolbar no-print">
             <div className="filter-pills">
               {sheets.map(sheet => <button key={sheet.id} className={`filter-pill ${activeSheet?.id === sheet.id ? "is-active" : ""}`} onClick={() => setSourcePlanId(sheet.id)}>{labels[sheet.id] || sheet.id}</button>)}
             </div>
-            <button className="btn primary" disabled={!activeSheet} onClick={() => printOnly("pm-plan-source")}><Icon name="printer" size={14} /> {en ? "Print / Save as PDF" : "Imprimer / Enregistrer en PDF"}</button>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <label style={{ fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>{en ? "Year" : "Année"}
+                <input aria-label={en ? "Planning year" : "Année du planning"} type="number" min="2000" max="2200" value={sourceYear}
+                  onChange={event => { const value = Number(event.target.value); if (Number.isInteger(value) && value >= 2000 && value <= 2200) setSourceYear(value); }} style={{ width: 78 }} />
+              </label>
+              <select aria-label={en ? "Planning month" : "Mois du planning"} value={sourceMonth} onChange={event => setSourceMonth(event.target.value)}>
+                <option value="">{en ? "Full year" : "Année complète"}</option>
+                {currentMonths.map((label, index) => <option key={label} value={String(index + 1)}>{label}</option>)}
+              </select>
+              {sourcePlans?.customized && <span className="badge warn">{en ? "Customized" : "Personnalisé"}</span>}
+              {fillable && !sourceEditing && <button className="btn secondary" onClick={() => setSourceEditing(true)}><Icon name="pencil" size={13} /> {en ? "Edit planning" : "Modifier le planning"}</button>}
+              {sourceEditing && <>
+                <button className="btn primary" disabled={sourceSaving || !sourceDirty} onClick={saveSourcePlan}><Icon name="save" size={13} /> {sourceSaving ? (en ? "Saving…" : "Enregistrement…") : (en ? "Save" : "Enregistrer")}</button>
+                <button className="btn secondary" disabled={sourceSaving} onClick={cancelSourceEdit}>{en ? "Cancel" : "Annuler"}</button>
+              </>}
+              {fillable && sourcePlans?.customized && !sourceEditing && <button className="btn secondary" disabled={sourceSaving} onClick={resetSourcePlan}>{en ? "Reset" : "Réinitialiser"}</button>}
+              <button className="btn primary" disabled={!activeSheet} onClick={() => printOnly("pm-plan-source")}><Icon name="printer" size={14} /> {en ? "Print / Save as PDF" : "Imprimer / Enregistrer en PDF"}</button>
+            </div>
           </div>
-          {!activeSheet ? <div className="pm-planning-empty">{en ? "Loading 2026 source plans…" : "Chargement des plannings sources 2026…"}</div> : (
+          {sourceEditing && <div className="pm-planning-empty" style={{ padding: "8px 12px" }}>{en ? "Click a planning cell to add or remove the planned mark, then save." : "Cliquez sur une case de planning pour ajouter ou retirer la coche, puis enregistrez."}</div>}
+          {!activeSheet ? <div className="pm-planning-empty">{en ? `Loading ${sourceYear} source plans…` : `Chargement des plannings sources ${sourceYear}…`}</div> : (
             <div id="pm-plan-print-area" className="pm-plan-print-area">
               <header className="pm-plan-banner">
                 <img src="/assets/logo.png" alt="CIMKO" />
-                <div className="pm-plan-title"><span>{activeSheet.plant}</span><b>{activeSheet.title}</b></div>
+                <div className="pm-plan-title"><span>{activeSheet.plant}</span><b>{activeSheet.title}{printSubtitle ? ` — ${printSubtitle}` : ""}</b></div>
                 <div className="pm-plan-code"><b>{activeSheet.code}</b><span>{activeSheet.subtitle}</span></div>
               </header>
               <div className="pm-plan-scroll">
                 <table className="pm-plan-table">
                   <thead>{toArr(activeSheet.headerRows).map(renderHeaderRow)}</thead>
                   <tbody>{toArr(activeSheet.rows).map((row, rowIndex) => <tr key={rowIndex} className={row.group ? "pm-plan-group-row" : ""}>
-                    {toArr(row.cells).map((cell, cellIndex) => <td key={cellIndex} className={(!row.group && cellIndex >= activeSheet.tickStart && cell) ? "pm-plan-tick" : ""}>{cell}</td>)}
+                    {displayColumns.map(cellIndex => {
+                      const cell = toArr(row.cells)[cellIndex] || "";
+                      const inTicks = !row.group && cellIndex >= activeSheet.tickStart && cellIndex < activeSheet.tickStart + activeSheet.tickCount;
+                      const editable = sourceEditing && inTicks;
+                      const className = [cell && inTicks ? "pm-plan-tick" : "", editable ? "pm-plan-editable" : ""].filter(Boolean).join(" ");
+                      return <td key={cellIndex} className={className}
+                        onClick={editable ? () => toggleSourceTick(rowIndex, cellIndex) : undefined}
+                        title={editable ? (en ? "Click to add/remove the planned mark" : "Cliquez pour ajouter/retirer la coche de planning") : undefined}>{cell}</td>;
+                    })}
                   </tr>)}</tbody>
                 </table>
               </div>
-              <footer className="pm-plan-footer">{activeSheet.code} · {activeSheet.file} · {en ? "Page 1 of 1" : "Page 1 sur 1"}</footer>
+              <footer className="pm-plan-footer">{activeSheet.code} · {activeSheet.file} · {sourceYear}{printSubtitle ? ` · ${printSubtitle}` : ""} · {en ? "Page 1 of 1" : "Page 1 sur 1"}</footer>
             </div>
           )}
         </div>;

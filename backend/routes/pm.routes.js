@@ -15,7 +15,63 @@ const MANAGERS = ["gestionnaire", "manager", "deputy", "assistant"];
 const isManager = user => MANAGERS.includes(user.role);
 const today = () => new Date().toISOString().slice(0, 10);
 const PM_PLAN_SLOTS = JSON.parse(fs.readFileSync(new URL("../data/pm-plan-slots.json", import.meta.url), "utf8"));
-const PM_PLANNING_2026 = JSON.parse(fs.readFileSync(new URL("../data/pm-planning-2026.json", import.meta.url), "utf8"));
+const PM_PLANNING_BASE = JSON.parse(fs.readFileSync(new URL("../data/pm-planning-2026.json", import.meta.url), "utf8"));
+const BASE_PLANNING_YEAR = Number(PM_PLANNING_BASE.year || 2026);
+function parsePlanningYear(value, fallback = null) {
+  if (value === undefined || value === null || String(value).trim() === "") return fallback;
+  const text = String(value).trim();
+  if (!/^\d{4}$/.test(text)) throw bad("Année attendue au format AAAA.");
+  const year = Number(text);
+  if (year < 2000 || year > 2200) throw bad("Année de planification invalide (2000 à 2200).");
+  return year;
+}
+
+// Réécrit les libellés de l'année (titres, en-têtes de mois) et garde la même trame de planning.
+function adaptPlanningYear(base, year) {
+  const target = String(year);
+  const rewrite = value => typeof value === "string" ? value.replace(/\b(19|20)\d{2}\b/g, target) : value;
+  const copy = JSON.parse(JSON.stringify(base));
+  copy.year = Number(target);
+  for (const sheet of copy.sheets || []) {
+    sheet.year = Number(target);
+    sheet.title = rewrite(sheet.title);
+    sheet.subtitle = rewrite(sheet.subtitle);
+    sheet.code = rewrite(sheet.code);
+    sheet.headerRows = (sheet.headerRows || []).map(row => row.map(rewrite));
+    sheet.rows = (sheet.rows || []).map(row => ({ ...row, cells: (row.cells || []).map(rewrite) }));
+  }
+  return copy;
+}
+
+function sanitizePlanningSheets(sheets) {
+  if (!Array.isArray(sheets) || !sheets.length) throw bad("Feuilles de planning manquantes.");
+  if (sheets.length > 12) throw bad("Trop de feuilles de planning.");
+  return sheets.map(sheet => {
+    if (!sheet || typeof sheet !== "object") throw bad("Feuille de planning invalide.");
+    const id = clean(sheet.id).slice(0, 40);
+    if (!id) throw bad("Identifiant de feuille manquant.");
+    const text = (value, max) => typeof value === "string" ? value.slice(0, max) : "";
+    const headerRows = Array.isArray(sheet.headerRows) ? sheet.headerRows.slice(0, 8).map(row => (Array.isArray(row) ? row.slice(0, 160).map(cell => text(cell, 160)) : [])) : [];
+    const rows = Array.isArray(sheet.rows) ? sheet.rows.slice(0, 400).map(row => ({
+      group: !!row?.group,
+      cells: Array.isArray(row?.cells) ? row.cells.slice(0, 160).map(cell => text(cell, 160)) : [],
+    })) : [];
+    return {
+      id,
+      year: Number(sheet.year) || null,
+      file: text(sheet.file, 160),
+      title: text(sheet.title, 200),
+      subtitle: text(sheet.subtitle, 200),
+      code: text(sheet.code, 120),
+      plant: text(sheet.plant, 160),
+      width: Math.max(1, Math.min(200, Number(sheet.width) || Math.max(1, ...rows.map(row => row.cells.length), ...headerRows.map(row => row.length)))),
+      tickStart: Math.max(0, Math.min(200, Number(sheet.tickStart) || 0)),
+      tickCount: Math.max(0, Math.min(200, Number(sheet.tickCount) || 0)),
+      headerRows,
+      rows,
+    };
+  });
+}
 const normalizeTag = value => String(value || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
 function plannedSlotsFor(asset) {
   const slots = new Set(PM_PLAN_SLOTS.monthlyTags?.[asset.tag] || PM_PLAN_SLOTS.monthlyTags?.[asset.sourceTag] || []);
@@ -80,8 +136,52 @@ export function sendDailyPmReminders() {
   return rows.length;
 }
 
-router.get("/planning", (req, res) => {
-  res.json(PM_PLANNING_2026);
+function readPlanningForYear(year) {
+  const stored = db.prepare("SELECT dataJson FROM pm_planning_years WHERE year=?").get(year);
+  if (stored) {
+    try {
+      const data = JSON.parse(stored.dataJson);
+      return { ...data, year, customized: true };
+    } catch { /* données de personnalisation illisibles : on reprend la base */ }
+  }
+  return { ...adaptPlanningYear(PM_PLANNING_BASE, year), customized: false };
+}
+
+router.get("/planning", (req, res, next) => {
+  try {
+    const year = parsePlanningYear(req.query.year, BASE_PLANNING_YEAR);
+    res.json(readPlanningForYear(year));
+  } catch (error) { next(error); }
+});
+
+// Enregistre le planning annuel personnalisé (cases cochées, techniciens, etc.) pour une année.
+router.put("/planning", (req, res, next) => {
+  try {
+    requireManager(req.user);
+    const year = parsePlanningYear(req.body?.year ?? req.query.year, BASE_PLANNING_YEAR);
+    const sheets = sanitizePlanningSheets(req.body?.sheets).map(sheet => ({ ...sheet, year }));
+    const sourceFiles = Array.isArray(req.body?.sourceFiles)
+      ? req.body.sourceFiles.slice(0, 20).map(value => String(value).slice(0, 160))
+      : (PM_PLANNING_BASE.sourceFiles || []);
+    const payload = { year, sourceFiles, sheets };
+    db.prepare(`INSERT INTO pm_planning_years(year,dataJson,updatedBy,updatedAt) VALUES(?,?,?,?)
+      ON CONFLICT(year) DO UPDATE SET dataJson=excluded.dataJson,updatedBy=excluded.updatedBy,updatedAt=excluded.updatedAt`)
+      .run(year, JSON.stringify(payload), req.user.id, nowIso());
+    audit({ actor: req.user, action: "pm_planning_year_saved", entity: "pm_planning_year", entityId: String(year), detail: `${sheets.length} feuilles`, req });
+    res.json({ ...payload, customized: true });
+  } catch (error) { next(error); }
+});
+
+// Revient au planning de base (copie de l'année source) pour une année donnée.
+router.delete("/planning", (req, res, next) => {
+  try {
+    requireManager(req.user);
+    const year = parsePlanningYear(req.query.year);
+    if (year === null) throw bad("Année requise.");
+    db.prepare("DELETE FROM pm_planning_years WHERE year=?").run(year);
+    audit({ actor: req.user, action: "pm_planning_year_reset", entity: "pm_planning_year", entityId: String(year), req });
+    res.json(readPlanningForYear(year));
+  } catch (error) { next(error); }
 });
 
 router.get("/annual", (req, res, next) => {

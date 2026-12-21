@@ -247,6 +247,12 @@ CREATE TABLE IF NOT EXISTS pm_annual_plans (
   updatedAt TEXT NOT NULL,
   PRIMARY KEY(equipmentTag,year)
 );
+CREATE TABLE IF NOT EXISTS pm_planning_years (
+  year INTEGER PRIMARY KEY,
+  dataJson TEXT NOT NULL,
+  updatedBy TEXT,
+  updatedAt TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_pm_technician ON pm_sheets(technicianId,dueDate);
 CREATE INDEX IF NOT EXISTS idx_ots_status ON ots(status);
 CREATE INDEX IF NOT EXISTS idx_ots_equipment ON ots(equipmentTag);
