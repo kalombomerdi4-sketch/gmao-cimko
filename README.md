@@ -203,6 +203,22 @@ débit tant que l'usage reste sous ce crédit). Une machine `shared-cpu-1x` de 5
 Les données restent sur Turso (`TURSO_REQUIRED=true`) : aucun volume Fly n'est nécessaire.
 La variable `DATA_DIR=/data` ne sert que de cache local éphémère à la réplique Turso.
 
+### Déploiement depuis un PC avec Cloudflare Tunnel (sans domaine, sans carte)
+
+Le serveur tourne sur un ordinateur toujours allumé (Windows ou Mac) et Cloudflare Tunnel
+lui donne une adresse HTTPS publique `https://<aléatoire>.trycloudflare.com`, sans compte ni
+carte bancaire. Les données restent sur Turso. Fichiers fournis à la racine du dépôt :
+
+- `Demarrer-GMAO-Windows.bat` et `Demarrer-GMAO-Mac.sh` : installent les composants, créent
+  `.env` depuis `.env.exemple`, lancent le serveur et le tunnel ;
+- `.env.exemple` : modèle prêt pour ce mode (`NODE_ENV=production`, `HOST=127.0.0.1`,
+  `TURSO_REQUIRED=true`) — y recopier `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` et `JWT_SECRET` ;
+- `GUIDE-CLOUDFLARE-TUNNEL.md` : procédure complète et bon à savoir.
+
+L'adresse `trycloudflare.com` change à chaque redémarrage du tunnel ; une adresse fixe demande
+un nom de domaine rattaché à Cloudflare. Vérifié de bout en bout (installation propre, tunnel,
+connexion et cookie de session `Secure`).
+
 ### Liste de contrôle avant mise en production
 
 - [ ] `JWT_SECRET` unique et aléatoire (≥ 48 caractères)
