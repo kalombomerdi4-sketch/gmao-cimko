@@ -162,8 +162,7 @@ journaux du service déployé avant de considérer les données distantes comme 
 
 - **Railway** : `New Project → Deploy from GitHub`, ajouter un *Volume* monté sur `/data`,
   variables d'environnement identiques.
-- **Fly.io** : `fly launch` (Node détecté), puis `fly volumes create gmao_data --size 1` et monter
-  sur `/data` ; `fly secrets set JWT_SECRET=... COOKIE_SECURE=true`.
+- **Fly.io** : voir la section dédiée ci-dessous (`fly.toml` fourni, service toujours allumé).
 - **VPS (Nginx + systemd)** :
   ```bash
   # /etc/systemd/system/gmao.service
@@ -176,6 +175,33 @@ journaux du service déployé avant de considérer les données distantes comme 
   ```
   puis proxy Nginx `proxy_pass http://127.0.0.1:3000;` avec certificat Let's Encrypt.
   Mettre `TRUST_PROXY=true` et `COOKIE_SECURE=true`.
+
+### Déploiement Fly.io (sans mise en veille)
+
+Fly.io ne met pas le service en veille : la machine tourne en permanence et le HTTPS est inclus.
+Le plan gratuit donne un crédit de 5 $ par mois (carte bancaire demandée pour l'activer, aucun
+débit tant que l'usage reste sous ce crédit). Une machine `shared-cpu-1x` de 512 Mo coûte
+3,69 $/mois en région États-Unis (`iad`), ce qui tient dans le crédit avec le trafic de l'application.
+
+1. Créer un compte sur [fly.io](https://fly.io) et ajouter une carte bancaire dans **Billing**.
+2. Installer `flyctl` puis se connecter : `fly auth login` (ou créer un jeton dans
+   **Account → Access Tokens** pour un déploiement automatisé).
+3. Définir les secrets (repris de l'onglet Environment de Render) :
+   ```bash
+   fly secrets set --app gmao-cimko-drc \
+     TURSO_DATABASE_URL=... TURSO_AUTH_TOKEN=... JWT_SECRET=...
+   ```
+4. Déployer depuis la racine du dépôt (le `fly.toml` fourni configure la machine, le port 3000,
+   le contrôle de santé `/api/health` et l'arrêt automatique désactivé) :
+   ```bash
+   fly deploy --app gmao-cimko-drc
+   ```
+5. L'application est servie sur `https://gmao-cimko-drc.fly.dev`. Si le nom d'application
+   `gmao-cimko-drc` est déjà pris, choisir un autre nom et reporter ce nom dans `fly.toml`
+   (`app`, `CORS_ORIGINS`) avant de déployer.
+
+Les données restent sur Turso (`TURSO_REQUIRED=true`) : aucun volume Fly n'est nécessaire.
+La variable `DATA_DIR=/data` ne sert que de cache local éphémère à la réplique Turso.
 
 ### Liste de contrôle avant mise en production
 

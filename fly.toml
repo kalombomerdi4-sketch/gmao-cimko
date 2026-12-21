@@ -1,0 +1,48 @@
+# Déploiement Fly.io — plan gratuit, service toujours allumé (pas de mise en veille).
+# Prérequis : compte Fly.io avec une carte bancaire ajoutée (crédit gratuit de 5 $/mois,
+# aucun débit tant que l'usage reste sous ce crédit).
+# Secrets à définir une fois : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, JWT_SECRET
+#   fly secrets set TURSO_DATABASE_URL=... TURSO_AUTH_TOKEN=... JWT_SECRET=...
+app = "gmao-cimko-drc"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3000"
+  DATA_DIR = "/data"
+  COOKIE_SECURE = "true"
+  CORS_ORIGINS = "https://gmao-cimko-drc.fly.dev"
+  TURSO_REQUIRED = "true"
+  TURSO_SYNC_SECONDS = "300"
+  SEED_DEMO = "false"
+  SYNC_MASTER_CATALOG = "true"
+  ALLOW_SELF_REGISTER = "false"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # Le service reste allumé en permanence (pas d'arrêt automatique par inactivité).
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 50
+    hard_limit = 100
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+    method = "GET"
+    path = "/api/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+  cpus = 1
